@@ -26,7 +26,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "system_monitor.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -92,19 +92,16 @@ int main(void)
   MX_GPIO_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-  static const uint8_t boot_msg[] = "Industrial Controller Initialized";
-  HAL_UART_Transmit(&huart2, boot_msg, sizeof(boot_msg) -1U, 100U);
+  SystemMonitor_Init();
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
-    static const uint8_t alive_msg[] = "STATUS: alive\r\n";
-    HAL_UART_Transmit(&huart2, alive_msg, sizeof(alive_msg) - 1U, 100U);
+    SystemMonitor_Process();
     
-    HAL_Delay(500);
+
 
     /* USER CODE END WHILE */
 
