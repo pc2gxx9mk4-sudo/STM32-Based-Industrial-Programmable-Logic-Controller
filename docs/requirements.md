@@ -48,3 +48,32 @@ The controller shall not transition directly from `FAULT` to `RUNNING`.
 | STANDBY       | Critical fault          | FAULT      |
 | RUNNING       | Critical fault          | FAULT      |
 | FAULT         | Fault cleared           | STANDBY    |
+
+## Status Indicator
+
+### SYS-LED-001 Hardware ownership
+
+The board status LED shall be controlled exclusively by the
+`StatusIndicator` module.
+
+No other application module shall directly modify the status LED GPIO.
+
+### SYS-LED-002 State indication
+
+The status LED shall indicate the current controller state as follows:
+
+| System state | LED behavior |
+|---|---|
+| INITIALIZING | Toggle every 250 ms |
+| STANDBY | Toggle every 1000 ms |
+| RUNNING | Continuously on |
+| FAULT | Toggle every 200 ms |
+
+### SYS-LED-003 Non-blocking operation
+
+LED timing shall use the system tick and shall not use blocking delays.
+
+### SYS-LED-004 Safe default
+
+If an unknown or invalid state is detected, the LED shall use the
+FAULT indication pattern.
