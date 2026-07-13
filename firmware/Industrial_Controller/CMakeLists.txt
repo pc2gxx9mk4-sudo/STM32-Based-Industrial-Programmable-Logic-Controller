@@ -71,6 +71,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/command_handler.c
     app/src/system_state_machine.c
     services/src/uart_console.c
+    app/src/status_indicator.c
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE

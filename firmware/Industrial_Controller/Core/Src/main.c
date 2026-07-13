@@ -27,6 +27,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "command_handler.h"
+#include "status_indicator.h"
 #include "system_monitor.h"
 #include "system_state_machine.h"
 /* USER CODE END Includes */
@@ -94,19 +95,16 @@ int main(void)
   MX_GPIO_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-  SystemStateMachine_Init();
+SystemStateMachine_Init();
+SystemMonitor_Init();
+StatusIndicator_Init();
 
-  SystemMonitor_Init();
-
-  CommandHandler_Init();
-
-  /*
- * Hardware and application initialization completed successfully.
- * The controller may now enter the safe STANDBY state.
- */
-  (void)SystemStateMachine_HandleEvent(
+(void)SystemStateMachine_HandleEvent(
     SYSTEM_EVENT_INITIALIZATION_COMPLETE
-  );
+);
+
+CommandHandler_Init();
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -115,6 +113,7 @@ int main(void)
   {
     SystemMonitor_Process();
     CommandHandler_Process();
+    StatusIndicator_Process();
 
 
     /* USER CODE END WHILE */

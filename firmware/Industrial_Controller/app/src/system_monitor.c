@@ -40,7 +40,6 @@ void SystemMonitor_Process(void)
     {
         last_heartbeat_ms = current_time_ms;
 
-        HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
         SystemMonitor_SendMessage("STATUS: alive\r\n");
     }
 }
