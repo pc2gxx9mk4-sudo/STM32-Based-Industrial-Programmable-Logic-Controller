@@ -1,0 +1,29 @@
+# Build output
+build/
+**/build/
+cmake-build-*/
+
+# Compiled firmware
+*.elf
+*.bin
+*.hex
+*.map
+*.o
+*.d
+
+# CMake/Ninja generated files
+CMakeCache.txt
+CMakeFiles/
+build.ninja
+.ninja_deps
+.ninja_log
+compile_commands.json
+
+# Editors and macOS
+.vscode/
+.idea/
+.DS_Store
+
+# Python
+.venv/
+__pycache__/
