@@ -68,8 +68,11 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 )
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/system_monitor.c
+    app/src/command_handler.c
+    services/src/uart_console.c
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     app/include
+    services/include
 )

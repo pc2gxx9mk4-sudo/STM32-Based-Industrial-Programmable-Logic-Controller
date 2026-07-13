@@ -27,6 +27,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "system_monitor.h"
+#include "command_handler.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -93,6 +94,7 @@ int main(void)
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
   SystemMonitor_Init();
+  CommandHandler_Init();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -100,6 +102,7 @@ int main(void)
   while (1)
   {
     SystemMonitor_Process();
+    CommandHandler_Process();
     
 
 
