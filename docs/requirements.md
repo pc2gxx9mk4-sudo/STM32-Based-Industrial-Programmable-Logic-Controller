@@ -77,3 +77,150 @@ LED timing shall use the system tick and shall not use blocking delays.
 
 If an unknown or invalid state is detected, the LED shall use the
 FAULT indication pattern.
+
+## Fault Management
+
+### SYS-FAULT-001 Fault ownership
+
+The `FaultManager` module shall own the controller's active fault state.
+
+Other application modules shall not directly set or clear the active fault record.
+
+### SYS-FAULT-002 Supported initial fault
+
+The first implementation shall support the following fault:
+
+* `FAULT_DIAGNOSTIC_TEST`: A manually injected critical fault used to verify system fault behavior.
+
+Additional hardware faults, including overcurrent and overtemperature, shall be added after the required sensors are available.
+
+### SYS-FAULT-003 Critical fault activation
+
+When a critical fault is activated, the `FaultManager` shall:
+
+1. Store the active fault identifier.
+2. Submit `SYSTEM_EVENT_CRITICAL_FAULT` to the system state machine.
+3. Cause the controller to enter `SYSTEM_STATE_FAULT`.
+4. Prevent the controller from entering `SYSTEM_STATE_RUNNING`.
+
+### SYS-FAULT-004 Fault clearing
+
+A fault-clear request shall only succeed when an active fault exists.
+
+After the active fault is cleared, the `FaultManager` shall submit `SYSTEM_EVENT_FAULT_CLEARED`.
+
+The controller shall transition from `FAULT` to `STANDBY`.
+
+The controller shall not transition directly from `FAULT` to `RUNNING`.
+
+### SYS-FAULT-005 Diagnostic fault injection
+
+The diagnostic console shall support:
+
+* `f`: Inject the diagnostic critical fault.
+* `c`: Clear the active fault.
+* `p`: Display the current system state.
+* `d`: Display the active fault.
+
+Diagnostic fault injection shall use the same `FaultManager` interface that future hardware fault detectors will use.
+
+### SYS-FAULT-006 Safe behavior
+
+If fault activation succeeds but the state machine does not enter `FAULT`, the condition shall be treated as an internal software error.
+
+The controller shall never report a cleared or normal condition while a critical fault remains active.
+
+### Fault transition table
+
+| Current state | Command/event        | Expected result  |
+| ------------- | -------------------- | ---------------- |
+| STANDBY       | Inject fault         | Enter FAULT      |
+| RUNNING       | Inject fault         | Enter FAULT      |
+| FAULT         | Run request          | Request rejected |
+| FAULT         | Clear fault          | Enter STANDBY    |
+| STANDBY       | Clear fault          | Request rejected |
+| FAULT         | Inject another fault | Request rejected |
+
+## Watchdog and Reset Diagnostics Requirements
+
+### SYS-WDG-001 — Hardware watchdog
+
+The controller shall use the STM32 Independent Watchdog (IWDG) to recover
+from software execution failures.
+
+Once enabled, the hardware watchdog shall remain enabled until the MCU resets.
+
+### SYS-WDG-002 — Centralized ownership
+
+A dedicated `WatchdogManager` module shall own watchdog initialization and
+refresh operations.
+
+Other application modules shall not directly access or refresh the IWDG.
+
+### SYS-WDG-003 — Non-blocking refresh
+
+The watchdog shall be refreshed from the normal application execution path
+without using blocking delays.
+
+The initial implementation shall treat successful execution of the main
+application loop as the system-health indication.
+
+Future versions may require individual FreeRTOS tasks to report health before
+the watchdog is refreshed.
+
+### SYS-WDG-004 — Timeout behavior
+
+The initial watchdog timeout shall be approximately two seconds.
+
+If the application does not refresh the watchdog before the timeout expires,
+the MCU shall reset automatically.
+
+### SYS-WDG-005 — Diagnostic reset injection
+
+The diagnostic command interface shall provide a test command that intentionally
+stops watchdog refresh.
+
+This command shall be used only for development and hardware verification.
+
+After the command is accepted, the controller shall not disable the watchdog
+or cancel the pending reset.
+
+### SYS-RESET-001 — Reset cause capture
+
+The controller shall capture the STM32 reset-cause flags during startup before
+the flags are cleared.
+
+The captured reset reason shall remain available to the application after
+startup initialization is complete.
+
+### SYS-RESET-002 — Supported reset reasons
+
+The initial implementation shall distinguish at least:
+
+- Power-on or brownout reset
+- Pin reset
+- Software reset
+- Independent watchdog reset
+- Unknown reset
+
+### SYS-RESET-003 — Startup diagnostics
+
+The UART diagnostic interface shall report the captured reset reason during
+startup.
+
+Example:
+
+`RESET_CAUSE: INDEPENDENT_WATCHDOG`
+
+### SYS-RESET-004 — Reset flag clearing
+
+Hardware reset-cause flags shall be cleared only after they have been captured.
+
+Clearing the hardware flags shall not erase the reset reason stored by the
+diagnostic module.
+
+### SYS-RESET-005 — Fail-safe reporting
+
+If multiple reset flags are present or the reset reason cannot be uniquely
+identified, the system shall report a conservative diagnostic result rather
+than silently reporting a normal power-on reset.

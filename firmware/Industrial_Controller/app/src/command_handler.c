@@ -8,6 +8,7 @@
 #include "fault_manager.h"
 #include "system_state_machine.h"
 #include "uart_console.h"
+#include "watchdog_manager.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -136,6 +137,32 @@ static void CommandHandler_ClearFault(void)
     CommandHandler_PrintState();
 }
 
+/**
+ * @brief Arms an intentional watchdog reset for hardware verification.
+ */
+static void CommandHandler_RequestWatchdogReset(void)
+{
+    const bool reset_armed =
+        WatchdogManager_RequestDiagnosticReset();
+
+    if (reset_armed)
+    {
+        /*
+         * The controller will continue running temporarily, but the
+         * watchdog will no longer be refreshed and will reset the MCU.
+         */
+        (void)UartConsole_Write(
+            "RESULT: watchdog reset armed\r\n"
+        );
+    }
+    else
+    {
+        (void)UartConsole_Write(
+            "RESULT: watchdog reset request rejected\r\n"
+        );
+    }
+}
+
 void CommandHandler_Init(void)
 {
     CommandHandler_PrintHelp();
@@ -199,6 +226,10 @@ void CommandHandler_Process(void)
         case '\r':
         case '\n':
             /* Terminal line-ending characters require no action. */
+            break;
+        case 'w':
+        case 'W':
+            CommandHandler_RequestWatchdogReset();
             break;
 
         default:

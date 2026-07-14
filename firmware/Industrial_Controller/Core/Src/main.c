@@ -18,19 +18,20 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
-#include "stm32f4xx_hal.h"
-#include "stm32f4xx_hal_uart.h"
+#include "iwdg.h"
 #include "usart.h"
 #include "gpio.h"
-#include <stdint.h>
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "command_handler.h"
 #include "fault_manager.h"
+#include "reset_diagnostics.h"
 #include "status_indicator.h"
 #include "system_monitor.h"
 #include "system_state_machine.h"
+#include "uart_console.h"
+#include "watchdog_manager.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -73,7 +74,7 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
+  ResetDiagnostics_CaptureAndClear();
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -95,7 +96,8 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_USART2_UART_Init();
-  
+
+  /* USER CODE BEGIN 2 */
   SystemStateMachine_Init();
   FaultManager_Init();
   SystemMonitor_Init();
@@ -105,7 +107,21 @@ int main(void)
     SYSTEM_EVENT_INITIALIZATION_COMPLETE
   );
 
+  (void)UartConsole_Write("RESET_CAUSE: ");
+  (void)UartConsole_Write(
+    ResetDiagnostics_CauseToString(
+        ResetDiagnostics_GetCause()
+    )
+  );
+  (void)UartConsole_Write("\r\n");
+
   CommandHandler_Init();
+
+  /*
+   * Starting the watchdog last prevents lengthy startup operations
+  * from causing an unintended reset.
+  */
+  WatchdogManager_Init();
 
   /* USER CODE END 2 */
 
@@ -116,6 +132,8 @@ int main(void)
     SystemMonitor_Process();
     CommandHandler_Process();
     StatusIndicator_Process();
+
+    WatchdogManager_Process();
 
 
     /* USER CODE END WHILE */
@@ -142,9 +160,10 @@ void SystemClock_Config(void)
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_LSI;
   RCC_OscInitStruct.HSIState = RCC_HSI_ON;
   RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+  RCC_OscInitStruct.LSIState = RCC_LSI_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
   RCC_OscInitStruct.PLL.PLLM = 16;

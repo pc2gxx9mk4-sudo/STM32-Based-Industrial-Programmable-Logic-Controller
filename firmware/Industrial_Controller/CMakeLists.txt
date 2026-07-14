@@ -73,6 +73,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     services/src/uart_console.c
     app/src/status_indicator.c
     app/src/fault_manager.c
+    app/src/reset_diagnostics.c
+    app/src/watchdog_manager.c
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
