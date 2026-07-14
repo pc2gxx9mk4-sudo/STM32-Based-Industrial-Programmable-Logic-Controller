@@ -27,6 +27,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "command_handler.h"
+#include "fault_manager.h"
 #include "status_indicator.h"
 #include "system_monitor.h"
 #include "system_state_machine.h"
@@ -94,16 +95,17 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_USART2_UART_Init();
-  /* USER CODE BEGIN 2 */
-SystemStateMachine_Init();
-SystemMonitor_Init();
-StatusIndicator_Init();
+  
+  SystemStateMachine_Init();
+  FaultManager_Init();
+  SystemMonitor_Init();
+  StatusIndicator_Init();
 
-(void)SystemStateMachine_HandleEvent(
+  (void)SystemStateMachine_HandleEvent(
     SYSTEM_EVENT_INITIALIZATION_COMPLETE
-);
+  );
 
-CommandHandler_Init();
+  CommandHandler_Init();
 
   /* USER CODE END 2 */
 

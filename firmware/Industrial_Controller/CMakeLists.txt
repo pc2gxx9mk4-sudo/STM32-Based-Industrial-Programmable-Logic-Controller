@@ -72,6 +72,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/system_state_machine.c
     services/src/uart_console.c
     app/src/status_indicator.c
+    app/src/fault_manager.c
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
