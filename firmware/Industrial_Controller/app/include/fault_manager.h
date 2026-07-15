@@ -14,7 +14,8 @@
 typedef enum
 {
     FAULT_NONE = 0,
-    FAULT_DIAGNOSTIC_TEST
+    FAULT_DIAGNOSTIC_TEST,
+    FAULT_SAFETY_INPUT
 } FaultId;
 
 /**
