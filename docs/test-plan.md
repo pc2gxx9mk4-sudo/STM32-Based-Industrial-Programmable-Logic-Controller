@@ -37,7 +37,7 @@
 
 **Conclusion:** The status LED correctly followed the system state, and LED ownership was successfully moved from `SystemMonitor` to `StatusIndicator`.
 
-
+---------------------------------------------------------------------------------------------------------
 
 ## Manual Test: Diagnostic Fault Management
 
@@ -63,3 +63,33 @@
 - Controller did not automatically return to RUNNING after fault clearing: PASS
 
 **Conclusion:** The diagnostic fault followed the complete safety path through `FaultManager`, `SystemStateMachine`, `StatusIndicator`, and the UART diagnostic interface.
+
+---------------------------------------------------------------------------------------------------------
+
+## Manual Test: Independent Watchdog and Reset Diagnostics
+
+**Test ID:** TC-WDG-001  
+**Requirements:** SYS-WDG-001 to SYS-WDG-005, SYS-RESET-001 to SYS-RESET-005  
+**Hardware:** NUCLEO-F446RE  
+**Watchdog configuration:** IWDG prescaler 16, reload 4095  
+**Expected timeout:** Approximately 2 seconds  
+**Interface:** USART2, 115200 baud
+
+| Test condition | Action | Expected result | Result |
+|---|---|---|---|
+| Normal application execution | Allow main loop to run for more than 10 seconds | Heartbeat continues and no reset occurs | PASS |
+| STANDBY state | Continue normal operation | Watchdog is refreshed and controller remains in STANDBY | PASS |
+| RUNNING state | Enter RUNNING and wait more than watchdog timeout | Controller remains in RUNNING without an unintended reset | PASS |
+| Diagnostic watchdog test | Enter command `w` | Watchdog refresh is permanently disabled for the current boot | PASS |
+| Refresh disabled | Wait for watchdog timeout | MCU resets automatically | PASS |
+| Startup after watchdog reset | Observe UART output | Reset cause reports `INDEPENDENT_WATCHDOG` | PASS |
+| Startup after reset | Observe application state | Controller starts safely in STANDBY with no active fault | PASS |
+
+**Observed diagnostic output:**
+
+```text
+RESULT: watchdog reset armed
+BOOT: Industrial Controller initialized
+RESET_CAUSE: INDEPENDENT_WATCHDOG
+STATE: STANDBY
+FAULT: NONE
