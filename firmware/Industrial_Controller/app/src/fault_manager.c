@@ -102,6 +102,9 @@ const char *FaultManager_FaultToString(FaultId fault)
         case FAULT_DIAGNOSTIC_TEST:
             return "DIAGNOSTIC_TEST";
 
+        case FAULT_SAFETY_INPUT:
+            return "SAFETY_INPUT";
+            
         default:
             return "UNKNOWN";
     }

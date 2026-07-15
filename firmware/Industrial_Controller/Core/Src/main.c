@@ -27,11 +27,13 @@
 #include "command_handler.h"
 #include "fault_manager.h"
 #include "reset_diagnostics.h"
+#include "safety_input.h"
 #include "status_indicator.h"
 #include "system_monitor.h"
 #include "system_state_machine.h"
 #include "uart_console.h"
 #include "watchdog_manager.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -96,10 +98,11 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_USART2_UART_Init();
-
+  MX_IWDG_Init();
   /* USER CODE BEGIN 2 */
   SystemStateMachine_Init();
   FaultManager_Init();
+  SafetyInput_Init();
   SystemMonitor_Init();
   StatusIndicator_Init();
 
@@ -130,6 +133,7 @@ int main(void)
   while (1)
   {
     SystemMonitor_Process();
+    SafetyInput_Process();
     CommandHandler_Process();
     StatusIndicator_Process();
 

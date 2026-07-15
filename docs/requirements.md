@@ -224,3 +224,72 @@ diagnostic module.
 If multiple reset flags are present or the reset reason cannot be uniquely
 identified, the system shall report a conservative diagnostic result rather
 than silently reporting a normal power-on reset.
+
+## Safety Input Requirements
+
+### SYS-SAFE-001 — Hardware safety input
+
+The controller shall use one digital GPIO input to simulate an external
+industrial safety or interlock signal.
+
+The initial hardware implementation shall use the NUCLEO-F446RE user button.
+
+### SYS-SAFE-002 — Centralized ownership
+
+A dedicated `SafetyInput` module shall own GPIO sampling, input debouncing,
+and interpretation of the configured active level.
+
+Other application modules shall not directly interpret the safety-input GPIO.
+
+### SYS-SAFE-003 — Non-blocking debounce
+
+The safety input shall use a non-blocking debounce algorithm based on
+`HAL_GetTick()`.
+
+The implementation shall not use `HAL_Delay()` or block execution of the
+main application loop.
+
+The initial debounce interval shall be 30 milliseconds.
+
+### SYS-SAFE-004 — Fault activation
+
+When the safety input remains active for the complete debounce interval,
+the `SafetyInput` module shall activate `FAULT_SAFETY_INPUT` through
+`FaultManager`.
+
+The safety-input module shall not directly modify the system state.
+
+### SYS-SAFE-005 — Latched fault behavior
+
+After activation, the safety-input fault shall remain latched even after
+the physical input is released.
+
+The controller shall remain in `SYSTEM_STATE_FAULT` until the fault is
+explicitly cleared.
+
+### SYS-SAFE-006 — Active-input protection
+
+While the debounced safety input remains physically active, the controller
+shall not be permitted to remain in STANDBY or enter RUNNING.
+
+If a fault-clear request occurs while the safety input is still active,
+the safety-input fault shall be reasserted before a RUN request can be accepted.
+
+### SYS-SAFE-007 — Startup behavior
+
+The safety input shall be initialized before normal operating commands are
+accepted.
+
+If the input is active during startup, the controller shall enter the FAULT
+state after the debounce interval.
+
+### SYS-SAFE-008 — Diagnostic visibility
+
+The UART diagnostic interface shall report the active fault as:
+
+`FAULT: SAFETY_INPUT`
+
+### SYS-SAFE-009 — Watchdog compatibility
+
+Safety-input sampling and debounce processing shall remain non-blocking so
+that normal watchdog supervision continues during both normal and fault states.

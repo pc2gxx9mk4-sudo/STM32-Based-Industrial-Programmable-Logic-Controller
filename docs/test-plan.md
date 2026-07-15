@@ -75,8 +75,7 @@
 **Expected timeout:** Approximately 2 seconds  
 **Interface:** USART2, 115200 baud
 
-| Test condition | Action | Expected result | Result |
-|---|---|---|---|
+| Test condition | Action      | Expected result                                 | Result                                  |
 | Normal application execution | Allow main loop to run for more than 10 seconds | Heartbeat continues and no reset occurs | PASS |
 | STANDBY state | Continue normal operation | Watchdog is refreshed and controller remains in STANDBY | PASS |
 | RUNNING state | Enter RUNNING and wait more than watchdog timeout | Controller remains in RUNNING without an unintended reset | PASS |
@@ -93,3 +92,33 @@ BOOT: Industrial Controller initialized
 RESET_CAUSE: INDEPENDENT_WATCHDOG
 STATE: STANDBY
 FAULT: NONE
+
+## Manual Test: Debounced Safety Input
+
+**Test ID:** TC-SAFE-001  
+**Requirements:** SYS-SAFE-001 to SYS-SAFE-009  
+**Hardware:** NUCLEO-F446RE  
+**Input:** B1 USER button on PC13, active-low  
+**Debounce interval:** 30 ms  
+**Test repetitions:** 10
+
+| Test condition | Action | Expected result | Result |
+|---|---|---|---|
+| STANDBY, no active fault | Press USER button for more than 30 ms | Enter FAULT and record SAFETY_INPUT | PASS — 10/10 |
+| Safety fault active | Release USER button | Fault remains latched | PASS — 10/10 |
+| Safety fault active | Enter `r` | RUN request rejected | PASS — 10/10 |
+| Safety fault active | Enter `d` | Report `FAULT: SAFETY_INPUT` | PASS — 10/10 |
+| Safety fault active | Enter `p` | Report `STATE: FAULT` | PASS — 10/10 |
+| Button released | Enter `c` | Clear fault and return to STANDBY | PASS — 10/10 |
+| Fault cleared | Observe status LED | Restore STANDBY slow-blink pattern | PASS — 10/10 |
+
+**Observed diagnostic output:**
+
+```text
+FAULT: SAFETY_INPUT
+STATE: FAULT
+RESULT: state transition rejected
+STATE: FAULT
+RESULT: fault cleared
+FAULT: NONE
+STATE: STANDBY
