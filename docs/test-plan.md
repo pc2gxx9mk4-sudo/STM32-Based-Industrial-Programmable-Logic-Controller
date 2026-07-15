@@ -93,6 +93,8 @@ RESET_CAUSE: INDEPENDENT_WATCHDOG
 STATE: STANDBY
 FAULT: NONE
 
+---------------------------------------------------------------------------------------------------------
+
 ## Manual Test: Debounced Safety Input
 
 **Test ID:** TC-SAFE-001  
@@ -122,3 +124,53 @@ STATE: FAULT
 RESULT: fault cleared
 FAULT: NONE
 STATE: STANDBY
+
+---------------------------------------------------------------------------------------------------------
+
+## Manual Test: RAM Fault History
+
+**Test ID:** TC-HIST-001  
+**Requirements:** SYS-HIST-001 to SYS-HIST-012  
+**Hardware:** NUCLEO-F446RE  
+**Storage:** 16-record static RAM ring buffer  
+**Interface:** USART2, 115200 baud
+
+### Basic event recording
+
+| Test condition | Action | Expected result | Result |
+|---|---|---|---|
+| System startup | Enter `h` | Report `HISTORY: EMPTY` | PASS |
+| No active fault | Activate safety input | Record one `ACTIVATED` event | PASS |
+| Safety fault active | Enter `c` after releasing input | Record one `CLEARED` event | PASS |
+| Two records stored | Enter `h` | Display records oldest to newest | PASS |
+| Records stored | Enter `x` | Clear retained history | PASS |
+| History cleared | Enter `h` | Report `HISTORY: EMPTY` | PASS |
+
+**Observed output:**
+
+```text
+HISTORY: OLDEST_TO_NEWEST
+#1 time=<value> ms fault=SAFETY_INPUT event=ACTIVATED state=FAULT
+#2 time=<value> ms fault=SAFETY_INPUT event=CLEARED state=STANDBY
+
+Ring-buffer overwrite test
+
+Test repetitions: 9 fault activation and clear cycles
+Total generated records: 18
+Buffer capacity: 16
+
+| Verification             | Expected result                               | Result |
+| ------------------------ | --------------------------------------------- | ------ |
+| Retained record count    | 16 records                                    | PASS   |
+| Oldest retained sequence | `#3`                                          | PASS   |
+| Newest retained sequence | `#18`                                         | PASS   |
+| Retrieval order          | Continuous sequence from `#3` to `#18`        | PASS   |
+| Event order              | `ACTIVATED` and `CLEARED` alternate correctly | PASS   |
+| Watchdog operation       | No unintended reset during testing            | PASS   |
+
+Conclusion:
+
+The RAM-based fault-history module correctly records accepted activation and
+clear events, preserves chronological retrieval order, clears records through
+the public interface, and overwrites the oldest entries when the fixed
+16-record capacity is exceeded.

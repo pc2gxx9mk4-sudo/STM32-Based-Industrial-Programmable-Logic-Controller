@@ -25,6 +25,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "command_handler.h"
+#include "fault_history.h"
 #include "fault_manager.h"
 #include "reset_diagnostics.h"
 #include "safety_input.h"
@@ -101,6 +102,7 @@ int main(void)
   MX_IWDG_Init();
   /* USER CODE BEGIN 2 */
   SystemStateMachine_Init();
+  FaultHistory_Init();
   FaultManager_Init();
   SafetyInput_Init();
   SystemMonitor_Init();
