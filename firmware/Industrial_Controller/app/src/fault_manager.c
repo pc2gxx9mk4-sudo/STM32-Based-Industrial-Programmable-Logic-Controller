@@ -4,7 +4,7 @@
  */
 
 #include "fault_manager.h"
-
+#include "fault_history.h"
 #include "system_state_machine.h"
 
 /*
@@ -20,39 +20,47 @@ void FaultManager_Init(void)
 
 bool FaultManager_Activate(FaultId fault)
 {
-    /*
-     * FAULT_NONE represents the absence of a fault and therefore
-     * cannot be activated as a real fault condition.
-     */
     if (fault == FAULT_NONE)
     {
         return false;
     }
 
-    /*
-     * The first implementation supports one active fault at a time.
-     * A future version may use a fault bitmask for multiple faults.
-     */
     if (active_fault != FAULT_NONE)
     {
         return false;
     }
 
+    /*
+     * Store the fault before requesting the safe-state transition.
+     * If the transition unexpectedly fails, retain the fault rather
+     * than silently discarding a critical condition.
+     */
     active_fault = fault;
 
-    /*
-     * Keep the fault record active even if the state transition fails.
-     * Reporting a fault while remaining conservative is safer than
-     * silently returning to a normal operating condition.
-     */
     if (!SystemStateMachine_HandleEvent(
             SYSTEM_EVENT_CRITICAL_FAULT))
     {
         return false;
     }
 
-    return SystemStateMachine_GetState() ==
-           SYSTEM_STATE_FAULT;
+    if (SystemStateMachine_GetState() !=
+        SYSTEM_STATE_FAULT)
+    {
+        return false;
+    }
+
+    /*
+     * History is recorded only after the fault activation and state
+     * transition have both succeeded. A logging failure must not undo
+     * the safety transition.
+     */
+    (void)FaultHistory_RecordEvent(
+        active_fault,
+        FAULT_HISTORY_EVENT_ACTIVATED,
+        SystemStateMachine_GetState()
+    );
+
+    return true;
 }
 
 bool FaultManager_Clear(void)
@@ -63,22 +71,35 @@ bool FaultManager_Clear(void)
     }
 
     /*
-     * Request the safe transition to STANDBY before removing the
-     * active fault record. This prevents reporting a cleared fault
-     * if the state-machine transition is rejected.
+     * Save the identifier before active_fault is changed to
+     * FAULT_NONE. The clear-history record must contain the fault
+     * that was actually cleared.
      */
+    const FaultId cleared_fault = active_fault;
+
     if (!SystemStateMachine_HandleEvent(
             SYSTEM_EVENT_FAULT_CLEARED))
     {
         return false;
     }
 
-    if (SystemStateMachine_GetState() != SYSTEM_STATE_STANDBY)
+    if (SystemStateMachine_GetState() !=
+        SYSTEM_STATE_STANDBY)
     {
         return false;
     }
 
     active_fault = FAULT_NONE;
+
+    /*
+     * Record the cleared fault identifier, not FAULT_NONE.
+     */
+    (void)FaultHistory_RecordEvent(
+        cleared_fault,
+        FAULT_HISTORY_EVENT_CLEARED,
+        SystemStateMachine_GetState()
+    );
+
     return true;
 }
 
@@ -104,7 +125,7 @@ const char *FaultManager_FaultToString(FaultId fault)
 
         case FAULT_SAFETY_INPUT:
             return "SAFETY_INPUT";
-            
+
         default:
             return "UNKNOWN";
     }

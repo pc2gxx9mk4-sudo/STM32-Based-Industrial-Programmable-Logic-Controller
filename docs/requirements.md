@@ -293,3 +293,106 @@ The UART diagnostic interface shall report the active fault as:
 
 Safety-input sampling and debounce processing shall remain non-blocking so
 that normal watchdog supervision continues during both normal and fault states.
+
+## Fault History Requirements
+
+### SYS-HIST-001 — Accepted event recording
+
+The controller shall record every successfully accepted fault activation and
+fault-clear event.
+
+Rejected activation or clear requests shall not create history records.
+
+### SYS-HIST-002 — Centralized ownership
+
+A dedicated `FaultHistory` module shall own history storage, record insertion,
+record retrieval, and history clearing.
+
+Other application modules shall not directly modify the history buffer.
+
+### SYS-HIST-003 — Record contents
+
+Each fault-history record shall contain:
+
+- A monotonically increasing sequence number
+- System uptime in milliseconds
+- Fault identifier
+- Event type: activated or cleared
+- System state after the event
+
+A fault-clear record shall contain the identifier of the fault that was cleared,
+not `FAULT_NONE`.
+
+### SYS-HIST-004 — Deterministic RAM storage
+
+The initial implementation shall use a fixed-size static RAM buffer containing
+16 records.
+
+The module shall not use dynamic memory allocation.
+
+### SYS-HIST-005 — Ring-buffer behavior
+
+When the history buffer becomes full, the newest record shall overwrite the
+oldest record.
+
+Records shall be retrieved in chronological order from oldest to newest.
+
+### SYS-HIST-006 — Sequence numbering
+
+Each accepted fault-history event shall receive a monotonically increasing
+sequence number.
+
+The sequence number shall continue increasing when old records are overwritten.
+
+### SYS-HIST-007 — Timestamp behavior
+
+The initial implementation shall use `HAL_GetTick()` as the event timestamp.
+
+The timestamp represents system uptime rather than calendar time.
+
+Unsigned timestamp arithmetic shall remain valid when the tick counter wraps.
+
+### SYS-HIST-008 — FaultManager integration
+
+`FaultManager` shall create an activation record only after a fault and its
+associated state transition have been successfully accepted.
+
+`FaultManager` shall create a clear record only after the active fault has been
+successfully cleared and the system has entered STANDBY.
+
+### SYS-HIST-009 — Diagnostic commands
+
+The UART diagnostic interface shall provide:
+
+- `h` — display all stored fault-history records
+- `x` — clear all fault-history records
+
+Displayed records shall be ordered from oldest to newest.
+
+Clearing the history shall not create a new history record.
+
+### SYS-HIST-010 — Startup behavior
+
+The initial RAM-based history shall be empty after MCU startup or reset.
+
+Persistent history across reset or power loss is outside the scope of the
+initial implementation.
+
+### SYS-HIST-011 — Bounded execution
+
+Record insertion and retrieval shall use bounded execution time.
+
+Adding a history record shall not block the main application loop or prevent
+normal watchdog refresh.
+
+### SYS-HIST-012 — Future persistent-storage compatibility
+
+The fault-history data model shall remain independent of a specific storage
+device.
+
+`FaultManager` shall not directly access SPI, Flash, EEPROM, or FRAM hardware.
+
+A future PCB version may persist the same logical records through a separate
+`PersistentStorage` interface backed by external SPI FRAM.
+
+The initial implementation shall not require external storage hardware.
