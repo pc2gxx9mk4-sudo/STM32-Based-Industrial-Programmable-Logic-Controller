@@ -262,21 +262,32 @@ Command responses use:
 
 CAN ID = 0x220 + node_id
 DLC = 8
-10.1 Response payload
-Byte	Field	Description
-0	Protocol version	Controller protocol version
-1	Sequence number	Echo of request sequence
-2	Command opcode	Echo of request command
-3	Result code	ACK or NACK reason
-4	Client ID	Echo of request client ID
-5	Session token	Active token or zero
-6	Response data 0	Command-specific
-7	Response data 1	Command-specific
+### 10.1 Response payload
 
-A result code of 0x00 means the command was accepted.
+| Byte | Field | Description |
+|---:|---|---|
+| 0 | Protocol version | Controller protocol version |
+| 1 | Sequence number | Echo of request sequence |
+| 2 | Command opcode | Echo of request command |
+| 3 | Result code | ACK or NACK reason |
+| 4 | Client ID | Echo of request client ID |
+| 5 | Response data 0 | Command-specific |
+| 6 | Response data 1 | Command-specific |
+| 7 | Response data 2 | Command-specific |
+
+A result code of `0x00` means the command was accepted.
 
 Any nonzero result code means the command was rejected or could not be
 completed.
+
+Response bytes 5 through 7 are defined separately for each command.
+
+When a command does not use one or more response-data bytes, those bytes
+shall be transmitted as zero.
+
+The session token is not a permanent field in every response. Commands that
+create, validate, or report a control session shall explicitly define the
+session token in their command-specific response data.
 
 11. Result Codes
 Code	Name	Meaning
