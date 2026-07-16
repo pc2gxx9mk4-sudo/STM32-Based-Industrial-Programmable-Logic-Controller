@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "can.h"
 #include "iwdg.h"
 #include "usart.h"
 #include "gpio.h"
@@ -34,6 +35,7 @@
 #include "system_state_machine.h"
 #include "uart_console.h"
 #include "watchdog_manager.h"
+#include "can_service.h"
 
 /* USER CODE END Includes */
 
@@ -100,7 +102,16 @@ int main(void)
   MX_GPIO_Init();
   MX_USART2_UART_Init();
   MX_IWDG_Init();
+  MX_CAN1_Init();
   /* USER CODE BEGIN 2 */
+  if (CanService_Init())
+{
+    UartConsole_Write("CAN: READY mode=LOOPBACK bitrate=500k\r\n");
+}
+else
+{
+    UartConsole_Write("CAN: INIT FAILED\r\n");
+}
   SystemStateMachine_Init();
   FaultHistory_Init();
   FaultManager_Init();
