@@ -174,3 +174,107 @@ The RAM-based fault-history module correctly records accepted activation and
 clear events, preserves chronological retrieval order, clears records through
 the public interface, and overwrites the oldest entries when the fixed
 16-record capacity is exceeded.
+
+---------------------------------------------------------------------------------------------------------
+
+## Manual Test: CAN Internal Loopback
+
+**Test ID:** TC-CAN-001
+**Hardware:** NUCLEO-F446RE
+**Peripheral:** CAN1
+**Pins:** PB8 CAN1_RX, PB9 CAN1_TX
+**CAN bitrate:** 500 kbit/s
+**Test mode:** Internal loopback
+**External CAN transceiver:** Not required for this test
+
+### Test objective
+
+Verify the complete internal CAN transmission and reception path without an
+external CAN transceiver or second CAN node.
+
+The test covers:
+
+- CAN service initialization
+- Transmit mailbox submission
+- Internal bxCAN loopback
+- Receive filter operation
+- Receive FIFO0
+- Standard CAN identifier preservation
+- Data-length preservation
+- Payload integrity
+- Non-blocking timeout handling
+
+### Test frame
+
+| Field | Value |
+|---|---|
+| Identifier type | Standard 11-bit CAN ID |
+| Identifier | `0x321` |
+| Data length | 4 bytes |
+| Payload | `43 41 4E 01` |
+
+The first three payload bytes represent the ASCII characters `CAN`.
+
+### Test procedure
+
+1. Build and flash the firmware.
+2. Open the USART2 diagnostic console at 115200 baud.
+3. Confirm startup reports `CAN: READY mode=LOOPBACK bitrate=500k`.
+4. Enter the `k` command.
+5. Observe the transmission and reception result.
+6. Confirm the normal heartbeat continues during the test.
+
+### Expected output
+
+```text
+CAN_TEST: SENT
+CAN_TEST: PASS
+
+### Observed Output
+
+CAN_TEST: SENT
+CAN_TEST: PASS
+
+| Verification                             | Result |
+| ---------------------------------------- | ------ |
+| CAN service initialized                  | PASS   |
+| Frame accepted by transmit mailbox       | PASS   |
+| Frame returned through internal loopback | PASS   |
+| Frame received from FIFO0                | PASS   |
+| Identifier matched `0x321`               | PASS   |
+| Data length matched 4 bytes              | PASS   |
+| Payload matched `43 41 4E 01`            | PASS   |
+| Main loop remained responsive            | PASS   |
+| Watchdog remained operational            | PASS   |
+
+Configuration fault discovered during testing
+
+The initial generated configuration used CAN_MODE_NORMAL.
+
+In normal mode, the development board had no external CAN transceiver, physical
+CAN bus, ACK-producing second node, or termination network. The frame was
+accepted by the transmit mailbox, but the loopback test produced a timeout.
+
+After changing the CubeMX CAN mode to CAN_MODE_LOOPBACK, the same software
+test passed.
+
+This confirms that the timeout mechanism correctly exposed a peripheral
+configuration error instead of blocking the application indefinitely.
+
+Limitations
+
+This test does not validate:
+
+PB8/PB9 electrical signals
+External CAN transceiver operation
+CANH/CANL differential signaling
+120-ohm termination
+Communication with a second physical node
+Arbitration between multiple nodes
+ACK errors
+Bus-off detection and recovery
+EMC or long-cable performance
+
+These items require a future physical CAN-bus test.
+
+---------------------------------------------------------------------------------------------------------

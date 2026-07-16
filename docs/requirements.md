@@ -396,3 +396,124 @@ A future PCB version may persist the same logical records through a separate
 `PersistentStorage` interface backed by external SPI FRAM.
 
 The initial implementation shall not require external storage hardware.
+
+## Analog Monitoring Requirements
+
+### SYS-ADC-001 — Monitored analog channel
+
+The controller shall initially monitor one analog input channel through the
+STM32 ADC peripheral.
+
+The development-board implementation shall accept only voltages within the
+MCU ADC input range.
+
+A future PCB version may use an external analog front end to support industrial
+signals such as 0–10 V or 4–20 mA.
+
+### SYS-ADC-002 — Centralized ownership
+
+A dedicated `AnalogMonitor` module shall own ADC sampling, filtering, scaling,
+threshold evaluation, and analog fault activation.
+
+Other application modules shall not directly interpret raw ADC values.
+
+### SYS-ADC-003 — Non-blocking sampling
+
+The analog input shall be sampled without using `HAL_Delay()`.
+
+The initial implementation shall request one ADC sample every 10 milliseconds
+from the normal application loop.
+
+ADC processing shall not prevent watchdog refresh or UART command processing.
+
+### SYS-ADC-004 — Raw and engineering values
+
+The module shall retain:
+
+- The latest raw ADC conversion value
+- The latest filtered ADC value
+- The calculated input voltage in millivolts
+
+The initial voltage calculation shall assume a nominal 3300 mV ADC reference
+and the configured ADC resolution.
+
+### SYS-ADC-005 — Filtering
+
+The initial implementation shall use a fixed-size moving average of 16 samples.
+
+The filter shall use statically allocated memory and shall not use dynamic
+memory allocation.
+
+### SYS-ADC-006 — Prototype valid range
+
+For the development-board prototype, the filtered input shall initially be
+considered valid between:
+
+- Low threshold: 500 mV
+- High threshold: 2800 mV
+
+These values are diagnostic prototype thresholds and are not final product
+electrical limits.
+
+### SYS-ADC-007 — Persistent threshold violation
+
+A threshold violation shall remain continuously present for at least
+100 milliseconds before an analog fault is activated.
+
+A single noisy or abnormal sample shall not immediately activate a fault.
+
+### SYS-ADC-008 — Analog fault identifiers
+
+The fault manager shall support:
+
+- `FAULT_ANALOG_UNDERVOLTAGE`
+- `FAULT_ANALOG_OVERVOLTAGE`
+
+The `AnalogMonitor` module shall activate faults only through `FaultManager`.
+
+### SYS-ADC-009 — Latched fault behavior
+
+An accepted analog fault shall remain latched after the input returns to its
+valid range.
+
+The fault shall require an explicit clear request.
+
+### SYS-ADC-010 — Active-condition protection
+
+If an analog fault is cleared while the filtered input is still outside its
+valid range, the `AnalogMonitor` module shall reassert the applicable fault
+before the controller can remain in RUNNING.
+
+### SYS-ADC-011 — Startup behavior
+
+The controller shall collect enough samples to initialize the moving-average
+filter before evaluating analog fault thresholds.
+
+Incomplete startup samples shall not be interpreted as a valid zero-voltage
+measurement.
+
+### SYS-ADC-012 — Diagnostic visibility
+
+The UART diagnostic interface shall provide a command that reports:
+
+- Raw ADC value
+- Filtered ADC value
+- Calculated input voltage in millivolts
+- Current analog range status
+
+Example:
+
+`ANALOG: raw=2048 filtered=2012 voltage=1621mV status=NORMAL`
+
+### SYS-ADC-013 — Deterministic execution
+
+ADC sampling, filtering, and threshold evaluation shall have bounded execution
+time and deterministic RAM usage.
+
+### SYS-ADC-014 — Future PCB compatibility
+
+The logical `AnalogMonitor` interface shall remain independent of the final
+external analog-input circuit.
+
+Future scaling, protection, calibration, or 4–20 mA conversion shall not require
+changes to `FaultManager` or `SystemStateMachine`.

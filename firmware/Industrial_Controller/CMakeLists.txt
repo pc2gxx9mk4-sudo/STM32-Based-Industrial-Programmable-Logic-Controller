@@ -77,6 +77,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/watchdog_manager.c
     app/src/safety_input.c
     app/src/fault_history.c
+    services/src/can_service.c
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
