@@ -25,6 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "adc.h"
 #include "command_handler.h"
 #include "fault_history.h"
 #include "fault_manager.h"
@@ -36,6 +37,7 @@
 #include "uart_console.h"
 #include "watchdog_manager.h"
 #include "can_service.h"
+#include "analog_monitor.h"
 
 /* USER CODE END Includes */
 
@@ -99,11 +101,14 @@ int main(void)
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
+
+  MX_ADC1_Init();
   MX_GPIO_Init();
   MX_USART2_UART_Init();
   MX_IWDG_Init();
-  MX_CAN1_Init();
+  MX_CAN1_Init();//will be integrated into a centralized module
   /* USER CODE BEGIN 2 */
+
   if (CanService_Init())
 {
     UartConsole_Write("CAN: READY mode=LOOPBACK bitrate=500k\r\n");
@@ -116,6 +121,7 @@ else
   FaultHistory_Init();
   FaultManager_Init();
   SafetyInput_Init();
+  AnalogMonitor_Init();
   SystemMonitor_Init();
   StatusIndicator_Init();
 
@@ -151,6 +157,7 @@ else
     StatusIndicator_Process();
 
     WatchdogManager_Process();
+    AnalogMonitor_Process();
 
 
     /* USER CODE END WHILE */

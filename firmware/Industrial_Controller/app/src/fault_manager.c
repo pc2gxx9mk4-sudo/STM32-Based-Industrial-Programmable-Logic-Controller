@@ -4,6 +4,8 @@
  */
 
 #include "fault_manager.h"
+
+#include "analog_monitor.h"
 #include "fault_history.h"
 #include "system_state_machine.h"
 
@@ -12,6 +14,37 @@
  * Other modules must use the public FaultManager interface.
  */
 static FaultId active_fault = FAULT_NONE;
+
+/**
+ * @brief Checks whether the physical condition allows a fault to be cleared.
+ *
+ * Analog faults may be cleared only after the filtered analog measurement
+ * is valid and has returned to the normal operating range. Other fault
+ * types retain their existing clear behavior.
+ *
+ * @param fault Fault identifier being considered for clearing.
+ * @return true if the fault's active condition is no longer present;
+ *         otherwise false.
+ */
+static bool FaultManager_IsClearConditionSatisfied(
+    FaultId fault
+)
+{
+    switch (fault)
+    {
+        case FAULT_ANALOG_UNDERVOLTAGE:
+        case FAULT_ANALOG_OVERVOLTAGE:
+            return AnalogMonitor_IsInputNormal();
+
+        case FAULT_DIAGNOSTIC_TEST:
+        case FAULT_SAFETY_INPUT:
+            return true;
+
+        case FAULT_NONE:
+        default:
+            return false;
+    }
+}
 
 void FaultManager_Init(void)
 {
@@ -71,9 +104,19 @@ bool FaultManager_Clear(void)
     }
 
     /*
-     * Save the identifier before active_fault is changed to
-     * FAULT_NONE. The clear-history record must contain the fault
-     * that was actually cleared.
+     * Reject the clear request while the physical condition responsible
+     * for the active fault is still present.
+     */
+    if (!FaultManager_IsClearConditionSatisfied(
+            active_fault))
+    {
+        return false;
+    }
+
+    /*
+     * Save the identifier before active_fault is changed to FAULT_NONE.
+     * The clear-history record must contain the fault that was actually
+     * cleared.
      */
     const FaultId cleared_fault = active_fault;
 
@@ -125,6 +168,12 @@ const char *FaultManager_FaultToString(FaultId fault)
 
         case FAULT_SAFETY_INPUT:
             return "SAFETY_INPUT";
+
+        case FAULT_ANALOG_UNDERVOLTAGE:
+            return "ANALOG_UNDERVOLTAGE";
+
+        case FAULT_ANALOG_OVERVOLTAGE:
+            return "ANALOG_OVERVOLTAGE";
 
         default:
             return "UNKNOWN";

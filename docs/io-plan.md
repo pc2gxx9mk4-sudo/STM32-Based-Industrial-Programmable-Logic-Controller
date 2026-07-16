@@ -106,7 +106,7 @@ The MCU selection shall be reviewed again after:
 
 | Function | Required peripheral | Proposed pin(s) | Status |
 |---|---|---|---|
-| Analog input 0–10 V | ADC channel | TBD | UNALLOCATED |
+| Analog input 0–10 V | ADC1_IN0 | PA0 | PROVISIONAL |
 | Analog input 4–20 mA | ADC channel | TBD | UNALLOCATED |
 | CAN receive | CAN1_RX | PB8 | PROVISIONAL |
 | CAN transmit | CAN1_TX | PB9 | PROVISIONAL |
@@ -203,3 +203,16 @@ CAN1 is provisionally assigned to PB8/PB9.
 - I2C1 on PB8/PB9 is intentionally unavailable while CAN1 uses these pins.
 - An external CAN transceiver is required between the MCU and CANH/CANL.
 - PA11/PA12 remain unallocated to preserve the option for USB functionality.
+
+### Development-Board Analog Allocation
+
+| Function | Peripheral | MCU pin | Board connector | Status |
+|---|---|---|---|---|
+| Prototype analog input | ADC1_IN0 | PA0 | CN8 A0 | PROVISIONAL |
+
+The development-board analog input uses single-shot, interrupt-driven ADC
+conversion. The input is sampled by software every 10 milliseconds.
+
+Only signals between GND and the board's 3.3 V analog supply range may be
+connected directly to PA0. Industrial 0–10 V and 4–20 mA signals require the
+future protected analog front end.
