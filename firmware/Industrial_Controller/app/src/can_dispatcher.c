@@ -7,6 +7,7 @@
 
 #include "can_loopback_diagnostic.h"
 #include "can_protocol.h"
+#include "can_protocol_diagnostic.h"
 #include "can_service.h"
 
 #include <stddef.h>
@@ -76,9 +77,8 @@ void CanDispatcher_Process(void)
     }
 
     /*
-     * This is the only application-level location that may remove a frame
-     * from the CAN receive FIFO after the legacy CommandHandler ownership
-     * has been migrated.
+     * This is the only application-level location that removes a frame
+     * from the CAN receive FIFO.
      *
      * CanService_TryReceive() is non-blocking, so this function returns
      * immediately when no complete frame is available.
@@ -94,8 +94,7 @@ void CanDispatcher_Process(void)
     );
 
     /*
-     * Diagnostic traffic is checked first because it belongs to a dedicated
-     * identifier and must not be interpreted as an application command.
+     * The raw loopback diagnostic owns its dedicated test identifier.
      */
     if (CanLoopbackDiagnostic_HandleFrame(
             &received_frame))
@@ -108,9 +107,23 @@ void CanDispatcher_Process(void)
     }
 
     /*
+     * In internal-loopback mode, command responses return to this controller.
+     * Route them to the integration diagnostic before protocol request
+     * processing so response frames are never counted as unhandled traffic.
+     */
+    if (CanProtocolDiagnostic_HandleFrame(
+            &received_frame))
+    {
+        CanDispatcher_IncrementCounter(
+            &dispatcher_diagnostics.diagnostic_frames
+        );
+
+        return;
+    }
+
+    /*
      * CanProtocol_HandleFrame() returns true whenever the identifier belongs
-     * to the application protocol, even if the protocol later rejects the
-     * request because its contents are invalid.
+     * to the application protocol, even when request content is rejected.
      */
     if (CanProtocol_HandleFrame(
             &received_frame))
@@ -123,9 +136,8 @@ void CanDispatcher_Process(void)
     }
 
     /*
-     * Frames not claimed by any registered handler are counted for
-     * diagnostics and otherwise ignored. Reception shall never block or
-     * modify controller state merely because an unknown frame was received.
+     * Frames not claimed by any registered handler are counted and ignored.
+     * Unknown traffic shall never block or directly modify controller state.
      */
     CanDispatcher_IncrementCounter(
         &dispatcher_diagnostics.unhandled_frames

@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "can_protocol_definition.h"
 #include "can_service.h"
 
 /**

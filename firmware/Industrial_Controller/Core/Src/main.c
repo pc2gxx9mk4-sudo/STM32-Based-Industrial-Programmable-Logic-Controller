@@ -33,6 +33,7 @@
 #include "can_dispatcher.h"
 #include "can_loopback_diagnostic.h"
 #include "can_protocol.h"
+#include "can_protocol_diagnostic.h"
 #include "can_service.h"
 #include "command_handler.h"
 #include "fault_history.h"
@@ -91,6 +92,7 @@ int main(void)
   /* USER CODE BEGIN 1 */
 
   bool can_loopback_diagnostic_ready;
+  bool can_protocol_diagnostic_ready;
   bool can_service_ready;
   bool can_protocol_ready = false;
   bool can_dispatcher_ready = false;
@@ -158,10 +160,8 @@ int main(void)
   StatusIndicator_Init();
 
   /*
-   * TIM1 was configured by MX_TIM1_Init().
-   *
-   * Start PWM only after the state machine and fault manager are ready.
-   * The timer compare register is forced to zero before the channel starts.
+   * TIM1 was configured by MX_TIM1_Init(). Start PWM only after the state
+   * machine and fault manager are ready.
    */
   if (!PwmControl_Init())
   {
@@ -177,10 +177,8 @@ int main(void)
   }
 
   /*
-   * Initialize the loopback diagnostic before starting the CAN service.
-   *
-   * This allows the UART diagnostic command to distinguish between an
-   * uninitialized diagnostic module and an unavailable CAN transport.
+   * Initialize diagnostic modules before CAN transport startup. They do not
+   * transmit until explicitly started through the UART diagnostic console.
    */
   can_loopback_diagnostic_ready =
       CanLoopbackDiagnostic_Init();
@@ -192,11 +190,19 @@ int main(void)
     );
   }
 
+  can_protocol_diagnostic_ready =
+      CanProtocolDiagnostic_Init();
+
+  if (!can_protocol_diagnostic_ready)
+  {
+    (void)UartConsole_Write(
+        "CAN_PROTOCOL_DIAGNOSTIC: INIT FAILED\r\n"
+    );
+  }
+
   /*
    * Start the CAN transport service after CubeMX peripheral initialization.
-   *
-   * The current prototype uses CAN internal-loopback mode. External bus
-   * communication still requires normal CAN mode and a physical transceiver.
+   * The current prototype uses CAN internal-loopback mode.
    */
   can_service_ready =
       CanService_Init();
@@ -207,10 +213,6 @@ int main(void)
         "CAN: READY mode=LOOPBACK bitrate=500k\r\n"
     );
 
-    /*
-     * Initialize the application protocol only after the CAN transport has
-     * successfully started.
-     */
     can_protocol_ready =
         CanProtocol_Init();
 
@@ -228,11 +230,12 @@ int main(void)
     }
 
     /*
-     * The dispatcher becomes the sole CAN receive-FIFO owner only when all
-     * frame handlers required by the current application are initialized.
+     * The dispatcher becomes the sole CAN receive owner only after every
+     * registered frame handler completed initialization.
      */
     if (can_protocol_ready &&
-        can_loopback_diagnostic_ready)
+        can_loopback_diagnostic_ready &&
+        can_protocol_diagnostic_ready)
     {
       can_dispatcher_ready =
           CanDispatcher_Init();
@@ -260,9 +263,6 @@ int main(void)
 
   /*
    * Complete application startup and enter the normal standby state.
-   *
-   * Communication modules may read the state only after this transition,
-   * because the main processing loop has not started yet.
    */
   (void)SystemStateMachine_HandleEvent(
       SYSTEM_EVENT_INITIALIZATION_COMPLETE
@@ -286,8 +286,8 @@ int main(void)
   );
 
   /*
-   * Initialize the UART diagnostic command interface after all modules used
-   * by its commands have completed their initialization attempts.
+   * Initialize the UART diagnostic command interface after every module used
+   * by its commands has completed its initialization attempt.
    */
   CommandHandler_Init();
 
@@ -306,9 +306,6 @@ int main(void)
   {
     /*
      * Update safety and measurement modules before processing commands.
-     *
-     * This ensures command validation and status responses observe the most
-     * recent available monitoring state.
      */
     SystemMonitor_Process();
     SafetyInput_Process();
@@ -316,42 +313,36 @@ int main(void)
 
     /*
      * CanDispatcher is the only application-level CAN receive-FIFO owner.
-     *
-     * It receives and routes at most one frame during each loop iteration.
+     * It receives and routes at most one frame per main-loop iteration.
      */
     CanDispatcher_Process();
 
     /*
-     * Process the loopback diagnostic timeout after attempting reception.
-     *
-     * Reception is evaluated first so a valid frame arriving at the timeout
-     * boundary is handled before the diagnostic is declared timed out.
+     * Process diagnostic timers after attempting reception, so a valid frame
+     * arriving on a timeout boundary is handled before timeout declaration.
      */
     CanLoopbackDiagnostic_Process();
+    CanProtocolDiagnostic_Process();
 
     /*
-     * Process queued protocol responses and future protocol timers.
-     *
-     * This function does not directly read the CAN receive FIFO.
+     * Process one queued protocol response and future protocol timers.
      */
     CanProtocol_Process();
 
     /*
-     * Process diagnostic UART commands and report newly completed CAN
-     * diagnostic results.
+     * Process UART diagnostic commands and report completed diagnostics.
      */
     CommandHandler_Process();
 
     /*
-     * Apply digital and PWM outputs according to the current state and
-     * active fault conditions.
+     * Apply outputs according to system state and active fault conditions.
      */
     OutputControl_Process();
     PwmControl_Process();
 
     /*
-     * Update status indication and refresh the watchdog only after one
-     * complete normal application-loop iteration.
+     * Update status indication and refresh the watchdog after one complete
+     * normal application-loop iteration.
      */
     StatusIndicator_Process();
     WatchdogManager_Process();

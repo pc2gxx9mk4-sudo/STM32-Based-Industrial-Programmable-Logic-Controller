@@ -17,50 +17,13 @@
 #include <string.h>
 
 /**
- * @brief Current application protocol version.
- *
- * Bits 7:4 contain the major version.
- * Bits 3:0 contain the minor version.
- */
-#define CAN_PROTOCOL_VERSION                 0x10U
-
-/**
- * @brief Configured controller node identifier.
- *
- * Protocol version 1 supports node identifiers from 1 through 31.
- */
-#define CAN_PROTOCOL_NODE_ID                 1U
-
-/**
- * @brief Base identifiers defined by the CAN protocol specification.
- */
-#define CAN_PROTOCOL_REQUEST_BASE_ID         0x200U
-#define CAN_PROTOCOL_RESPONSE_BASE_ID        0x220U
-
-/**
- * @brief Node-specific request and response identifiers.
- */
-#define CAN_PROTOCOL_REQUEST_ID              \
-    (CAN_PROTOCOL_REQUEST_BASE_ID +          \
-     CAN_PROTOCOL_NODE_ID)
-
-#define CAN_PROTOCOL_RESPONSE_ID             \
-    (CAN_PROTOCOL_RESPONSE_BASE_ID +         \
-     CAN_PROTOCOL_NODE_ID)
-
-/**
- * @brief Required payload size for protocol request and response frames.
- */
-#define CAN_PROTOCOL_FRAME_LENGTH            8U
-
-/**
  * @brief Number of responses retained by the bounded static queue.
  *
  * The queue prevents temporary CAN mailbox contention from immediately
  * discarding a command response. Dynamic allocation is intentionally
  * avoided.
  */
-#define CAN_PROTOCOL_RESPONSE_QUEUE_CAPACITY 4U
+#define CAN_PROTOCOL_RESPONSE_QUEUE_CAPACITY  4U
 
 /**
  * @brief Bit positions used in the GET_STATUS response.
@@ -69,87 +32,6 @@
 #define CAN_PROTOCOL_STATUS_OUTPUT_PERMITTED  (1U << 1U)
 #define CAN_PROTOCOL_STATUS_CONTROL_ACTIVE    (1U << 2U)
 #define CAN_PROTOCOL_STATUS_ANALOG_VALID      (1U << 3U)
-
-/**
- * @brief Commands implemented during protocol Phase 1.
- */
-typedef enum
-{
-    CAN_PROTOCOL_COMMAND_PING = 0x01U,
-    CAN_PROTOCOL_COMMAND_GET_STATUS = 0x31U
-} CanProtocolCommand;
-
-/**
- * @brief Stable command result codes exposed on the CAN interface.
- */
-typedef enum
-{
-    CAN_PROTOCOL_RESULT_OK = 0x00U,
-    CAN_PROTOCOL_RESULT_INVALID_VERSION = 0x01U,
-    CAN_PROTOCOL_RESULT_INVALID_LENGTH = 0x02U,
-    CAN_PROTOCOL_RESULT_UNSUPPORTED_COMMAND = 0x03U,
-    CAN_PROTOCOL_RESULT_INVALID_PARAMETER = 0x04U,
-    CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO = 0x05U,
-    CAN_PROTOCOL_RESULT_INVALID_STATE = 0x06U,
-    CAN_PROTOCOL_RESULT_ACTIVE_FAULT = 0x07U,
-    CAN_PROTOCOL_RESULT_CONTROL_NOT_OWNED = 0x08U,
-    CAN_PROTOCOL_RESULT_INVALID_SESSION = 0x09U,
-    CAN_PROTOCOL_RESULT_CONTROL_BUSY = 0x0AU,
-    CAN_PROTOCOL_RESULT_NOT_READY = 0x0BU,
-    CAN_PROTOCOL_RESULT_TX_BUSY = 0x0CU,
-    CAN_PROTOCOL_RESULT_INTERNAL_ERROR = 0x0DU,
-    CAN_PROTOCOL_RESULT_DUPLICATE_CONFLICT = 0x0EU,
-    CAN_PROTOCOL_RESULT_RATE_LIMITED = 0x0FU
-} CanProtocolResult;
-
-/**
- * @brief Stable controller state codes exposed by the protocol.
- */
-typedef enum
-{
-    CAN_PROTOCOL_STATE_INITIALIZING = 0x00U,
-    CAN_PROTOCOL_STATE_STANDBY = 0x01U,
-    CAN_PROTOCOL_STATE_RUNNING = 0x02U,
-    CAN_PROTOCOL_STATE_FAULT = 0x03U,
-    CAN_PROTOCOL_STATE_UNKNOWN = 0xFFU
-} CanProtocolStateCode;
-
-/**
- * @brief Stable fault codes exposed by the protocol.
- */
-typedef enum
-{
-    CAN_PROTOCOL_FAULT_NONE = 0x00U,
-    CAN_PROTOCOL_FAULT_DIAGNOSTIC_TEST = 0x01U,
-    CAN_PROTOCOL_FAULT_SAFETY_INPUT = 0x02U,
-    CAN_PROTOCOL_FAULT_ANALOG_UNDERVOLTAGE = 0x03U,
-    CAN_PROTOCOL_FAULT_ANALOG_OVERVOLTAGE = 0x04U,
-    CAN_PROTOCOL_FAULT_INTERNAL_UNMAPPED = 0xFEU,
-    CAN_PROTOCOL_FAULT_UNKNOWN = 0xFFU
-} CanProtocolFaultCode;
-
-/**
- * @brief Compile-time validation of protocol configuration.
- */
-_Static_assert(
-    CAN_PROTOCOL_NODE_ID >= 1U,
-    "CAN protocol node ID must not be zero"
-);
-
-_Static_assert(
-    CAN_PROTOCOL_NODE_ID <= 31U,
-    "CAN protocol node ID exceeds five-bit allocation"
-);
-
-_Static_assert(
-    CAN_PROTOCOL_REQUEST_ID <= 0x7FFU,
-    "CAN protocol request ID exceeds standard CAN range"
-);
-
-_Static_assert(
-    CAN_PROTOCOL_RESPONSE_ID <= 0x7FFU,
-    "CAN protocol response ID exceeds standard CAN range"
-);
 
 _Static_assert(
     CAN_PROTOCOL_FRAME_LENGTH ==
@@ -227,24 +109,19 @@ static uint8_t CanProtocol_MapSystemState(
     switch (state)
     {
         case SYSTEM_STATE_INITIALIZING:
-            return
-                CAN_PROTOCOL_STATE_INITIALIZING;
+            return CAN_PROTOCOL_STATE_INITIALIZING;
 
         case SYSTEM_STATE_STANDBY:
-            return
-                CAN_PROTOCOL_STATE_STANDBY;
+            return CAN_PROTOCOL_STATE_STANDBY;
 
         case SYSTEM_STATE_RUNNING:
-            return
-                CAN_PROTOCOL_STATE_RUNNING;
+            return CAN_PROTOCOL_STATE_RUNNING;
 
         case SYSTEM_STATE_FAULT:
-            return
-                CAN_PROTOCOL_STATE_FAULT;
+            return CAN_PROTOCOL_STATE_FAULT;
 
         default:
-            return
-                CAN_PROTOCOL_STATE_UNKNOWN;
+            return CAN_PROTOCOL_STATE_UNKNOWN;
     }
 }
 
@@ -262,28 +139,22 @@ static uint8_t CanProtocol_MapFault(
     switch (fault)
     {
         case FAULT_NONE:
-            return
-                CAN_PROTOCOL_FAULT_NONE;
+            return CAN_PROTOCOL_FAULT_NONE;
 
         case FAULT_DIAGNOSTIC_TEST:
-            return
-                CAN_PROTOCOL_FAULT_DIAGNOSTIC_TEST;
+            return CAN_PROTOCOL_FAULT_DIAGNOSTIC_TEST;
 
         case FAULT_SAFETY_INPUT:
-            return
-                CAN_PROTOCOL_FAULT_SAFETY_INPUT;
+            return CAN_PROTOCOL_FAULT_SAFETY_INPUT;
 
         case FAULT_ANALOG_UNDERVOLTAGE:
-            return
-                CAN_PROTOCOL_FAULT_ANALOG_UNDERVOLTAGE;
+            return CAN_PROTOCOL_FAULT_ANALOG_UNDERVOLTAGE;
 
         case FAULT_ANALOG_OVERVOLTAGE:
-            return
-                CAN_PROTOCOL_FAULT_ANALOG_OVERVOLTAGE;
+            return CAN_PROTOCOL_FAULT_ANALOG_OVERVOLTAGE;
 
         default:
-            return
-                CAN_PROTOCOL_FAULT_INTERNAL_UNMAPPED;
+            return CAN_PROTOCOL_FAULT_INTERNAL_UNMAPPED;
     }
 }
 
@@ -327,13 +198,6 @@ static bool CanProtocol_AreBytesZero(
 
 /**
  * @brief Checks whether the received protocol version is supported.
- *
- * Phase 1 supports exactly version 1.0. Minor-version compatibility can
- * later be expanded only after the additional frame layouts are defined.
- *
- * @param version Received encoded protocol version.
- *
- * @return true when supported; otherwise false.
  */
 static bool CanProtocol_IsVersionSupported(
     uint8_t version
@@ -345,10 +209,6 @@ static bool CanProtocol_IsVersionSupported(
 
 /**
  * @brief Adds one response frame to the bounded transmit queue.
- *
- * @param frame Complete response frame to queue.
- *
- * @return true when queued; otherwise false.
  */
 static bool CanProtocol_QueueResponse(
     const CanFrame *frame
@@ -388,13 +248,6 @@ static bool CanProtocol_QueueResponse(
 
 /**
  * @brief Creates the common portion of a command response.
- *
- * Missing request fields are replaced with zero so malformed short frames
- * can still receive a deterministic INVALID_LENGTH response.
- *
- * @param request Original request frame.
- * @param result Result code to report.
- * @param response Destination response frame.
  */
 static void CanProtocol_CreateResponse(
     const CanFrame *request,
@@ -463,9 +316,6 @@ static void CanProtocol_CreateResponse(
 
 /**
  * @brief Finalizes one request by recording statistics and queuing response.
- *
- * @param response Complete response frame.
- * @param result Request result.
  */
 static void CanProtocol_FinalizeRequest(
     const CanFrame *response,
@@ -493,11 +343,6 @@ static void CanProtocol_FinalizeRequest(
 
 /**
  * @brief Handles a PING request.
- *
- * @param request Valid eight-byte request frame.
- * @param response Response frame to populate.
- *
- * @return Command result.
  */
 static CanProtocolResult CanProtocol_HandlePing(
     const CanFrame *request,
@@ -528,8 +373,6 @@ static CanProtocolResult CanProtocol_HandlePing(
 
 /**
  * @brief Builds the status flags returned by GET_STATUS.
- *
- * @return Protocol status flag bit field.
  */
 static uint8_t CanProtocol_GetStatusFlags(void)
 {
@@ -542,10 +385,6 @@ static uint8_t CanProtocol_GetStatusFlags(void)
             CAN_PROTOCOL_STATUS_PWM_READY;
     }
 
-    /*
-     * During Phase 1, physical output permission is derived from the same
-     * conditions currently enforced inside PwmControl.
-     */
     if (PwmControl_IsReady() &&
         (SystemStateMachine_GetState() ==
          SYSTEM_STATE_RUNNING) &&
@@ -559,6 +398,8 @@ static uint8_t CanProtocol_GetStatusFlags(void)
      * Remote-control ownership is not implemented until Phase 2, so the
      * CONTROL_ACTIVE bit intentionally remains clear.
      */
+    (void)CAN_PROTOCOL_STATUS_CONTROL_ACTIVE;
+
     if (AnalogMonitor_GetSnapshot(
             &analog_snapshot) &&
         analog_snapshot.measurement_valid)
@@ -572,11 +413,6 @@ static uint8_t CanProtocol_GetStatusFlags(void)
 
 /**
  * @brief Handles a GET_STATUS request.
- *
- * @param request Valid eight-byte request frame.
- * @param response Response frame to populate.
- *
- * @return Command result.
  */
 static CanProtocolResult CanProtocol_HandleGetStatus(
     const CanFrame *request,
@@ -611,11 +447,6 @@ static CanProtocolResult CanProtocol_HandleGetStatus(
 
 /**
  * @brief Dispatches one validated request to its command handler.
- *
- * @param request Valid request frame.
- * @param response Response frame to populate.
- *
- * @return Command result.
  */
 static CanProtocolResult CanProtocol_DispatchCommand(
     const CanFrame *request,
@@ -664,10 +495,6 @@ bool CanProtocol_Init(void)
     response_queue_tail = 0U;
     response_queue_count = 0U;
 
-    /*
-     * The protocol cannot produce responses until the transport service
-     * has configured and started the CAN peripheral.
-     */
     if (!CanService_IsReady())
     {
         return false;
@@ -690,10 +517,6 @@ bool CanProtocol_HandleFrame(
         return false;
     }
 
-    /*
-     * Extended frames and standard frames using another identifier do not
-     * belong to this application protocol.
-     */
     if ((frame->id_type !=
          CAN_ID_STANDARD) ||
         (frame->id !=
@@ -716,6 +539,9 @@ bool CanProtocol_HandleFrame(
     {
         result =
             CAN_PROTOCOL_RESULT_NOT_READY;
+
+        response.data[3] =
+            (uint8_t)result;
 
         CanProtocol_FinalizeRequest(
             &response,
@@ -759,10 +585,6 @@ bool CanProtocol_HandleFrame(
         return true;
     }
 
-    /*
-     * Client ID zero is reserved by the protocol and is rejected before
-     * command-specific processing.
-     */
     if (frame->data[3] == 0U)
     {
         result =
@@ -804,11 +626,6 @@ void CanProtocol_Process(void)
         return;
     }
 
-    /*
-     * Attempt to transmit at most one queued response per call. A failed
-     * non-blocking transmission leaves the response queued for a future
-     * retry.
-     */
     if (!CanService_Send(
             &response_queue[
                 response_queue_head
