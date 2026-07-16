@@ -28,7 +28,11 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+
 #include "analog_monitor.h"
+#include "can_dispatcher.h"
+#include "can_loopback_diagnostic.h"
+#include "can_protocol.h"
 #include "can_service.h"
 #include "command_handler.h"
 #include "fault_history.h"
@@ -42,6 +46,7 @@
 #include "system_state_machine.h"
 #include "uart_console.h"
 #include "watchdog_manager.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -84,6 +89,11 @@ void SystemClock_Config(void);
 int main(void)
 {
   /* USER CODE BEGIN 1 */
+
+  bool can_loopback_diagnostic_ready;
+  bool can_service_ready;
+  bool can_protocol_ready = false;
+  bool can_dispatcher_ready = false;
 
   /*
    * Capture the reset source before application initialization changes
@@ -128,7 +138,7 @@ int main(void)
 
   /*
    * Initialize application state and fault-management modules before
-   * enabling controlled outputs.
+   * enabling controlled outputs or communication command processing.
    */
   SystemStateMachine_Init();
   FaultHistory_Init();
@@ -149,7 +159,9 @@ int main(void)
 
   /*
    * TIM1 was configured by MX_TIM1_Init().
+   *
    * Start PWM only after the state machine and fault manager are ready.
+   * The timer compare register is forced to zero before the channel starts.
    */
   if (!PwmControl_Init())
   {
@@ -165,13 +177,79 @@ int main(void)
   }
 
   /*
-   * Start the CAN service after CubeMX peripheral initialization.
+   * Initialize the loopback diagnostic before starting the CAN service.
+   *
+   * This allows the UART diagnostic command to distinguish between an
+   * uninitialized diagnostic module and an unavailable CAN transport.
    */
-  if (CanService_Init())
+  can_loopback_diagnostic_ready =
+      CanLoopbackDiagnostic_Init();
+
+  if (!can_loopback_diagnostic_ready)
+  {
+    (void)UartConsole_Write(
+        "CAN_DIAGNOSTIC: INIT FAILED\r\n"
+    );
+  }
+
+  /*
+   * Start the CAN transport service after CubeMX peripheral initialization.
+   *
+   * The current prototype uses CAN internal-loopback mode. External bus
+   * communication still requires normal CAN mode and a physical transceiver.
+   */
+  can_service_ready =
+      CanService_Init();
+
+  if (can_service_ready)
   {
     (void)UartConsole_Write(
         "CAN: READY mode=LOOPBACK bitrate=500k\r\n"
     );
+
+    /*
+     * Initialize the application protocol only after the CAN transport has
+     * successfully started.
+     */
+    can_protocol_ready =
+        CanProtocol_Init();
+
+    if (can_protocol_ready)
+    {
+      (void)UartConsole_Write(
+          "CAN_PROTOCOL: READY\r\n"
+      );
+    }
+    else
+    {
+      (void)UartConsole_Write(
+          "CAN_PROTOCOL: INIT FAILED\r\n"
+      );
+    }
+
+    /*
+     * The dispatcher becomes the sole CAN receive-FIFO owner only when all
+     * frame handlers required by the current application are initialized.
+     */
+    if (can_protocol_ready &&
+        can_loopback_diagnostic_ready)
+    {
+      can_dispatcher_ready =
+          CanDispatcher_Init();
+    }
+
+    if (can_dispatcher_ready)
+    {
+      (void)UartConsole_Write(
+          "CAN_DISPATCHER: READY\r\n"
+      );
+    }
+    else
+    {
+      (void)UartConsole_Write(
+          "CAN_DISPATCHER: INIT FAILED\r\n"
+      );
+    }
   }
   else
   {
@@ -182,6 +260,9 @@ int main(void)
 
   /*
    * Complete application startup and enter the normal standby state.
+   *
+   * Communication modules may read the state only after this transition,
+   * because the main processing loop has not started yet.
    */
   (void)SystemStateMachine_HandleEvent(
       SYSTEM_EVENT_INITIALIZATION_COMPLETE
@@ -205,7 +286,8 @@ int main(void)
   );
 
   /*
-   * Initialize the diagnostic command interface.
+   * Initialize the UART diagnostic command interface after all modules used
+   * by its commands have completed their initialization attempts.
    */
   CommandHandler_Init();
 
@@ -219,17 +301,44 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+
   while (1)
   {
     /*
-     * Update monitoring modules before evaluating commands and outputs.
+     * Update safety and measurement modules before processing commands.
+     *
+     * This ensures command validation and status responses observe the most
+     * recent available monitoring state.
      */
     SystemMonitor_Process();
     SafetyInput_Process();
     AnalogMonitor_Process();
 
     /*
-     * Process diagnostic UART commands.
+     * CanDispatcher is the only application-level CAN receive-FIFO owner.
+     *
+     * It receives and routes at most one frame during each loop iteration.
+     */
+    CanDispatcher_Process();
+
+    /*
+     * Process the loopback diagnostic timeout after attempting reception.
+     *
+     * Reception is evaluated first so a valid frame arriving at the timeout
+     * boundary is handled before the diagnostic is declared timed out.
+     */
+    CanLoopbackDiagnostic_Process();
+
+    /*
+     * Process queued protocol responses and future protocol timers.
+     *
+     * This function does not directly read the CAN receive FIFO.
+     */
+    CanProtocol_Process();
+
+    /*
+     * Process diagnostic UART commands and report newly completed CAN
+     * diagnostic results.
      */
     CommandHandler_Process();
 
@@ -241,8 +350,8 @@ int main(void)
     PwmControl_Process();
 
     /*
-     * Update status indication and refresh the watchdog after completing
-     * one normal application-loop iteration.
+     * Update status indication and refresh the watchdog only after one
+     * complete normal application-loop iteration.
      */
     StatusIndicator_Process();
     WatchdogManager_Process();
@@ -251,6 +360,7 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
   }
+
   /* USER CODE END 3 */
 }
 

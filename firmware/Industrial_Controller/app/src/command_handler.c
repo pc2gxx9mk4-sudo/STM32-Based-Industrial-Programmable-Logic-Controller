@@ -6,7 +6,7 @@
 #include "command_handler.h"
 
 #include "analog_monitor.h"
-#include "can_service.h"
+#include "can_loopback_diagnostic.h"
 #include "fault_history.h"
 #include "fault_manager.h"
 #include "pwm_control.h"
@@ -21,34 +21,22 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <string.h>
-
-/**
- * @brief Standard CAN identifier used by the internal loopback test.
- */
-#define CAN_LOOPBACK_TEST_ID          0x321U
-
-/**
- * @brief Maximum time allowed for receiving the looped-back CAN frame.
- */
-#define CAN_LOOPBACK_TEST_TIMEOUT_MS  100U
 
 /**
  * @brief Maximum number of decimal digits accepted by the PWM command.
  *
  * Valid values are 0 through 100, requiring no more than three digits.
  */
-#define PWM_COMMAND_MAX_DIGITS        3U
+#define PWM_COMMAND_MAX_DIGITS  3U
 
 /**
- * @brief Indicates whether a CAN loopback frame is awaiting reception.
+ * @brief Last loopback result already reported through the UART console.
+ *
+ * This prevents one completed diagnostic result from being printed during
+ * every main-loop iteration.
  */
-static bool can_loopback_test_pending = false;
-
-/**
- * @brief System tick captured when the CAN test frame was submitted.
- */
-static uint32_t can_loopback_test_start_ms = 0U;
+static CanLoopbackResult last_reported_can_loopback_result =
+    CAN_LOOPBACK_RESULT_NOT_RUN;
 
 /**
  * @brief Indicates that the command handler is receiving a uNN PWM command.
@@ -71,22 +59,13 @@ static uint8_t pwm_value_digit_count = 0U;
 static uint16_t pwm_value_accumulator = 0U;
 
 /**
- * @brief Known payload used to verify CAN data integrity.
- */
-static const uint8_t can_loopback_test_payload[] =
-{
-    0x43U, /* ASCII 'C' */
-    0x41U, /* ASCII 'A' */
-    0x4EU, /* ASCII 'N' */
-    0x01U
-};
-
-/**
  * @brief Prints the controller's current operating state.
  */
 static void CommandHandler_PrintState(void)
 {
-    (void)UartConsole_Write("STATE: ");
+    (void)UartConsole_Write(
+        "STATE: "
+    );
 
     (void)UartConsole_Write(
         SystemStateMachine_StateToString(
@@ -94,7 +73,9 @@ static void CommandHandler_PrintState(void)
         )
     );
 
-    (void)UartConsole_Write("\r\n");
+    (void)UartConsole_Write(
+        "\r\n"
+    );
 }
 
 /**
@@ -102,7 +83,9 @@ static void CommandHandler_PrintState(void)
  */
 static void CommandHandler_PrintFault(void)
 {
-    (void)UartConsole_Write("FAULT: ");
+    (void)UartConsole_Write(
+        "FAULT: "
+    );
 
     (void)UartConsole_Write(
         FaultManager_FaultToString(
@@ -110,7 +93,9 @@ static void CommandHandler_PrintFault(void)
         )
     );
 
-    (void)UartConsole_Write("\r\n");
+    (void)UartConsole_Write(
+        "\r\n"
+    );
 }
 
 /**
@@ -148,7 +133,9 @@ static void CommandHandler_RequestTransition(
 )
 {
     const bool transition_accepted =
-        SystemStateMachine_HandleEvent(event);
+        SystemStateMachine_HandleEvent(
+            event
+        );
 
     if (transition_accepted)
     {
@@ -270,6 +257,7 @@ static void CommandHandler_PrintFaultHistory(void)
          index++)
     {
         FaultHistoryRecord record;
+        char output_line[160];
 
         if (!FaultHistory_GetRecord(
                 index,
@@ -282,25 +270,24 @@ static void CommandHandler_PrintFaultHistory(void)
             continue;
         }
 
-        char output_line[160];
-
-        const int output_length = snprintf(
-            output_line,
-            sizeof(output_line),
-            "#%lu time=%lu ms fault=%s "
-            "event=%s state=%s\r\n",
-            (unsigned long)record.sequence,
-            (unsigned long)record.timestamp_ms,
-            FaultManager_FaultToString(
-                record.fault
-            ),
-            FaultHistory_EventTypeToString(
-                record.event_type
-            ),
-            SystemStateMachine_StateToString(
-                record.state_after_event
-            )
-        );
+        const int output_length =
+            snprintf(
+                output_line,
+                sizeof(output_line),
+                "#%lu time=%lu ms fault=%s "
+                "event=%s state=%s\r\n",
+                (unsigned long)record.sequence,
+                (unsigned long)record.timestamp_ms,
+                FaultManager_FaultToString(
+                    record.fault
+                ),
+                FaultHistory_EventTypeToString(
+                    record.event_type
+                ),
+                SystemStateMachine_StateToString(
+                    record.state_after_event
+                )
+            );
 
         if ((output_length <= 0) ||
             ((size_t)output_length >=
@@ -313,7 +300,9 @@ static void CommandHandler_PrintFaultHistory(void)
             continue;
         }
 
-        (void)UartConsole_Write(output_line);
+        (void)UartConsole_Write(
+            output_line
+        );
     }
 }
 
@@ -337,7 +326,8 @@ static void CommandHandler_PrintAnalogMeasurement(void)
     AnalogMonitorSnapshot snapshot;
     char output_line[160];
 
-    if (!AnalogMonitor_GetSnapshot(&snapshot))
+    if (!AnalogMonitor_GetSnapshot(
+            &snapshot))
     {
         (void)UartConsole_Write(
             "ERROR: analog snapshot unavailable\r\n"
@@ -346,21 +336,22 @@ static void CommandHandler_PrintAnalogMeasurement(void)
         return;
     }
 
-    const int output_length = snprintf(
-        output_line,
-        sizeof(output_line),
-        "ANALOG: raw=%u filtered=%u "
-        "voltage=%lu mV status=%s valid=%s\r\n",
-        (unsigned int)snapshot.latest_raw,
-        (unsigned int)snapshot.filtered_raw,
-        (unsigned long)snapshot.voltage_mv,
-        AnalogMonitor_RangeStatusToString(
-            snapshot.range_status
-        ),
-        snapshot.measurement_valid ?
-            "YES" :
-            "NO"
-    );
+    const int output_length =
+        snprintf(
+            output_line,
+            sizeof(output_line),
+            "ANALOG: raw=%u filtered=%u "
+            "voltage=%lu mV status=%s valid=%s\r\n",
+            (unsigned int)snapshot.latest_raw,
+            (unsigned int)snapshot.filtered_raw,
+            (unsigned long)snapshot.voltage_mv,
+            AnalogMonitor_RangeStatusToString(
+                snapshot.range_status
+            ),
+            snapshot.measurement_valid ?
+                "YES" :
+                "NO"
+        );
 
     if ((output_length <= 0) ||
         ((size_t)output_length >=
@@ -373,139 +364,123 @@ static void CommandHandler_PrintAnalogMeasurement(void)
         return;
     }
 
-    (void)UartConsole_Write(output_line);
+    (void)UartConsole_Write(
+        output_line
+    );
 }
 
 /**
- * @brief Starts one non-blocking CAN internal-loopback test.
+ * @brief Starts one non-blocking CAN internal-loopback diagnostic.
+ *
+ * CAN frame construction, transmission, reception validation, timeout
+ * handling, and statistics are owned by CanLoopbackDiagnostic.
  */
 static void CommandHandler_StartCanLoopbackTest(void)
 {
-    CanFrame frame = {0};
+    const CanLoopbackStartResult start_result =
+        CanLoopbackDiagnostic_Start();
 
-    if (can_loopback_test_pending)
+    if (start_result ==
+        CAN_LOOPBACK_START_STARTED)
     {
+        /*
+         * Mark the pending result as already reported. A later transition
+         * to PASS or a failure result will be printed exactly once.
+         */
+        last_reported_can_loopback_result =
+            CAN_LOOPBACK_RESULT_PENDING;
+
         (void)UartConsole_Write(
-            "CAN_TEST: BUSY\r\n"
+            "CAN_TEST: SENT\r\n"
         );
-
-        return;
-    }
-
-    if (!CanService_IsReady())
-    {
-        (void)UartConsole_Write(
-            "CAN_TEST: SERVICE NOT READY\r\n"
-        );
-
-        return;
-    }
-
-    frame.id = CAN_LOOPBACK_TEST_ID;
-    frame.id_type = CAN_ID_STANDARD;
-
-    frame.data_length =
-        (uint8_t)sizeof(
-            can_loopback_test_payload
-        );
-
-    memcpy(
-        frame.data,
-        can_loopback_test_payload,
-        sizeof(can_loopback_test_payload)
-    );
-
-    if (!CanService_Send(&frame))
-    {
-        (void)UartConsole_Write(
-            "CAN_TEST: SEND FAILED\r\n"
-        );
-
-        return;
-    }
-
-    can_loopback_test_start_ms =
-        HAL_GetTick();
-
-    can_loopback_test_pending = true;
-
-    (void)UartConsole_Write(
-        "CAN_TEST: SENT\r\n"
-    );
-}
-
-/**
- * @brief Processes a pending CAN loopback test without blocking.
- */
-static void CommandHandler_ProcessCanLoopbackTest(void)
-{
-    CanFrame received_frame = {0};
-
-    if (!can_loopback_test_pending)
-    {
-        return;
-    }
-
-    if (CanService_TryReceive(
-            &received_frame))
-    {
-        const bool id_matches =
-            (received_frame.id_type ==
-             CAN_ID_STANDARD) &&
-            (received_frame.id ==
-             CAN_LOOPBACK_TEST_ID);
-
-        const bool length_matches =
-            received_frame.data_length ==
-            (uint8_t)sizeof(
-                can_loopback_test_payload
-            );
-
-        const bool payload_matches =
-            length_matches &&
-            (memcmp(
-                received_frame.data,
-                can_loopback_test_payload,
-                sizeof(
-                    can_loopback_test_payload
-                )
-            ) == 0);
-
-        can_loopback_test_pending = false;
-
-        if (id_matches &&
-            length_matches &&
-            payload_matches)
-        {
-            (void)UartConsole_Write(
-                "CAN_TEST: PASS\r\n"
-            );
-        }
-        else
-        {
-            (void)UartConsole_Write(
-                "CAN_TEST: FAIL FRAME MISMATCH\r\n"
-            );
-        }
 
         return;
     }
 
     /*
-     * Unsigned subtraction keeps the timeout check valid when
-     * HAL_GetTick() wraps around.
+     * A transport send failure also becomes the final diagnostic result.
+     * Mark it as already reported here so it is not printed a second time
+     * during the next command-handler iteration.
      */
-    if ((uint32_t)(
-            HAL_GetTick() -
-            can_loopback_test_start_ms
-        ) >= CAN_LOOPBACK_TEST_TIMEOUT_MS)
+    if (start_result ==
+        CAN_LOOPBACK_START_SEND_FAILED)
     {
-        can_loopback_test_pending = false;
-
-        (void)UartConsole_Write(
-            "CAN_TEST: FAIL TIMEOUT\r\n"
-        );
+        last_reported_can_loopback_result =
+            CAN_LOOPBACK_RESULT_SEND_FAILED;
     }
+
+    (void)UartConsole_Write(
+        "CAN_TEST: "
+    );
+
+    (void)UartConsole_Write(
+        CanLoopbackDiagnostic_StartResultToString(
+            start_result
+        )
+    );
+
+    (void)UartConsole_Write(
+        "\r\n"
+    );
+}
+
+/**
+ * @brief Reports a newly completed CAN loopback diagnostic result.
+ *
+ * CAN reception is owned by CanDispatcher and timeout processing is owned
+ * by CanLoopbackDiagnostic. CommandHandler only presents completed results
+ * through the UART diagnostic console.
+ */
+static void CommandHandler_ReportCanLoopbackResult(void)
+{
+    CanLoopbackDiagnosticSnapshot snapshot;
+    char output_line[120];
+
+    if (!CanLoopbackDiagnostic_GetSnapshot(
+            &snapshot))
+    {
+        return;
+    }
+
+    if (!snapshot.initialized ||
+        (snapshot.result ==
+         CAN_LOOPBACK_RESULT_NOT_RUN) ||
+        (snapshot.result ==
+         CAN_LOOPBACK_RESULT_PENDING) ||
+        (snapshot.result ==
+         last_reported_can_loopback_result))
+    {
+        return;
+    }
+
+    last_reported_can_loopback_result =
+        snapshot.result;
+
+    const int output_length =
+        snprintf(
+            output_line,
+            sizeof(output_line),
+            "CAN_TEST: %s duration=%lu ms\r\n",
+            CanLoopbackDiagnostic_ResultToString(
+                snapshot.result
+            ),
+            (unsigned long)snapshot.last_duration_ms
+        );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >=
+         sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "CAN_TEST: RESULT FORMAT ERROR\r\n"
+        );
+
+        return;
+    }
+
+    (void)UartConsole_Write(
+        output_line
+    );
 }
 
 /**
@@ -543,19 +518,20 @@ static void CommandHandler_PrintPwmStatus(void)
         GPIOA->AFR[1] &
         0xFU;
 
-    int output_length = snprintf(
-        output_line,
-        sizeof(output_line),
-        "PWM: ready=%s requested=%u%% "
-        "applied=%u%%\r\n",
-        PwmControl_IsReady() ?
-            "YES" :
-            "NO",
-        (unsigned int)
-            PwmControl_GetRequestedDutyPercent(),
-        (unsigned int)
-            PwmControl_GetAppliedDutyPercent()
-    );
+    int output_length =
+        snprintf(
+            output_line,
+            sizeof(output_line),
+            "PWM: ready=%s requested=%u%% "
+            "applied=%u%%\r\n",
+            PwmControl_IsReady() ?
+                "YES" :
+                "NO",
+            (unsigned int)
+                PwmControl_GetRequestedDutyPercent(),
+            (unsigned int)
+                PwmControl_GetAppliedDutyPercent()
+        );
 
     if ((output_length <= 0) ||
         ((size_t)output_length >=
@@ -568,24 +544,27 @@ static void CommandHandler_PrintPwmStatus(void)
         return;
     }
 
-    (void)UartConsole_Write(output_line);
-
-    output_length = snprintf(
-        output_line,
-        sizeof(output_line),
-        "TIM1: CNT=%lu ARR=%lu CCR1=%lu "
-        "CEN=%u CC1E=%u MOE=%u "
-        "PA8_MODE=%lu PA8_AF=%lu\r\n",
-        (unsigned long)TIM1->CNT,
-        (unsigned long)TIM1->ARR,
-        (unsigned long)TIM1->CCR1,
-        counter_enabled ? 1U : 0U,
-        channel_enabled ? 1U : 0U,
-        main_output_enabled ? 1U : 0U,
-        (unsigned long)pa8_mode,
-        (unsigned long)
-            pa8_alternate_function
+    (void)UartConsole_Write(
+        output_line
     );
+
+    output_length =
+        snprintf(
+            output_line,
+            sizeof(output_line),
+            "TIM1: CNT=%lu ARR=%lu CCR1=%lu "
+            "CEN=%u CC1E=%u MOE=%u "
+            "PA8_MODE=%lu PA8_AF=%lu\r\n",
+            (unsigned long)TIM1->CNT,
+            (unsigned long)TIM1->ARR,
+            (unsigned long)TIM1->CCR1,
+            counter_enabled ? 1U : 0U,
+            channel_enabled ? 1U : 0U,
+            main_output_enabled ? 1U : 0U,
+            (unsigned long)pa8_mode,
+            (unsigned long)
+                pa8_alternate_function
+        );
 
     if ((output_length <= 0) ||
         ((size_t)output_length >=
@@ -598,7 +577,9 @@ static void CommandHandler_PrintPwmStatus(void)
         return;
     }
 
-    (void)UartConsole_Write(output_line);
+    (void)UartConsole_Write(
+        output_line
+    );
 }
 
 /**
@@ -769,6 +750,9 @@ static void CommandHandler_ProcessPwmValueByte(
 
 void CommandHandler_Init(void)
 {
+    last_reported_can_loopback_result =
+        CAN_LOOPBACK_RESULT_NOT_RUN;
+
     CommandHandler_ResetPwmValueEntry();
 
     CommandHandler_PrintHelp();
@@ -781,10 +765,10 @@ void CommandHandler_Process(void)
     uint8_t command = 0U;
 
     /*
-     * Continue servicing CAN reception and timeout handling even when
-     * no new UART command is available.
+     * Report newly completed CAN diagnostics even when no new UART command
+     * is available. CAN reception itself is owned by CanDispatcher.
      */
-    CommandHandler_ProcessCanLoopbackTest();
+    CommandHandler_ReportCanLoopbackResult();
 
     /*
      * UART reception is non-blocking so this module cannot delay the
@@ -874,23 +858,33 @@ void CommandHandler_Process(void)
          * Original PWM shortcuts remain available.
          */
         case '0':
-            CommandHandler_SetPwmDuty(0U);
+            CommandHandler_SetPwmDuty(
+                0U
+            );
             break;
 
         case '1':
-            CommandHandler_SetPwmDuty(25U);
+            CommandHandler_SetPwmDuty(
+                25U
+            );
             break;
 
         case '2':
-            CommandHandler_SetPwmDuty(50U);
+            CommandHandler_SetPwmDuty(
+                50U
+            );
             break;
 
         case '3':
-            CommandHandler_SetPwmDuty(75U);
+            CommandHandler_SetPwmDuty(
+                75U
+            );
             break;
 
         case '4':
-            CommandHandler_SetPwmDuty(100U);
+            CommandHandler_SetPwmDuty(
+                100U
+            );
             break;
 
         /*
@@ -917,7 +911,9 @@ void CommandHandler_Process(void)
 
         case '\r':
         case '\n':
-            /* Terminal line-ending characters require no action. */
+            /*
+             * Terminal line-ending characters require no action.
+             */
             break;
 
         default:
