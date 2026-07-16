@@ -34,6 +34,13 @@
 #define CAN_LOOPBACK_TEST_TIMEOUT_MS  100U
 
 /**
+ * @brief Maximum number of decimal digits accepted by the PWM command.
+ *
+ * Valid values are 0 through 100, requiring no more than three digits.
+ */
+#define PWM_COMMAND_MAX_DIGITS        3U
+
+/**
  * @brief Indicates whether a CAN loopback frame is awaiting reception.
  */
 static bool can_loopback_test_pending = false;
@@ -42,6 +49,26 @@ static bool can_loopback_test_pending = false;
  * @brief System tick captured when the CAN test frame was submitted.
  */
 static uint32_t can_loopback_test_start_ms = 0U;
+
+/**
+ * @brief Indicates that the command handler is receiving a uNN PWM command.
+ */
+static bool pwm_value_entry_active = false;
+
+/**
+ * @brief Indicates that the current PWM command contains invalid input.
+ */
+static bool pwm_value_entry_invalid = false;
+
+/**
+ * @brief Number of decimal digits received for the current PWM command.
+ */
+static uint8_t pwm_value_digit_count = 0U;
+
+/**
+ * @brief Numeric value accumulated from the current PWM command.
+ */
+static uint16_t pwm_value_accumulator = 0U;
 
 /**
  * @brief Known payload used to verify CAN data integrity.
@@ -106,6 +133,7 @@ static void CommandHandler_PrintHelp(void)
         "k=CAN loopback test, "
         "a=analog measurement\r\n"
         "0/1/2/3/4=PWM 0/25/50/75/100%, "
+        "u0..u100+Enter=arbitrary PWM duty, "
         "v=PWM status\r\n"
     );
 }
@@ -574,7 +602,7 @@ static void CommandHandler_PrintPwmStatus(void)
 }
 
 /**
- * @brief Sets one diagnostic PWM duty-cycle preset.
+ * @brief Sets one PWM duty-cycle target.
  *
  * @param duty_percent Requested duty cycle from 0 through 100 percent.
  */
@@ -599,8 +627,150 @@ static void CommandHandler_SetPwmDuty(
     CommandHandler_PrintPwmStatus();
 }
 
+/**
+ * @brief Clears the temporary parser state for a uNN PWM command.
+ */
+static void CommandHandler_ResetPwmValueEntry(void)
+{
+    pwm_value_entry_active = false;
+    pwm_value_entry_invalid = false;
+    pwm_value_digit_count = 0U;
+    pwm_value_accumulator = 0U;
+}
+
+/**
+ * @brief Starts receiving an arbitrary PWM duty-cycle command.
+ *
+ * The following bytes must contain a decimal value from 0 through 100,
+ * terminated by carriage return or newline.
+ */
+static void CommandHandler_BeginPwmValueEntry(void)
+{
+    CommandHandler_ResetPwmValueEntry();
+
+    pwm_value_entry_active = true;
+}
+
+/**
+ * @brief Completes and validates an arbitrary PWM duty-cycle command.
+ */
+static void CommandHandler_FinishPwmValueEntry(void)
+{
+    if (pwm_value_digit_count == 0U)
+    {
+        (void)UartConsole_Write(
+            "ERROR: PWM duty value missing\r\n"
+        );
+
+        CommandHandler_ResetPwmValueEntry();
+
+        return;
+    }
+
+    if (pwm_value_entry_invalid ||
+        (pwm_value_accumulator > 100U))
+    {
+        (void)UartConsole_Write(
+            "ERROR: PWM duty must be 0 through 100\r\n"
+        );
+
+        CommandHandler_ResetPwmValueEntry();
+
+        return;
+    }
+
+    CommandHandler_SetPwmDuty(
+        (uint8_t)pwm_value_accumulator
+    );
+
+    CommandHandler_ResetPwmValueEntry();
+}
+
+/**
+ * @brief Processes one byte belonging to a uNN PWM command.
+ *
+ * @param command Current UART byte.
+ */
+static void CommandHandler_ProcessPwmValueByte(
+    uint8_t command
+)
+{
+    /*
+     * Either common terminal line ending completes the command.
+     * The remaining LF byte in a CRLF sequence will later be ignored by
+     * the normal command switch.
+     */
+    if ((command == '\r') ||
+        (command == '\n'))
+    {
+        CommandHandler_FinishPwmValueEntry();
+
+        return;
+    }
+
+    /*
+     * Support terminal backspace while the current command is otherwise
+     * still valid.
+     */
+    if ((command == 0x08U) ||
+        (command == 0x7FU))
+    {
+        if (!pwm_value_entry_invalid &&
+            (pwm_value_digit_count > 0U))
+        {
+            pwm_value_accumulator /= 10U;
+            pwm_value_digit_count--;
+        }
+
+        return;
+    }
+
+    /*
+     * Any non-decimal byte makes the entire line invalid. The parser
+     * remains active until Enter so remaining bytes cannot accidentally
+     * execute other controller commands.
+     */
+    if ((command < (uint8_t)'0') ||
+        (command > (uint8_t)'9'))
+    {
+        pwm_value_entry_invalid = true;
+
+        return;
+    }
+
+    /*
+     * More than three decimal digits cannot represent a valid value in
+     * the supported 0-through-100 range.
+     */
+    if (pwm_value_digit_count >=
+        PWM_COMMAND_MAX_DIGITS)
+    {
+        pwm_value_entry_invalid = true;
+
+        return;
+    }
+
+    pwm_value_accumulator =
+        (uint16_t)(
+            (pwm_value_accumulator * 10U) +
+            (uint16_t)(
+                command -
+                (uint8_t)'0'
+            )
+        );
+
+    pwm_value_digit_count++;
+
+    if (pwm_value_accumulator > 100U)
+    {
+        pwm_value_entry_invalid = true;
+    }
+}
+
 void CommandHandler_Init(void)
 {
+    CommandHandler_ResetPwmValueEntry();
+
     CommandHandler_PrintHelp();
     CommandHandler_PrintState();
     CommandHandler_PrintFault();
@@ -623,6 +793,19 @@ void CommandHandler_Process(void)
     if (!UartConsole_TryReadByte(
             &command))
     {
+        return;
+    }
+
+    /*
+     * While receiving a uNN command, all bytes belong to that command
+     * until Enter is received.
+     */
+    if (pwm_value_entry_active)
+    {
+        CommandHandler_ProcessPwmValueByte(
+            command
+        );
+
         return;
     }
 
@@ -687,6 +870,9 @@ void CommandHandler_Process(void)
             CommandHandler_PrintAnalogMeasurement();
             break;
 
+        /*
+         * Original PWM shortcuts remain available.
+         */
         case '0':
             CommandHandler_SetPwmDuty(0U);
             break;
@@ -705,6 +891,19 @@ void CommandHandler_Process(void)
 
         case '4':
             CommandHandler_SetPwmDuty(100U);
+            break;
+
+        /*
+         * Begin receiving an arbitrary 0-through-100 PWM duty value.
+         *
+         * Examples:
+         *   u37<Enter>
+         *   u0<Enter>
+         *   u100<Enter>
+         */
+        case 'u':
+        case 'U':
+            CommandHandler_BeginPwmValueEntry();
             break;
 
         case 'v':
