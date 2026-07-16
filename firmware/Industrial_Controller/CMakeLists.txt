@@ -80,6 +80,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     services/src/can_service.c
     app/src/analog_monitor.c
     app/src/output_control.c
+    app/src/pwm_control.c
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
