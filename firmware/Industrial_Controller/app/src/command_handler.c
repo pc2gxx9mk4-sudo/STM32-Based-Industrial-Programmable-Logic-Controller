@@ -5,6 +5,7 @@
 
 #include "command_handler.h"
 
+#include "analog_monitor.h"
 #include "can_service.h"
 #include "fault_history.h"
 #include "fault_manager.h"
@@ -100,7 +101,8 @@ static void CommandHandler_PrintHelp(void)
         "h=history, "
         "x=clear history, "
         "w=watchdog reset, "
-        "k=CAN loopback test\r\n"
+        "k=CAN loopback test, "
+        "a=analog measurement\r\n"
     );
 }
 
@@ -297,6 +299,49 @@ static void CommandHandler_ClearFaultHistory(void)
     (void)UartConsole_Write(
         "RESULT: fault history cleared\r\n"
     );
+}
+
+/**
+ * @brief Prints the latest analog input measurement.
+ */
+static void CommandHandler_PrintAnalogMeasurement(void)
+{
+    AnalogMonitorSnapshot snapshot;
+    char output_line[160];
+
+    if (!AnalogMonitor_GetSnapshot(&snapshot))
+    {
+        (void)UartConsole_Write(
+            "ERROR: analog snapshot unavailable\r\n"
+        );
+        return;
+    }
+
+    const int output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "ANALOG: raw=%u filtered=%u voltage=%lu mV "
+        "status=%s valid=%s\r\n",
+        (unsigned int)snapshot.latest_raw,
+        (unsigned int)snapshot.filtered_raw,
+        (unsigned long)snapshot.voltage_mv,
+        AnalogMonitor_RangeStatusToString(
+            snapshot.range_status
+        ),
+        snapshot.measurement_valid ? "YES" : "NO"
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >=
+         sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "ERROR: analog formatting failed\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
 }
 
 /**
@@ -500,6 +545,11 @@ void CommandHandler_Process(void)
         case 'k':
         case 'K':
             CommandHandler_StartCanLoopbackTest();
+            break;
+
+        case 'a':
+        case 'A':
+            CommandHandler_PrintAnalogMeasurement();
             break;
 
         case '?':
