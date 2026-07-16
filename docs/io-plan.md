@@ -121,7 +121,7 @@ The MCU selection shall be reviewed again after:
 | Firmware Flash data output | SPI_MOSI | TBD | UNALLOCATED |
 | Firmware Flash data input | SPI_MISO | TBD | UNALLOCATED |
 | Firmware Flash chip select | GPIO output | TBD | UNALLOCATED |
-| PWM control output | Timer PWM channel | TBD | UNALLOCATED |
+| PWM control output | TIM1 CH1 | PA8 | PROVISIONAL |
 | Digital input 1 | GPIO input | TBD | UNALLOCATED |
 | Digital input 2 | GPIO input | TBD | UNALLOCATED |
 | Digital input 3 | GPIO input | TBD | UNALLOCATED |
