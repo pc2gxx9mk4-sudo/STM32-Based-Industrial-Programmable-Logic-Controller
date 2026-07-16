@@ -130,6 +130,7 @@ The MCU selection shall be reviewed again after:
 | Digital output 2 | GPIO output | TBD | UNALLOCATED |
 | Fault LED | GPIO output | TBD | UNALLOCATED |
 | Service/boot button | GPIO input | TBD | UNALLOCATED |
+| Prototype controlled output | GPIO output | PC7 | Arduino D9 | PROVISIONAL |
 
 ## External Storage Baseline
 

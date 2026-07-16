@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "adc.h"
 #include "can.h"
 #include "iwdg.h"
 #include "usart.h"
@@ -38,6 +39,7 @@
 #include "watchdog_manager.h"
 #include "can_service.h"
 #include "analog_monitor.h"
+#include "output_control.h"
 
 /* USER CODE END Includes */
 
@@ -101,12 +103,11 @@ int main(void)
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
-
-  MX_ADC1_Init();
   MX_GPIO_Init();
   MX_USART2_UART_Init();
   MX_IWDG_Init();
-  MX_CAN1_Init();//will be integrated into a centralized module
+  MX_CAN1_Init();
+  MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
 
   if (CanService_Init())
@@ -120,6 +121,7 @@ else
   SystemStateMachine_Init();
   FaultHistory_Init();
   FaultManager_Init();
+  OutputControl_Init();
   SafetyInput_Init();
   AnalogMonitor_Init();
   SystemMonitor_Init();
@@ -155,9 +157,10 @@ else
     SafetyInput_Process();
     CommandHandler_Process();
     StatusIndicator_Process();
+    OutputControl_Process();
+    AnalogMonitor_Process();
 
     WatchdogManager_Process();
-    AnalogMonitor_Process();
 
 
     /* USER CODE END WHILE */
