@@ -12,7 +12,7 @@
 /**
  * @brief Maximum number of data bytes in a classic CAN frame.
  */
-#define CAN_SERVICE_MAX_DATA_LENGTH 8U
+#define CAN_SERVICE_MAX_DATA_LENGTH 8U // 8 bytes
 
 /**
  * @brief CAN identifier formats supported by CAN 2.0B.
