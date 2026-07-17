@@ -1,6 +1,6 @@
 /**
  * @file can_protocol_diagnostic.h
- * @brief Provides a non-blocking CAN protocol integration diagnostic suite.
+ * @brief Provides a safe non-blocking CAN protocol integration diagnostic.
  */
 
 #ifndef CAN_PROTOCOL_DIAGNOSTIC_H
@@ -20,7 +20,8 @@ typedef enum
     CAN_PROTOCOL_DIAGNOSTIC_START_NOT_INITIALIZED,
     CAN_PROTOCOL_DIAGNOSTIC_START_BUSY,
     CAN_PROTOCOL_DIAGNOSTIC_START_SERVICE_NOT_READY,
-    CAN_PROTOCOL_DIAGNOSTIC_START_PROTOCOL_NOT_READY
+    CAN_PROTOCOL_DIAGNOSTIC_START_PROTOCOL_NOT_READY,
+    CAN_PROTOCOL_DIAGNOSTIC_START_PRECONDITION_FAILED
 } CanProtocolDiagnosticStartResult;
 
 /**
@@ -33,15 +34,24 @@ typedef enum
     CAN_PROTOCOL_DIAGNOSTIC_RESULT_PASSED,
     CAN_PROTOCOL_DIAGNOSTIC_RESULT_TIMEOUT,
     CAN_PROTOCOL_DIAGNOSTIC_RESULT_RESPONSE_MISMATCH,
-    CAN_PROTOCOL_DIAGNOSTIC_RESULT_SEND_FAILED
+    CAN_PROTOCOL_DIAGNOSTIC_RESULT_SEND_FAILED,
+    CAN_PROTOCOL_DIAGNOSTIC_RESULT_SAFETY_STATE_MISMATCH
 } CanProtocolDiagnosticResult;
 
 /**
- * @brief Test cases executed by the Phase-1 protocol diagnostic suite.
+ * @brief Test cases executed by the complete safe protocol suite.
+ *
+ * State-changing RUN, PWM, and fault-clear tests are intentionally excluded
+ * from this on-target diagnostic. Those operations require either mocked
+ * dependencies or a hardware-in-the-loop maintenance interlock.
  */
 typedef enum
 {
     CAN_PROTOCOL_DIAGNOSTIC_TEST_NONE = 0,
+
+    /*
+     * Phase-1 framing and validation tests.
+     */
     CAN_PROTOCOL_DIAGNOSTIC_TEST_PING,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_STATUS,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_INVALID_VERSION,
@@ -49,32 +59,66 @@ typedef enum
     CAN_PROTOCOL_DIAGNOSTIC_TEST_INVALID_CLIENT_ID,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_UNSUPPORTED_COMMAND,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_RESERVED_FIELD,
+
+    /*
+     * Phase-2 control-lease and reliability tests.
+     */
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_ACQUIRE_CONTROL,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_DUPLICATE_ACQUIRE,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_SEQUENCE_CONFLICT,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_SECOND_CLIENT_BUSY,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_INVALID_TOKEN_KEEPALIVE,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_KEEPALIVE,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_RELEASE_CONTROL,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_KEEPALIVE_AFTER_RELEASE,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_ACQUIRE_DEFAULT_LEASE,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_RELEASE_DEFAULT_LEASE,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_INVALID_SHORT_LEASE,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_INVALID_LONG_LEASE,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_ACQUIRE_TIMEOUT_LEASE,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_VERIFY_TIMEOUT_RELEASED,
+
     CAN_PROTOCOL_DIAGNOSTIC_TEST_COMPLETE
 } CanProtocolDiagnosticTest;
 
 /**
- * @brief Read-only snapshot of protocol diagnostic state and statistics.
+ * @brief Read-only snapshot of diagnostic execution and statistics.
  */
 typedef struct
 {
     bool initialized;
+
     CanProtocolDiagnosticResult result;
     CanProtocolDiagnosticTest current_test;
     CanProtocolDiagnosticTest failed_test;
 
     uint8_t completed_test_count;
     uint8_t total_test_count;
+
     uint8_t expected_result_code;
     uint8_t actual_result_code;
+
+    uint8_t active_client_id;
+    uint8_t competing_client_id;
+    uint8_t captured_session_token;
+
+    uint16_t requested_lease_duration_ms;
+    uint16_t captured_lease_duration_ms;
 
     uint32_t started_suites;
     uint32_t completed_suites;
     uint32_t passed_suites;
     uint32_t failed_suites;
+
+    uint32_t precondition_failures;
     uint32_t unexpected_frames;
     uint32_t response_mismatches;
     uint32_t send_failures;
     uint32_t timeouts;
+
+    uint32_t duplicate_responses_validated;
+    uint32_t sequence_conflicts_validated;
+    uint32_t lease_timeouts_validated;
 
     uint32_t last_duration_ms;
 } CanProtocolDiagnosticSnapshot;
@@ -82,32 +126,41 @@ typedef struct
 /**
  * @brief Initializes the CAN protocol diagnostic module.
  *
- * Initialization clears all runtime diagnostic state and does not transmit
- * any CAN frame.
+ * Initialization clears runtime diagnostic state and does not transmit
+ * frames, acquire control, change controller state, or modify outputs.
  *
  * @return true when initialization completed successfully.
  */
 bool CanProtocolDiagnostic_Init(void);
 
 /**
- * @brief Starts the complete non-blocking Phase-1 protocol test suite.
+ * @brief Starts the complete safe non-blocking protocol diagnostic suite.
  *
- * The suite verifies PING, GET_STATUS, protocol-version validation,
- * payload-length validation, client-ID validation, unsupported-command
- * rejection, and reserved-field validation.
+ * Start is accepted only when:
+ *
+ * - CanService is ready
+ * - CanProtocol is ready
+ * - no previous suite is active
+ * - the controller is in STANDBY
+ * - no control lease is active
+ * - requested and applied PWM duty are both zero
+ *
+ * The suite validates framing, result codes, exclusive ownership, session
+ * tokens, duplicate suppression, sequence conflicts, release behavior, and
+ * lease expiration without entering RUNNING or energizing PWM.
  *
  * @return Detailed result of the start request.
  */
 CanProtocolDiagnosticStartResult CanProtocolDiagnostic_Start(void);
 
 /**
- * @brief Handles one CAN frame routed by CanDispatcher.
+ * @brief Handles one response frame routed by CanDispatcher.
  *
  * This function never reads directly from the CAN receive FIFO.
  *
  * @param frame Received CAN frame.
  *
- * @return true when the frame belongs to the protocol diagnostic;
+ * @return true when the frame belongs to this diagnostic;
  *         otherwise false.
  */
 bool CanProtocolDiagnostic_HandleFrame(
@@ -115,14 +168,15 @@ bool CanProtocolDiagnostic_HandleFrame(
 );
 
 /**
- * @brief Executes non-blocking send retry and response-timeout processing.
+ * @brief Executes request transmission, timeout waiting, and suite progress.
  *
- * This function shall be called repeatedly from the main application loop.
+ * Processing is non-blocking. At most one transmission attempt or one
+ * state transition is performed during each call.
  */
 void CanProtocolDiagnostic_Process(void);
 
 /**
- * @brief Reports whether the protocol diagnostic suite is active.
+ * @brief Reports whether the diagnostic suite is active.
  *
  * @return true while a suite is pending; otherwise false.
  */
@@ -141,6 +195,10 @@ bool CanProtocolDiagnostic_GetSnapshot(
 
 /**
  * @brief Converts a start result into diagnostic text.
+ *
+ * @param result Start result to convert.
+ *
+ * @return Constant null-terminated diagnostic string.
  */
 const char *CanProtocolDiagnostic_StartResultToString(
     CanProtocolDiagnosticStartResult result
@@ -148,6 +206,10 @@ const char *CanProtocolDiagnostic_StartResultToString(
 
 /**
  * @brief Converts a suite result into diagnostic text.
+ *
+ * @param result Suite result to convert.
+ *
+ * @return Constant null-terminated diagnostic string.
  */
 const char *CanProtocolDiagnostic_ResultToString(
     CanProtocolDiagnosticResult result
@@ -155,6 +217,10 @@ const char *CanProtocolDiagnostic_ResultToString(
 
 /**
  * @brief Converts a test identifier into diagnostic text.
+ *
+ * @param test Test identifier to convert.
+ *
+ * @return Constant null-terminated diagnostic string.
  */
 const char *CanProtocolDiagnostic_TestToString(
     CanProtocolDiagnosticTest test

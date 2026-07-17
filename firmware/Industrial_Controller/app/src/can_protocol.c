@@ -6,10 +6,14 @@
 #include "can_protocol.h"
 
 #include "analog_monitor.h"
+#include "can_control_lease.h"
 #include "fault_manager.h"
 #include "firmware_version.h"
 #include "pwm_control.h"
+#include "safety_input.h"
 #include "system_state_machine.h"
+
+#include "stm32f4xx_hal.h"
 
 #include <limits.h>
 #include <stddef.h>
@@ -20,10 +24,19 @@
  * @brief Number of responses retained by the bounded static queue.
  *
  * The queue prevents temporary CAN mailbox contention from immediately
- * discarding a command response. Dynamic allocation is intentionally
- * avoided.
+ * discarding command responses. Dynamic allocation is intentionally avoided.
  */
 #define CAN_PROTOCOL_RESPONSE_QUEUE_CAPACITY  4U
+
+/**
+ * @brief Time during which the most recent request remains duplicate-sensitive.
+ */
+#define CAN_PROTOCOL_DUPLICATE_CACHE_MS       1000U
+
+/**
+ * @brief Highest valid PWM duty-cycle percentage.
+ */
+#define CAN_PROTOCOL_MAX_PWM_PERCENT          100U
 
 /**
  * @brief Bit positions used in the GET_STATUS response.
@@ -44,6 +57,22 @@ _Static_assert(
         UINT8_MAX,
     "Response queue index exceeds uint8_t range"
 );
+
+/**
+ * @brief Cached request and response used for duplicate suppression.
+ */
+typedef struct
+{
+    bool valid;
+
+    uint8_t client_id;
+    uint8_t sequence;
+    uint8_t request_data[CAN_PROTOCOL_FRAME_LENGTH];
+
+    CanFrame response;
+
+    uint32_t timestamp_ms;
+} CanProtocolDuplicateCache;
 
 /**
  * @brief Indicates whether protocol initialization completed successfully.
@@ -78,6 +107,11 @@ static uint8_t response_queue_tail = 0U;
 static uint8_t response_queue_count = 0U;
 
 /**
+ * @brief Cache of the most recently completed request and response.
+ */
+static CanProtocolDuplicateCache duplicate_cache;
+
+/**
  * @brief Increments one counter without allowing unsigned wraparound.
  *
  * @param counter Counter to increment.
@@ -96,8 +130,6 @@ static void CanProtocol_IncrementCounter(
 /**
  * @brief Converts an internal system state to its stable protocol value.
  *
- * Internal enum values shall never be cast directly into CAN payloads.
- *
  * @param state Internal controller state.
  *
  * @return Stable protocol state code.
@@ -109,19 +141,24 @@ static uint8_t CanProtocol_MapSystemState(
     switch (state)
     {
         case SYSTEM_STATE_INITIALIZING:
-            return CAN_PROTOCOL_STATE_INITIALIZING;
+            return
+                CAN_PROTOCOL_STATE_INITIALIZING;
 
         case SYSTEM_STATE_STANDBY:
-            return CAN_PROTOCOL_STATE_STANDBY;
+            return
+                CAN_PROTOCOL_STATE_STANDBY;
 
         case SYSTEM_STATE_RUNNING:
-            return CAN_PROTOCOL_STATE_RUNNING;
+            return
+                CAN_PROTOCOL_STATE_RUNNING;
 
         case SYSTEM_STATE_FAULT:
-            return CAN_PROTOCOL_STATE_FAULT;
+            return
+                CAN_PROTOCOL_STATE_FAULT;
 
         default:
-            return CAN_PROTOCOL_STATE_UNKNOWN;
+            return
+                CAN_PROTOCOL_STATE_UNKNOWN;
     }
 }
 
@@ -139,22 +176,77 @@ static uint8_t CanProtocol_MapFault(
     switch (fault)
     {
         case FAULT_NONE:
-            return CAN_PROTOCOL_FAULT_NONE;
+            return
+                CAN_PROTOCOL_FAULT_NONE;
 
         case FAULT_DIAGNOSTIC_TEST:
-            return CAN_PROTOCOL_FAULT_DIAGNOSTIC_TEST;
+            return
+                CAN_PROTOCOL_FAULT_DIAGNOSTIC_TEST;
 
         case FAULT_SAFETY_INPUT:
-            return CAN_PROTOCOL_FAULT_SAFETY_INPUT;
+            return
+                CAN_PROTOCOL_FAULT_SAFETY_INPUT;
 
         case FAULT_ANALOG_UNDERVOLTAGE:
-            return CAN_PROTOCOL_FAULT_ANALOG_UNDERVOLTAGE;
+            return
+                CAN_PROTOCOL_FAULT_ANALOG_UNDERVOLTAGE;
 
         case FAULT_ANALOG_OVERVOLTAGE:
-            return CAN_PROTOCOL_FAULT_ANALOG_OVERVOLTAGE;
+            return
+                CAN_PROTOCOL_FAULT_ANALOG_OVERVOLTAGE;
 
         default:
-            return CAN_PROTOCOL_FAULT_INTERNAL_UNMAPPED;
+            return
+                CAN_PROTOCOL_FAULT_INTERNAL_UNMAPPED;
+    }
+}
+
+/**
+ * @brief Converts a lease-operation result to a protocol result code.
+ *
+ * @param lease_result Internal control-lease result.
+ *
+ * @return Stable result code exposed on the CAN interface.
+ */
+static CanProtocolResult CanProtocol_MapLeaseResult(
+    CanControlLeaseResult lease_result
+)
+{
+    switch (lease_result)
+    {
+        case CAN_CONTROL_LEASE_RESULT_OK:
+            return
+                CAN_PROTOCOL_RESULT_OK;
+
+        case CAN_CONTROL_LEASE_RESULT_NOT_INITIALIZED:
+            return
+                CAN_PROTOCOL_RESULT_NOT_READY;
+
+        case CAN_CONTROL_LEASE_RESULT_INVALID_CLIENT:
+        case CAN_CONTROL_LEASE_RESULT_INVALID_DURATION:
+            return
+                CAN_PROTOCOL_RESULT_INVALID_PARAMETER;
+
+        case CAN_CONTROL_LEASE_RESULT_BUSY:
+            return
+                CAN_PROTOCOL_RESULT_CONTROL_BUSY;
+
+        case CAN_CONTROL_LEASE_RESULT_NOT_ACTIVE:
+        case CAN_CONTROL_LEASE_RESULT_NOT_OWNER:
+            return
+                CAN_PROTOCOL_RESULT_CONTROL_NOT_OWNED;
+
+        case CAN_CONTROL_LEASE_RESULT_INVALID_TOKEN:
+            return
+                CAN_PROTOCOL_RESULT_INVALID_SESSION;
+
+        case CAN_CONTROL_LEASE_RESULT_EXPIRATION_PENDING:
+            return
+                CAN_PROTOCOL_RESULT_NOT_READY;
+
+        default:
+            return
+                CAN_PROTOCOL_RESULT_INTERNAL_ERROR;
     }
 }
 
@@ -165,7 +257,7 @@ static uint8_t CanProtocol_MapFault(
  * @param first_index First byte index to inspect.
  * @param last_index Last byte index to inspect, inclusive.
  *
- * @return true when all requested bytes are zero; otherwise false.
+ * @return true when all inspected bytes are zero.
  */
 static bool CanProtocol_AreBytesZero(
     const CanFrame *frame,
@@ -197,7 +289,58 @@ static bool CanProtocol_AreBytesZero(
 }
 
 /**
+ * @brief Reads one little-endian 16-bit value from two bytes.
+ *
+ * @param low_byte Least-significant byte.
+ * @param high_byte Most-significant byte.
+ *
+ * @return Combined 16-bit value.
+ */
+static uint16_t CanProtocol_ReadUint16LittleEndian(
+    uint8_t low_byte,
+    uint8_t high_byte
+)
+{
+    return
+        (uint16_t)low_byte |
+        ((uint16_t)high_byte << 8U);
+}
+
+/**
+ * @brief Writes one 16-bit value into two little-endian response bytes.
+ *
+ * @param value Value to encode.
+ * @param low_byte Destination for the least-significant byte.
+ * @param high_byte Destination for the most-significant byte.
+ */
+static void CanProtocol_WriteUint16LittleEndian(
+    uint16_t value,
+    uint8_t *low_byte,
+    uint8_t *high_byte
+)
+{
+    if ((low_byte == NULL) ||
+        (high_byte == NULL))
+    {
+        return;
+    }
+
+    *low_byte =
+        (uint8_t)(value & 0x00FFU);
+
+    *high_byte =
+        (uint8_t)(
+            (value >> 8U) &
+            0x00FFU
+        );
+}
+
+/**
  * @brief Checks whether the received protocol version is supported.
+ *
+ * @param version Encoded protocol version.
+ *
+ * @return true when the version is supported.
  */
 static bool CanProtocol_IsVersionSupported(
     uint8_t version
@@ -208,15 +351,33 @@ static bool CanProtocol_IsVersionSupported(
 }
 
 /**
+ * @brief Reports whether the response queue has capacity.
+ *
+ * Commands that modify controller state shall not execute unless space is
+ * available for their response.
+ *
+ * @return true when another response can be stored.
+ */
+static bool CanProtocol_ResponseQueueHasSpace(void)
+{
+    return
+        response_queue_count <
+        CAN_PROTOCOL_RESPONSE_QUEUE_CAPACITY;
+}
+
+/**
  * @brief Adds one response frame to the bounded transmit queue.
+ *
+ * @param frame Complete response frame.
+ *
+ * @return true when the response was queued.
  */
 static bool CanProtocol_QueueResponse(
     const CanFrame *frame
 )
 {
     if ((frame == NULL) ||
-        (response_queue_count >=
-         CAN_PROTOCOL_RESPONSE_QUEUE_CAPACITY))
+        !CanProtocol_ResponseQueueHasSpace())
     {
         CanProtocol_IncrementCounter(
             &protocol_diagnostics
@@ -248,6 +409,13 @@ static bool CanProtocol_QueueResponse(
 
 /**
  * @brief Creates the common portion of a command response.
+ *
+ * Missing fields are replaced with zero so malformed short frames still
+ * produce deterministic response contents.
+ *
+ * @param request Original request.
+ * @param result Initial response result.
+ * @param response Destination response.
  */
 static void CanProtocol_CreateResponse(
     const CanFrame *request,
@@ -315,11 +483,116 @@ static void CanProtocol_CreateResponse(
 }
 
 /**
- * @brief Finalizes one request by recording statistics and queuing response.
+ * @brief Checks whether the duplicate cache is still active.
+ *
+ * @return true when the cached request remains inside its validity interval.
+ */
+static bool CanProtocol_IsDuplicateCacheActive(void)
+{
+    if (!duplicate_cache.valid)
+    {
+        return false;
+    }
+
+    return
+        (uint32_t)(
+            HAL_GetTick() -
+            duplicate_cache.timestamp_ms
+        ) <
+        CAN_PROTOCOL_DUPLICATE_CACHE_MS;
+}
+
+/**
+ * @brief Stores one completed request and its response.
+ *
+ * @param request Complete valid-length request.
+ * @param response Response generated for the request.
+ */
+static void CanProtocol_UpdateDuplicateCache(
+    const CanFrame *request,
+    const CanFrame *response
+)
+{
+    if ((request == NULL) ||
+        (response == NULL) ||
+        (request->data_length !=
+         CAN_PROTOCOL_FRAME_LENGTH))
+    {
+        return;
+    }
+
+    duplicate_cache.valid = true;
+
+    duplicate_cache.client_id =
+        request->data[3];
+
+    duplicate_cache.sequence =
+        request->data[1];
+
+    memcpy(
+        duplicate_cache.request_data,
+        request->data,
+        CAN_PROTOCOL_FRAME_LENGTH
+    );
+
+    duplicate_cache.response =
+        *response;
+
+    duplicate_cache.timestamp_ms =
+        HAL_GetTick();
+}
+
+/**
+ * @brief Classifies the request against the duplicate cache.
+ *
+ * @param request Request to inspect.
+ *
+ * @return 0 for a new request, 1 for an identical duplicate,
+ *         or 2 for a sequence conflict.
+ */
+static uint8_t CanProtocol_ClassifyDuplicate(
+    const CanFrame *request
+)
+{
+    if ((request == NULL) ||
+        !CanProtocol_IsDuplicateCacheActive())
+    {
+        return 0U;
+    }
+
+    if ((request->data[3] !=
+         duplicate_cache.client_id) ||
+        (request->data[1] !=
+         duplicate_cache.sequence))
+    {
+        return 0U;
+    }
+
+    if (memcmp(
+            request->data,
+            duplicate_cache.request_data,
+            CAN_PROTOCOL_FRAME_LENGTH
+        ) == 0)
+    {
+        return 1U;
+    }
+
+    return 2U;
+}
+
+/**
+ * @brief Finalizes one request and queues its response.
+ *
+ * @param request Original request.
+ * @param response Complete response.
+ * @param result Command result.
+ * @param update_duplicate_cache Whether the request shall enter the cache.
  */
 static void CanProtocol_FinalizeRequest(
+    const CanFrame *request,
     const CanFrame *response,
-    CanProtocolResult result
+    CanProtocolResult result,
+    bool update_duplicate_cache
 )
 {
     if (result ==
@@ -336,9 +609,98 @@ static void CanProtocol_FinalizeRequest(
         );
     }
 
-    (void)CanProtocol_QueueResponse(
-        response
-    );
+    if (CanProtocol_QueueResponse(
+            response) &&
+        update_duplicate_cache)
+    {
+        CanProtocol_UpdateDuplicateCache(
+            request,
+            response
+        );
+    }
+}
+
+/**
+ * @brief Forces remotely controlled behavior into a safe standby condition.
+ *
+ * The dedicated PWM safe-off path clears the requested value, applied value,
+ * and timer compare register without waiting for ordinary ramp processing.
+ *
+ * @return true when the output is off and the controller is not RUNNING.
+ */
+static bool CanProtocol_EnterSafeStandby(void)
+{
+    bool transition_succeeded = true;
+
+    PwmControl_ForceSafeOff();
+
+    if (SystemStateMachine_GetState() ==
+        SYSTEM_STATE_RUNNING)
+    {
+        transition_succeeded =
+            SystemStateMachine_HandleEvent(
+                SYSTEM_EVENT_STOP_REQUEST
+            );
+    }
+
+    return
+        transition_succeeded &&
+        (SystemStateMachine_GetState() !=
+         SYSTEM_STATE_RUNNING) &&
+        (PwmControl_GetRequestedDutyPercent() == 0U) &&
+        (PwmControl_GetAppliedDutyPercent() == 0U);
+}
+
+/**
+ * @brief Validates ownership for a protected control command.
+ *
+ * @param request Complete request frame.
+ *
+ * @return Protocol result describing the ownership check.
+ */
+static CanProtocolResult CanProtocol_ValidateControlOwner(
+    const CanFrame *request
+)
+{
+    CanControlLeaseSnapshot lease_snapshot;
+
+    if (request == NULL)
+    {
+        return
+            CAN_PROTOCOL_RESULT_INTERNAL_ERROR;
+    }
+
+    if (!CanControlLease_GetSnapshot(
+            &lease_snapshot) ||
+        !lease_snapshot.initialized)
+    {
+        return
+            CAN_PROTOCOL_RESULT_NOT_READY;
+    }
+
+    if (!lease_snapshot.active)
+    {
+        return
+            CAN_PROTOCOL_RESULT_CONTROL_NOT_OWNED;
+    }
+
+    if (request->data[3] !=
+        lease_snapshot.client_id)
+    {
+        return
+            CAN_PROTOCOL_RESULT_CONTROL_NOT_OWNED;
+    }
+
+    if ((request->data[4] == 0U) ||
+        (request->data[4] !=
+         lease_snapshot.session_token))
+    {
+        return
+            CAN_PROTOCOL_RESULT_INVALID_SESSION;
+    }
+
+    return
+        CAN_PROTOCOL_RESULT_OK;
 }
 
 /**
@@ -372,11 +734,430 @@ static CanProtocolResult CanProtocol_HandlePing(
 }
 
 /**
+ * @brief Handles an ACQUIRE_CONTROL request.
+ *
+ * Request bytes 5 and 6 contain the requested duration in milliseconds.
+ * Response byte 5 contains the session token, while bytes 6 and 7 contain
+ * the accepted duration in milliseconds.
+ */
+static CanProtocolResult CanProtocol_HandleAcquireControl(
+    const CanFrame *request,
+    CanFrame *response
+)
+{
+    CanControlLeaseResult lease_result;
+    uint16_t requested_duration_ms;
+    uint16_t effective_duration_ms = 0U;
+    uint8_t session_token = 0U;
+
+    if ((request->data[4] != 0U) ||
+        (request->data[7] != 0U))
+    {
+        return
+            CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO;
+    }
+
+    requested_duration_ms =
+        CanProtocol_ReadUint16LittleEndian(
+            request->data[5],
+            request->data[6]
+        );
+
+    lease_result =
+        CanControlLease_Acquire(
+            request->data[3],
+            requested_duration_ms,
+            &session_token,
+            &effective_duration_ms
+        );
+
+    if (lease_result !=
+        CAN_CONTROL_LEASE_RESULT_OK)
+    {
+        return
+            CanProtocol_MapLeaseResult(
+                lease_result
+            );
+    }
+
+    response->data[5] =
+        session_token;
+
+    CanProtocol_WriteUint16LittleEndian(
+        effective_duration_ms,
+        &response->data[6],
+        &response->data[7]
+    );
+
+    return
+        CAN_PROTOCOL_RESULT_OK;
+}
+
+/**
+ * @brief Handles a KEEPALIVE request.
+ */
+static CanProtocolResult CanProtocol_HandleKeepalive(
+    const CanFrame *request,
+    CanFrame *response
+)
+{
+    CanControlLeaseResult lease_result;
+    CanControlLeaseSnapshot lease_snapshot;
+
+    if (!CanProtocol_AreBytesZero(
+            request,
+            5U,
+            7U))
+    {
+        return
+            CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO;
+    }
+
+    lease_result =
+        CanControlLease_Renew(
+            request->data[3],
+            request->data[4]
+        );
+
+    if (lease_result !=
+        CAN_CONTROL_LEASE_RESULT_OK)
+    {
+        return
+            CanProtocol_MapLeaseResult(
+                lease_result
+            );
+    }
+
+    if (!CanControlLease_GetSnapshot(
+            &lease_snapshot))
+    {
+        return
+            CAN_PROTOCOL_RESULT_INTERNAL_ERROR;
+    }
+
+    response->data[5] =
+        lease_snapshot.session_token;
+
+    CanProtocol_WriteUint16LittleEndian(
+        lease_snapshot.remaining_duration_ms,
+        &response->data[6],
+        &response->data[7]
+    );
+
+    return
+        CAN_PROTOCOL_RESULT_OK;
+}
+
+/**
+ * @brief Handles a RELEASE_CONTROL request.
+ */
+static CanProtocolResult CanProtocol_HandleReleaseControl(
+    const CanFrame *request,
+    CanFrame *response
+)
+{
+    CanControlLeaseResult lease_result;
+
+    (void)response;
+
+    if (!CanProtocol_AreBytesZero(
+            request,
+            5U,
+            7U))
+    {
+        return
+            CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO;
+    }
+
+    lease_result =
+        CanControlLease_Release(
+            request->data[3],
+            request->data[4]
+        );
+
+    if (lease_result !=
+        CAN_CONTROL_LEASE_RESULT_OK)
+    {
+        return
+            CanProtocol_MapLeaseResult(
+                lease_result
+            );
+    }
+
+    if (!CanProtocol_EnterSafeStandby())
+    {
+        return
+            CAN_PROTOCOL_RESULT_INTERNAL_ERROR;
+    }
+
+    return
+        CAN_PROTOCOL_RESULT_OK;
+}
+
+/**
+ * @brief Handles a protected RUN request.
+ */
+static CanProtocolResult CanProtocol_HandleRun(
+    const CanFrame *request,
+    CanFrame *response
+)
+{
+    CanProtocolResult ownership_result;
+
+    if (!CanProtocol_AreBytesZero(
+            request,
+            5U,
+            7U))
+    {
+        return
+            CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO;
+    }
+
+    ownership_result =
+        CanProtocol_ValidateControlOwner(
+            request
+        );
+
+    if (ownership_result !=
+        CAN_PROTOCOL_RESULT_OK)
+    {
+        return ownership_result;
+    }
+
+    if (FaultManager_IsActive())
+    {
+        return
+            CAN_PROTOCOL_RESULT_ACTIVE_FAULT;
+    }
+
+    if (SafetyInput_IsActive())
+    {
+        return
+            CAN_PROTOCOL_RESULT_ACTIVE_FAULT;
+    }
+
+    if (SystemStateMachine_GetState() !=
+        SYSTEM_STATE_STANDBY)
+    {
+        return
+            CAN_PROTOCOL_RESULT_INVALID_STATE;
+    }
+
+    if (!SystemStateMachine_HandleEvent(
+            SYSTEM_EVENT_RUN_REQUEST))
+    {
+        return
+            CAN_PROTOCOL_RESULT_INVALID_STATE;
+    }
+
+    response->data[5] =
+        CanProtocol_MapSystemState(
+            SystemStateMachine_GetState()
+        );
+
+    return
+        CAN_PROTOCOL_RESULT_OK;
+}
+
+/**
+ * @brief Handles a protected STANDBY request.
+ */
+static CanProtocolResult CanProtocol_HandleStandby(
+    const CanFrame *request,
+    CanFrame *response
+)
+{
+    CanProtocolResult ownership_result;
+    SystemState state;
+
+    if (!CanProtocol_AreBytesZero(
+            request,
+            5U,
+            7U))
+    {
+        return
+            CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO;
+    }
+
+    ownership_result =
+        CanProtocol_ValidateControlOwner(
+            request
+        );
+
+    if (ownership_result !=
+        CAN_PROTOCOL_RESULT_OK)
+    {
+        return ownership_result;
+    }
+
+    state =
+        SystemStateMachine_GetState();
+
+    if (state ==
+        SYSTEM_STATE_RUNNING)
+    {
+        PwmControl_ForceSafeOff();
+
+        if (!SystemStateMachine_HandleEvent(
+                SYSTEM_EVENT_STOP_REQUEST))
+        {
+            return
+                CAN_PROTOCOL_RESULT_INVALID_STATE;
+        }
+    }
+    else if (state !=
+             SYSTEM_STATE_STANDBY)
+    {
+        return
+            CAN_PROTOCOL_RESULT_INVALID_STATE;
+    }
+    else
+    {
+        PwmControl_ForceSafeOff();
+    }
+
+    response->data[5] =
+        CanProtocol_MapSystemState(
+            SystemStateMachine_GetState()
+        );
+
+    return
+        CAN_PROTOCOL_RESULT_OK;
+}
+
+/**
+ * @brief Handles a protected CLEAR_FAULT request.
+ */
+static CanProtocolResult CanProtocol_HandleClearFault(
+    const CanFrame *request,
+    CanFrame *response
+)
+{
+    CanProtocolResult ownership_result;
+
+    if (!CanProtocol_AreBytesZero(
+            request,
+            5U,
+            7U))
+    {
+        return
+            CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO;
+    }
+
+    ownership_result =
+        CanProtocol_ValidateControlOwner(
+            request
+        );
+
+    if (ownership_result !=
+        CAN_PROTOCOL_RESULT_OK)
+    {
+        return ownership_result;
+    }
+
+    if (!FaultManager_IsActive())
+    {
+        return
+            CAN_PROTOCOL_RESULT_INVALID_STATE;
+    }
+
+    if (!FaultManager_Clear())
+    {
+        return
+            CAN_PROTOCOL_RESULT_ACTIVE_FAULT;
+    }
+
+    response->data[5] =
+        CanProtocol_MapSystemState(
+            SystemStateMachine_GetState()
+        );
+
+    response->data[6] =
+        CanProtocol_MapFault(
+            FaultManager_GetActiveFault()
+        );
+
+    return
+        CAN_PROTOCOL_RESULT_OK;
+}
+
+/**
+ * @brief Handles a protected SET_PWM_DUTY request.
+ */
+static CanProtocolResult CanProtocol_HandleSetPwmDuty(
+    const CanFrame *request,
+    CanFrame *response
+)
+{
+    CanProtocolResult ownership_result;
+    uint8_t requested_duty;
+
+    if (!CanProtocol_AreBytesZero(
+            request,
+            6U,
+            7U))
+    {
+        return
+            CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO;
+    }
+
+    ownership_result =
+        CanProtocol_ValidateControlOwner(
+            request
+        );
+
+    if (ownership_result !=
+        CAN_PROTOCOL_RESULT_OK)
+    {
+        return ownership_result;
+    }
+
+    requested_duty =
+        request->data[5];
+
+    if (requested_duty >
+        CAN_PROTOCOL_MAX_PWM_PERCENT)
+    {
+        return
+            CAN_PROTOCOL_RESULT_INVALID_PARAMETER;
+    }
+
+    if (FaultManager_IsActive())
+    {
+        return
+            CAN_PROTOCOL_RESULT_ACTIVE_FAULT;
+    }
+
+    if (!PwmControl_IsReady())
+    {
+        return
+            CAN_PROTOCOL_RESULT_NOT_READY;
+    }
+
+    if (!PwmControl_SetDutyPercent(
+            requested_duty))
+    {
+        return
+            CAN_PROTOCOL_RESULT_INVALID_PARAMETER;
+    }
+
+    response->data[6] =
+        PwmControl_GetRequestedDutyPercent();
+
+    response->data[7] =
+        PwmControl_GetAppliedDutyPercent();
+
+    return
+        CAN_PROTOCOL_RESULT_OK;
+}
+
+/**
  * @brief Builds the status flags returned by GET_STATUS.
  */
 static uint8_t CanProtocol_GetStatusFlags(void)
 {
     AnalogMonitorSnapshot analog_snapshot;
+    CanControlLeaseSnapshot lease_snapshot;
     uint8_t status_flags = 0U;
 
     if (PwmControl_IsReady())
@@ -394,11 +1175,13 @@ static uint8_t CanProtocol_GetStatusFlags(void)
             CAN_PROTOCOL_STATUS_OUTPUT_PERMITTED;
     }
 
-    /*
-     * Remote-control ownership is not implemented until Phase 2, so the
-     * CONTROL_ACTIVE bit intentionally remains clear.
-     */
-    (void)CAN_PROTOCOL_STATUS_CONTROL_ACTIVE;
+    if (CanControlLease_GetSnapshot(
+            &lease_snapshot) &&
+        lease_snapshot.active)
+    {
+        status_flags |=
+            CAN_PROTOCOL_STATUS_CONTROL_ACTIVE;
+    }
 
     if (AnalogMonitor_GetSnapshot(
             &analog_snapshot) &&
@@ -462,6 +1245,55 @@ static CanProtocolResult CanProtocol_DispatchCommand(
                     response
                 );
 
+        case CAN_PROTOCOL_COMMAND_ACQUIRE_CONTROL:
+            return
+                CanProtocol_HandleAcquireControl(
+                    request,
+                    response
+                );
+
+        case CAN_PROTOCOL_COMMAND_KEEPALIVE:
+            return
+                CanProtocol_HandleKeepalive(
+                    request,
+                    response
+                );
+
+        case CAN_PROTOCOL_COMMAND_RELEASE_CONTROL:
+            return
+                CanProtocol_HandleReleaseControl(
+                    request,
+                    response
+                );
+
+        case CAN_PROTOCOL_COMMAND_RUN:
+            return
+                CanProtocol_HandleRun(
+                    request,
+                    response
+                );
+
+        case CAN_PROTOCOL_COMMAND_STANDBY:
+            return
+                CanProtocol_HandleStandby(
+                    request,
+                    response
+                );
+
+        case CAN_PROTOCOL_COMMAND_CLEAR_FAULT:
+            return
+                CanProtocol_HandleClearFault(
+                    request,
+                    response
+                );
+
+        case CAN_PROTOCOL_COMMAND_SET_PWM_DUTY:
+            return
+                CanProtocol_HandleSetPwmDuty(
+                    request,
+                    response
+                );
+
         case CAN_PROTOCOL_COMMAND_GET_STATUS:
             return
                 CanProtocol_HandleGetStatus(
@@ -491,6 +1323,12 @@ bool CanProtocol_Init(void)
         sizeof(response_queue)
     );
 
+    memset(
+        &duplicate_cache,
+        0,
+        sizeof(duplicate_cache)
+    );
+
     response_queue_head = 0U;
     response_queue_tail = 0U;
     response_queue_count = 0U;
@@ -499,6 +1337,12 @@ bool CanProtocol_Init(void)
     {
         return false;
     }
+
+    /*
+     * The control lease is an internal dependency of the CAN protocol.
+     * Protocol initialization always begins with no active remote owner.
+     */
+    CanControlLease_Init();
 
     protocol_ready = true;
 
@@ -511,12 +1355,17 @@ bool CanProtocol_HandleFrame(
 {
     CanFrame response;
     CanProtocolResult result;
+    uint8_t duplicate_classification;
 
     if (frame == NULL)
     {
         return false;
     }
 
+    /*
+     * Extended frames and standard frames using another identifier do not
+     * belong to this application protocol.
+     */
     if ((frame->id_type !=
          CAN_ID_STANDARD) ||
         (frame->id !=
@@ -544,8 +1393,10 @@ bool CanProtocol_HandleFrame(
             (uint8_t)result;
 
         CanProtocol_FinalizeRequest(
+            frame,
             &response,
-            result
+            result,
+            false
         );
 
         return true;
@@ -561,8 +1412,10 @@ bool CanProtocol_HandleFrame(
             (uint8_t)result;
 
         CanProtocol_FinalizeRequest(
+            frame,
             &response,
-            result
+            result,
+            false
         );
 
         return true;
@@ -578,8 +1431,10 @@ bool CanProtocol_HandleFrame(
             (uint8_t)result;
 
         CanProtocol_FinalizeRequest(
+            frame,
             &response,
-            result
+            result,
+            false
         );
 
         return true;
@@ -594,8 +1449,70 @@ bool CanProtocol_HandleFrame(
             (uint8_t)result;
 
         CanProtocol_FinalizeRequest(
+            frame,
             &response,
-            result
+            result,
+            false
+        );
+
+        return true;
+    }
+
+    /*
+     * A state-changing request is not executed unless response capacity
+     * exists. This avoids applying a command while silently losing its ACK.
+     */
+    if (!CanProtocol_ResponseQueueHasSpace())
+    {
+        CanProtocol_IncrementCounter(
+            &protocol_diagnostics
+                .response_transmit_failures
+        );
+
+        CanProtocol_IncrementCounter(
+            &protocol_diagnostics.internal_errors
+        );
+
+        return true;
+    }
+
+    duplicate_classification =
+        CanProtocol_ClassifyDuplicate(
+            frame
+        );
+
+    if (duplicate_classification == 1U)
+    {
+        CanProtocol_IncrementCounter(
+            &protocol_diagnostics
+                .duplicate_requests
+        );
+
+        (void)CanProtocol_QueueResponse(
+            &duplicate_cache.response
+        );
+
+        return true;
+    }
+
+    if (duplicate_classification == 2U)
+    {
+        result =
+            CAN_PROTOCOL_RESULT_DUPLICATE_CONFLICT;
+
+        response.data[3] =
+            (uint8_t)result;
+
+        CanProtocol_IncrementCounter(
+            &protocol_diagnostics
+                .duplicate_conflicts
+        );
+
+        CanProtocol_FinalizeRequest(
+            frame,
+            &response,
+            result,
+            false
         );
 
         return true;
@@ -611,8 +1528,10 @@ bool CanProtocol_HandleFrame(
         (uint8_t)result;
 
     CanProtocol_FinalizeRequest(
+        frame,
         &response,
-        result
+        result,
+        true
     );
 
     return true;
@@ -620,12 +1539,44 @@ bool CanProtocol_HandleFrame(
 
 void CanProtocol_Process(void)
 {
-    if (!protocol_ready ||
-        (response_queue_count == 0U))
+    if (!protocol_ready)
     {
         return;
     }
 
+    /*
+     * Update the lease before processing its expiration event.
+     */
+    CanControlLease_Process();
+
+    if (CanControlLease_ConsumeExpirationEvent())
+    {
+        /*
+         * Communication loss produces a local fail-safe shutdown even if
+         * CAN transmission is unavailable.
+         */
+        if (!CanProtocol_EnterSafeStandby())
+        {
+            CanProtocol_IncrementCounter(
+                &protocol_diagnostics.internal_errors
+            );
+        }
+
+        CanProtocol_IncrementCounter(
+            &protocol_diagnostics
+                .communication_timeouts
+        );
+    }
+
+    if (response_queue_count == 0U)
+    {
+        return;
+    }
+
+    /*
+     * Attempt to transmit at most one response per call. A temporary
+     * mailbox failure leaves the response queued for a future retry.
+     */
     if (!CanService_Send(
             &response_queue[
                 response_queue_head

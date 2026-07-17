@@ -446,7 +446,7 @@ static void CommandHandler_ReportCanLoopbackResult(void)
 }
 
 /**
- * @brief Starts the complete Phase-1 CAN protocol integration diagnostic.
+ * @brief Starts the complete safe CAN protocol integration diagnostic.
  */
 static void CommandHandler_StartCanProtocolDiagnostic(void)
 {
@@ -456,12 +456,41 @@ static void CommandHandler_StartCanProtocolDiagnostic(void)
     if (start_result ==
         CAN_PROTOCOL_DIAGNOSTIC_START_STARTED)
     {
+        CanProtocolDiagnosticSnapshot snapshot;
+        char output_line[80];
+
         last_reported_can_protocol_diagnostic_result =
             CAN_PROTOCOL_DIAGNOSTIC_RESULT_PENDING;
 
-        (void)UartConsole_Write(
-            "CAN_PROTOCOL_TEST: STARTED tests=7\r\n"
+        if (!CanProtocolDiagnostic_GetSnapshot(
+                &snapshot))
+        {
+            (void)UartConsole_Write(
+                "CAN_PROTOCOL_TEST: STARTED tests=UNAVAILABLE\r\n"
+            );
+
+            return;
+        }
+
+        const int output_length = snprintf(
+            output_line,
+            sizeof(output_line),
+            "CAN_PROTOCOL_TEST: STARTED tests=%u\r\n",
+            (unsigned int)snapshot.total_test_count
         );
+
+        if ((output_length <= 0) ||
+            ((size_t)output_length >=
+             sizeof(output_line)))
+        {
+            (void)UartConsole_Write(
+                "CAN_PROTOCOL_TEST: START FORMAT ERROR\r\n"
+            );
+
+            return;
+        }
+
+        (void)UartConsole_Write(output_line);
 
         return;
     }

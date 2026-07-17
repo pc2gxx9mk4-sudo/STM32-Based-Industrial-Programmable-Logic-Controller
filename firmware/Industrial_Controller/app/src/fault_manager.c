@@ -7,6 +7,7 @@
 
 #include "analog_monitor.h"
 #include "fault_history.h"
+#include "safety_input.h"
 #include "system_state_machine.h"
 
 /*
@@ -36,8 +37,10 @@ static bool FaultManager_IsClearConditionSatisfied(
         case FAULT_ANALOG_OVERVOLTAGE:
             return AnalogMonitor_IsInputNormal();
 
-        case FAULT_DIAGNOSTIC_TEST:
         case FAULT_SAFETY_INPUT:
+            return !SafetyInput_IsActive();
+
+        case FAULT_DIAGNOSTIC_TEST:
             return true;
 
         case FAULT_NONE:
