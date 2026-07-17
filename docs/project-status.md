@@ -8,19 +8,19 @@
 | Active branch | `feature/digital-input-bank` |
 | Parent integration branch | `integration/io-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Parent integration tip | `6fafaf5 merge: integrate CAN telemetry` |
-| Current milestone | Four-channel digital input bank — documentation frozen |
+| Parent integration tip | `bd5ca1f merge: integrate external CAN readiness` |
+| Current milestone | Four-channel digital input bank — software and safe target regression complete |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
 
-## Active External CAN Interface Module
+## Completed External CAN Interface Module
 
-The completed CAN telemetry feature was merged with `--no-ff` into
-`integration/io-platform` at `6fafaf5`. The current
-`feature/external-can-interface` branch starts from that integration point.
+The external CAN feature was merged with `--no-ff` into
+`integration/io-platform` at `bd5ca1f`. The preserved
+`feature/external-can-interface` branch records the verified feature history.
 `main` remains unchanged.
 
 The module freezes:
@@ -240,6 +240,30 @@ undervoltage fault. The diagnostic correctly refused to start in that state,
 did not clear the fault, and telemetry published the event. Detailed evidence
 is in `docs/test-results/can-telemetry-2026-07-17.md`.
 
+## Latest Digital Input Bank Verification
+
+The current feature starts from `integration/io-platform` at `bd5ca1f` and
+adds a pin-independent, fixed-capacity four-channel debounce and validity bank.
+The existing PC13/B1 interlock now uses the bank through a safety adapter;
+future PC0–PC3 pins remain unconfigured and unreferenced by the application.
+
+- Documentation was frozen before implementation.
+- Clean ARM GCC build: PASS, no warnings; 56,836 bytes Flash and 3,624 bytes
+  RAM.
+- Host tests: PASS, six executables and 1,007 assertions.
+- Current-board flash/verify: PASS on STM32F446 Rev A, device ID `0x10006421`.
+- UART `i`: one valid PC13 channel, released and inactive.
+- Raw CAN loopback: PASS in 1 ms.
+- Safe CAN protocol suite: PASS, 25/25 in 167 ms.
+- Pre/post diagnostic: STANDBY, no fault, all four PWM requests, applied duties,
+  and timer compares zero.
+
+Two ISO1212 dual-channel receivers are the preliminary future four-input
+hardware baseline. Receiver circuit values, IEC input type, PC0–PC3 CubeMX
+generation, 24 V thresholds, physical safe-off, and EMC evidence remain HIL or
+schematic-review work. Detailed evidence is in
+`docs/test-results/digital-input-bank-2026-07-17.md`.
+
 ## Git Integration State
 
 The verified feature history was merged into `integration/can-protocol` with a
@@ -249,8 +273,9 @@ and completed another warning-free build after the merge.
 
 The PWM feature, including user-provided four-channel logic-analyzer evidence,
 was merged with `--no-ff` into `integration/io-platform` at `286a9d7`. CAN
-telemetry was subsequently merged at `6fafaf5`. The active external-CAN feature
-starts from `6fafaf5` and has not yet been merged back to integration.
+telemetry was subsequently merged at `6fafaf5`, and external CAN readiness at
+`bd5ca1f`. The active digital-input feature starts from `bd5ca1f` and has not
+yet been merged back to integration.
 
 `main` remains unchanged at `1b5656f`. No integration milestone has been merged
 to `main`; that merge requires explicit user approval after review.
