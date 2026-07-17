@@ -50,6 +50,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/safety_input.c
     app/src/fault_history.c
     app/src/analog_monitor.c
+    app/src/digital_output_bank.c
     app/src/output_control.c
     app/src/pwm_control.c
 

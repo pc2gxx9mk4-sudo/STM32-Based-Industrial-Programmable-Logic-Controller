@@ -5,6 +5,7 @@
 
 #include "system_state_machine.h"
 
+#include "output_control.h"
 #include "pwm_control.h"
 
 /*
@@ -35,6 +36,9 @@ bool SystemStateMachine_HandleEvent(SystemEvent event)
 
             if (event == SYSTEM_EVENT_CRITICAL_FAULT)
             {
+                (void)OutputControl_ForceSafeOff(
+                    OUTPUT_CONTROL_SAFE_OFF_CRITICAL_FAULT
+                );
                 PwmControl_ForceSafeOff();
                 current_state = SYSTEM_STATE_FAULT;
                 return true;
@@ -50,6 +54,9 @@ bool SystemStateMachine_HandleEvent(SystemEvent event)
 
             if (event == SYSTEM_EVENT_CRITICAL_FAULT)
             {
+                (void)OutputControl_ForceSafeOff(
+                    OUTPUT_CONTROL_SAFE_OFF_CRITICAL_FAULT
+                );
                 PwmControl_ForceSafeOff();
                 current_state = SYSTEM_STATE_FAULT;
                 return true;
@@ -59,6 +66,9 @@ bool SystemStateMachine_HandleEvent(SystemEvent event)
         case SYSTEM_STATE_RUNNING:
             if (event == SYSTEM_EVENT_STOP_REQUEST)
             {
+                (void)OutputControl_ForceSafeOff(
+                    OUTPUT_CONTROL_SAFE_OFF_STOP_REQUEST
+                );
                 PwmControl_ForceSafeOff();
                 current_state = SYSTEM_STATE_STANDBY;
                 return true;
@@ -66,6 +76,9 @@ bool SystemStateMachine_HandleEvent(SystemEvent event)
 
             if (event == SYSTEM_EVENT_CRITICAL_FAULT)
             {
+                (void)OutputControl_ForceSafeOff(
+                    OUTPUT_CONTROL_SAFE_OFF_CRITICAL_FAULT
+                );
                 PwmControl_ForceSafeOff();
                 current_state = SYSTEM_STATE_FAULT;
                 return true;

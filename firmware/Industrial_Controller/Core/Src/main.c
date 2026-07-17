@@ -99,6 +99,7 @@ int main(void)
   bool can_telemetry_ready = false;
   bool can_dispatcher_ready = false;
   bool safety_input_ready;
+  bool output_control_ready;
   const CanServiceConfiguration can_service_configuration =
   {
     .normal_mode_standard_id =
@@ -155,7 +156,14 @@ int main(void)
   /*
    * Initialize the digital output in its safe disabled state.
    */
-  OutputControl_Init();
+  output_control_ready = OutputControl_Init();
+
+  if (!output_control_ready)
+  {
+    (void)FaultManager_Activate(
+        FAULT_OUTPUT_CONTROL
+    );
+  }
 
   /*
    * Initialize input-monitoring and diagnostic modules.
@@ -182,6 +190,19 @@ int main(void)
   {
     (void)UartConsole_Write(
         "DIGITAL_INPUTS: INIT FAILED\r\n"
+    );
+  }
+
+  if (output_control_ready)
+  {
+    (void)UartConsole_Write(
+        "DIGITAL_OUTPUTS: READY profile=DEV_PB5 channels=1\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "DIGITAL_OUTPUTS: INIT FAILED\r\n"
     );
   }
 
