@@ -10,9 +10,9 @@
 #include <stdint.h>
 
 /**
- * @brief Initializes TIM1 channel 1 PWM in the safe zero-duty state.
+ * @brief Initializes TIM8 channel 1 PWM in the safe zero-duty state.
  *
- * MX_TIM1_Init() must already have completed before this function is called.
+ * MX_TIM8_Init() must already have completed before this function is called.
  *
  * @return true if the PWM channel started successfully; otherwise false.
  */

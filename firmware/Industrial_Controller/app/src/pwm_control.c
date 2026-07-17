@@ -1,6 +1,6 @@
 /**
  * @file pwm_control.c
- * @brief Implements fail-safe TIM1 PWM output control with duty ramping.
+ * @brief Implements fail-safe TIM8 PWM output control with duty ramping.
  */
 
 #include "pwm_control.h"
@@ -12,7 +12,7 @@
 /**
  * @brief TIM peripheral used by the prototype PWM output.
  */
-#define PWM_CONTROL_TIMER_HANDLE       htim1
+#define PWM_CONTROL_TIMER_HANDLE       htim8
 
 /**
  * @brief Timer channel used by the prototype PWM output.
