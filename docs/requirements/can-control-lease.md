@@ -327,9 +327,10 @@ call. Queues, caches, and loops shall have compile-time bounds.
 1. Protocol documentation and implementation use the authorized ACQUIRE_CONTROL
    layout exactly.
 2. All seven Phase 1 safe diagnostic cases remain present.
-3. The Phase 2 safe diagnostic verifies acquisition, identical duplicate replay,
-   sequence conflict, competing-client busy, invalid token, renewal, release,
-   post-release rejection, short acquisition, and timeout invalidation.
+3. The Phase 2 safe diagnostic verifies maximum and default acquisition,
+   identical duplicate replay, sequence conflict, competing-client busy,
+   invalid token, renewal, release, post-release rejection, below-minimum and
+   above-maximum rejection, short acquisition, and timeout invalidation.
 4. The complete default diagnostic never enters RUNNING or requests nonzero PWM.
 5. Immediate safe-off behavior is implemented through a dedicated PWM API.
 6. `CanDispatcher` is the only FIFO consumer.

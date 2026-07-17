@@ -293,7 +293,7 @@ known limit for future high-latency multi-client gateways.
 
 ## Diagnostics
 
-The on-target suite contains the seven Phase 1 cases plus ten safe Phase 2
+The on-target suite contains the seven Phase 1 cases plus fourteen safe Phase 2
 cases:
 
 1. Acquire control
@@ -304,8 +304,12 @@ cases:
 6. Valid keepalive
 7. Release
 8. Keepalive after release
-9. Short lease acquisition
-10. Timeout invalidation
+9. Default lease acquisition
+10. Release of the default lease
+11. Below-minimum duration rejection
+12. Above-maximum duration rejection
+13. Short lease acquisition
+14. Timeout invalidation
 
 The suite runs only from a safe STANDBY precondition and never calls RUN,
 CLEAR_FAULT, or SET_PWM_DUTY.

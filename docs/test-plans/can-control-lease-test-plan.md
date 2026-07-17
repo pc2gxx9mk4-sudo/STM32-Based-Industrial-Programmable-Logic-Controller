@@ -69,8 +69,12 @@ These seven existing cases shall remain in the complete suite.
 | CL-P2-006 | FR-007 | Primary lease active | Valid KEEPALIVE | `OK`; same token; LE16 remaining duration valid | internal loopback | No actuator command | NOT RUN |
 | CL-P2-007 | FR-008, SR-001 | Primary lease active, PWM zero | Valid RELEASE_CONTROL | `OK`; lease inactive; response data zero; PWM remains zero | internal loopback | No actuator command | NOT RUN |
 | CL-P2-008 | FR-007 to FR-009 | Lease released | KEEPALIVE with old credentials | `CONTROL_NOT_OWNED` | internal loopback | No state change | NOT RUN |
-| CL-P2-009 | FR-002 to FR-006 | No lease | Acquire 100 ms lease | `OK`; new nonzero token; LE16 duration is 100 | internal loopback | Remain STANDBY | NOT RUN |
-| CL-P2-010 | SR-003, SR-004 | Short lease active | Wait beyond lease plus guard, then KEEPALIVE with old token | Lease inactive; event consumed once; `CONTROL_NOT_OWNED`; PWM zero | internal loopback | No nonzero output | NOT RUN |
+| CL-P2-009 | FR-002 to FR-006 | No lease | Acquire with requested duration zero | `OK`; new nonzero token; LE16 effective duration is 1000 | internal loopback | Remain STANDBY | NOT RUN |
+| CL-P2-010 | FR-008 | Default lease active | Valid RELEASE_CONTROL | `OK`; lease inactive; response data zero | internal loopback | No actuator command | NOT RUN |
+| CL-P2-011 | FR-002 | No lease | Acquire 99 ms lease | `INVALID_PARAMETER`; no lease | internal loopback | No state change | NOT RUN |
+| CL-P2-012 | FR-002 | No lease | Acquire 5001 ms lease | `INVALID_PARAMETER`; no lease | internal loopback | No state change | NOT RUN |
+| CL-P2-013 | FR-002 to FR-006 | No lease | Acquire 100 ms lease | `OK`; new nonzero token; LE16 duration is 100 | internal loopback | Remain STANDBY | NOT RUN |
+| CL-P2-014 | SR-003, SR-004 | Short lease active | Wait beyond lease plus guard, then KEEPALIVE with old token | Lease inactive; event consumed once; `CONTROL_NOT_OWNED`; PWM zero | internal loopback | No nonzero output | NOT RUN |
 
 ## Host Unit or Controlled HIL Matrix
 
@@ -116,8 +120,8 @@ CAN: READY mode=LOOPBACK bitrate=500k
 CAN_PROTOCOL: READY
 CAN_DISPATCHER: READY
 CAN_TEST: PASS ...
-CAN_PROTOCOL_TEST: STARTED tests=17
-CAN_PROTOCOL_TEST: PASS tests=17/17 ...
+CAN_PROTOCOL_TEST: STARTED tests=21
+CAN_PROTOCOL_TEST: PASS tests=21/21 ...
 ```
 
 Exact durations are measured values and are not frozen strings.
