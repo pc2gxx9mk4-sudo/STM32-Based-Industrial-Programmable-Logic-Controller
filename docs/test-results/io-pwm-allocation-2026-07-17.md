@@ -219,20 +219,64 @@ selection behavior, raw internal loopback, and the 21-case CAN protocol suite.
 Internal loopback does not validate an external CAN transceiver or physical
 CAN bus.
 
+## Logic-Analyzer PWM HIL
+
+Date: 2026-07-17
+
+Fixture and safety boundary:
+
+- logic-analyzer inputs connected to PC6, PC7, PC8, and PC9;
+- common logic ground connected;
+- no actuator or power load connected;
+- UART manual commands selected the four logical PWM channels and requested
+  different duty values before RUNNING;
+- the unconnected prototype analog input could still trigger its normal
+  undervoltage fault and return all PWM outputs to zero.
+
+Actual result:
+
+- the user confirmed that all four pins produced their corresponding PWM
+  waveform;
+- the supplied Logic 2 capture directly reports one selected waveform at
+  75% duty and 20.067 kHz;
+- the measured frequency differs from the 20.000 kHz nominal by approximately
+  +0.34%, within the resolution shown by this logic-analyzer capture;
+- the screenshot does not expose separate numeric measurement tooltips for the
+  other three channels, so their exact duty/frequency values are recorded as
+  user-confirmed rather than independently extracted measurements.
+
+![Four-channel TIM8 PWM logic-analyzer evidence](evidence/io-pwm-logic-analyzer-2026-07-17.png)
+
+Evidence file:
+
+```text
+docs/test-results/evidence/io-pwm-logic-analyzer-2026-07-17.png
+SHA-256: 120aa8548bdee2f996794ee23773b2407ff675b86e12fea81173db0d5a2b930a
+Image: 2394 x 1612 RGBA PNG
+```
+
+Results:
+
+- IO-PWM-T-016: PASS for PC6–PC9 waveform presence and nominal-frequency HIL.
+- IO-PWM-T-017: PASS for independent corresponding four-channel duty output.
+- Physical STOP/fault/release/timeout shutdown latency remains NOT RUN because
+  the supplied capture does not measure those transition edges.
+
 ## Remaining Validation
 
 | Test | Status | Follow-up |
 |---|---|---|
 | CubeMX conflict-check UI capture | NOT RUN | Capture on next user CubeMX generation |
 | PB5 register/software state in STANDBY/FAULT | PASS | ODR and software state remained zero; physical-voltage measurement still recommended |
-| PC6–PC9 frequency/duty waveforms | HIL REQUIRED | Use no-load/current-limited fixture and oscilloscope |
-| Multi-channel independent waveform | HIL REQUIRED | Measure each channel and shared frequency |
+| PC6–PC9 frequency/duty waveforms | PASS | Logic-analyzer-only HIL; one captured measurement is 75% at 20.067 kHz |
+| Multi-channel independent waveform | PASS | User confirmed all four corresponding outputs; retain capture as evidence |
 | STOP/fault/release/timeout physical latency | HIL REQUIRED | Use controlled nonzero waveform and record latency |
 | Future TIM1 bank and BREAK inputs | FUTURE HARDWARE REQUIRED | Review custom PCB circuitry before enabling |
 | External output drivers and protection | DESIGN/HIL REQUIRED | Complete before PCB approval |
 
 ## Overall Result
 
-All safe executable software and connected-target tests for the current-board
-profile passed. The module is ready for commit and review on its feature branch.
-It is not approved as a loaded output stage or custom-PCB manufacturing signoff.
+All safe executable software, connected-target tests, and logic-analyzer-only
+PWM waveform tests for the current-board profile passed. The module is ready
+for integration. Physical shutdown-latency measurement, loaded output-driver
+validation, and custom-PCB manufacturing approval remain outside this result.

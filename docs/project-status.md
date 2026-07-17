@@ -184,6 +184,8 @@ the identified NUCLEO-F446RE on 2026-07-17.
 - UART manual selection: PASS, channels 0–3 and wrap to 0 with no duty change
 - Raw CAN internal loopback: PASS, 2 ms
 - Complete safe CAN protocol suite: PASS, 21/21 in 165 ms
+- Logic-analyzer PWM HIL: PASS; PC6–PC9 all produced their corresponding
+  waveforms, with one captured measurement at 75% duty and 20.067 kHz
 
 Detailed evidence is in
 `docs/test-results/io-pwm-allocation-2026-07-17.md`.
