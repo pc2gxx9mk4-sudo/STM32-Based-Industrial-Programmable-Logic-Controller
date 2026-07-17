@@ -4,6 +4,7 @@
  */
 
 #include "fault_manager.h"
+#include "output_control.h"
 #include "pwm_control.h"
 #include "system_state_machine.h"
 #include "tim.h"
@@ -25,6 +26,8 @@ static uint32_t host_start_failure_channel =
 static uint32_t host_start_call_count;
 static uint32_t host_stop_call_count;
 static bool host_fault_active;
+static uint32_t host_output_safe_off_count;
+static OutputControlSafeOffReason host_output_last_safe_off_reason;
 static uint32_t host_assertion_count;
 static uint32_t host_failure_count;
 
@@ -124,6 +127,30 @@ bool FaultManager_IsActive(void)
     return host_fault_active;
 }
 
+bool OutputControl_ForceSafeOff(
+    OutputControlSafeOffReason reason
+)
+{
+    if (reason == OUTPUT_CONTROL_SAFE_OFF_STOP_REQUEST)
+    {
+        HOST_EXPECT(
+            SystemStateMachine_GetState() ==
+            SYSTEM_STATE_RUNNING
+        );
+    }
+    else if (reason == OUTPUT_CONTROL_SAFE_OFF_CRITICAL_FAULT)
+    {
+        HOST_EXPECT(
+            SystemStateMachine_GetState() !=
+            SYSTEM_STATE_FAULT
+        );
+    }
+
+    host_output_safe_off_count++;
+    host_output_last_safe_off_reason = reason;
+    return true;
+}
+
 static uint32_t HostTest_GetCompare(
     PwmControlChannel channel
 )
@@ -164,6 +191,9 @@ static void HostTest_ResetFakes(uint32_t initial_tick_ms)
     host_start_call_count = 0U;
     host_stop_call_count = 0U;
     host_fault_active = false;
+    host_output_safe_off_count = 0U;
+    host_output_last_safe_off_reason =
+        OUTPUT_CONTROL_SAFE_OFF_EXPLICIT;
     SystemStateMachine_Init();
 }
 
@@ -354,6 +384,7 @@ static void HostTest_ImmediateSafeOffPaths(void)
     PwmControl_Process();
     PwmControl_ForceSafeOff();
     HostTest_ExpectAllSafe();
+    HOST_EXPECT(host_output_safe_off_count == 0U);
 
     for (channel = 0U; channel < 4U; channel++)
     {
@@ -373,6 +404,11 @@ static void HostTest_ImmediateSafeOffPaths(void)
         SystemStateMachine_GetState() ==
         SYSTEM_STATE_STANDBY
     );
+    HOST_EXPECT(host_output_safe_off_count == 1U);
+    HOST_EXPECT(
+        host_output_last_safe_off_reason ==
+        OUTPUT_CONTROL_SAFE_OFF_STOP_REQUEST
+    );
     HostTest_ExpectAllSafe();
 
     HOST_EXPECT(
@@ -390,6 +426,11 @@ static void HostTest_ImmediateSafeOffPaths(void)
     );
     HOST_EXPECT(
         SystemStateMachine_GetState() == SYSTEM_STATE_FAULT
+    );
+    HOST_EXPECT(host_output_safe_off_count == 2U);
+    HOST_EXPECT(
+        host_output_last_safe_off_reason ==
+        OUTPUT_CONTROL_SAFE_OFF_CRITICAL_FAULT
     );
     HostTest_ExpectAllSafe();
 }
