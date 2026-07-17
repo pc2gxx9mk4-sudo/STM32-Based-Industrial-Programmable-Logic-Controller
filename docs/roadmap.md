@@ -68,7 +68,7 @@ available.
 
 ## Milestone C: Industrial I/O
 
-Status: SECOND MODULE SOFTWARE COMPLETE on `feature/digital-output-bank`. The first module
+Status: SECOND MODULE SOFTWARE COMPLETE and integrated at `4d96bfe`. The first module
 was integrated at `1ed51a3`; the preserved
 `feature/digital-input-bank` branch records the layered feature history. The
 module separates a host-tested four-channel debounce/validity bank from the

@@ -260,3 +260,20 @@ No CubeMX change is required for the current software profile. When the future
 driver hardware is available, the user must generate PB4 EXTI, PB5 safe global
 enable, and PB6/PB7 output configuration in CubeMX before the future board
 adapter is implemented.
+
+## Integration Verification
+
+The preserved feature branch was merged with `--no-ff` into
+`integration/io-platform`:
+
+```text
+4d96bfe merge: integrate digital output bank
+```
+
+The merged integration tree completed a second clean ARM configure/build with
+the same 60,800-byte Flash and 3,704-byte RAM result and no observed compiler
+warnings. A fresh host configure/build then passed 9/9 CTest executables with
+no failures. The target was not reflashed because the merge tree is identical
+to the already flashed feature tree.
+
+`main` was not modified.

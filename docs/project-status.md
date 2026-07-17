@@ -5,10 +5,11 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `feature/digital-output-bank` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
+| Completed feature branch | `feature/digital-output-bank` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Parent integration tip | `51d02a6 docs: record digital input integration` |
+| Integration tip | `4d96bfe merge: integrate digital output bank` |
 | Current milestone | Protected digital output bank — software complete and target-verified |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
@@ -40,7 +41,9 @@ documentation, implementation, test, and result commits. It passed 1,355 host
 assertions, a warning-free clean ARM build, flash/verify, zero-output target
 inspection, raw CAN loopback, and the 25-case safe protocol suite. A real
 analog-undervoltage transition also exercised the critical-fault output
-safe-off path without clearing the fault.
+safe-off path without clearing the fault. The preserved feature history was
+merged with `--no-ff` into `integration/io-platform` at `4d96bfe`; the merged
+tree then passed another clean ARM build and complete host regression.
 
 Future 24 V current, clamp energy, fault, thermal, transient, and isolation
 claims remain schematic-review or HIL work. PB4/PB6/PB7 remain unconfigured;
@@ -329,9 +332,8 @@ and completed another warning-free build after the merge.
 The PWM feature, including user-provided four-channel logic-analyzer evidence,
 was merged with `--no-ff` into `integration/io-platform` at `286a9d7`. CAN
 telemetry was subsequently merged at `6fafaf5`, external CAN readiness at
-`bd5ca1f`, and the digital-input bank at `1ed51a3`. The completed digital-output
-feature remains unmerged pending its result commit and no-fast-forward
-integration; `main` remains unchanged.
+`bd5ca1f`, the digital-input bank at `1ed51a3`, and the digital-output bank at
+`4d96bfe`. Every feature branch remains available; `main` remains unchanged.
 
 `main` remains unchanged at `1b5656f`. No integration milestone has been merged
 to `main`; that merge requires explicit user approval after review.
