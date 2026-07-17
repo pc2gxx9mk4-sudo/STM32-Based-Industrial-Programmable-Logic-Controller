@@ -98,6 +98,7 @@ int main(void)
   bool can_protocol_ready = false;
   bool can_telemetry_ready = false;
   bool can_dispatcher_ready = false;
+  bool safety_input_ready;
   const CanServiceConfiguration can_service_configuration =
   {
     .normal_mode_standard_id =
@@ -159,10 +160,30 @@ int main(void)
   /*
    * Initialize input-monitoring and diagnostic modules.
    */
-  SafetyInput_Init();
+  safety_input_ready = SafetyInput_Init();
+
+  if (!safety_input_ready)
+  {
+    (void)FaultManager_Activate(
+        FAULT_SAFETY_INPUT
+    );
+  }
   AnalogMonitor_Init();
   SystemMonitor_Init();
   StatusIndicator_Init();
+
+  if (safety_input_ready)
+  {
+    (void)UartConsole_Write(
+        "DIGITAL_INPUTS: READY profile=DEV_PC13 channels=1\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "DIGITAL_INPUTS: INIT FAILED\r\n"
+    );
+  }
 
   /*
    * TIM8 was configured by MX_TIM8_Init(). Start PWM only after the state

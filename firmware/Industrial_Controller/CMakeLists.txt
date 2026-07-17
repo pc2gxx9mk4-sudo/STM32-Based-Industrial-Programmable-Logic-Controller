@@ -46,6 +46,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/fault_manager.c
     app/src/reset_diagnostics.c
     app/src/watchdog_manager.c
+    app/src/digital_input_bank.c
     app/src/safety_input.c
     app/src/fault_history.c
     app/src/analog_monitor.c

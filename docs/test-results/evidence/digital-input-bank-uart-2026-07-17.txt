@@ -1,0 +1,74 @@
+Captured: 2026-07-17
+Port: /dev/cu.usbmodem1403
+Baud: 115200
+Branch: feature/digital-input-bank
+Commit: 731638bf94e97671e0e8e64d485994d3e92171d7
+
+BOOT: Industrial Controller initialized
+DIGITAL_INPUTS: READY profile=DEV_PC13 channels=1
+PWM: READY channels=4 frequency=20kHz
+CAN: READY mode=LOOPBACK bitrate=500k
+CAN_PROTOCOL: READY
+CAN_TELEMETRY: READY status=100ms analog=500ms diagnostic=1000ms
+CAN_DISPATCHER: READY
+RESET_CAUSE: SOFTWARE_RESET
+STATE: STANDBY
+FAULT: NONE
+
+> i
+DIGITAL_INPUTS: ready=YES count=1 valid_mask=0x01 active_mask=0x00
+DI0: valid=1 level=1 raw=0 candidate=0 active=0 on=0 off=0 failures=0 recoveries=0
+
+> p
+STATE: STANDBY
+
+> d
+FAULT: NONE
+
+> v
+PWM: ready=YES selected=0 channels=4 requested=[0,0,0,0]% applied=[0,0,0,0]%
+TIM8: CNT=2824 ARR=4199 CCR=[0,0,0,0] CEN=1 CCE=[1,1,1,1] MOE=1
+PA8: mode=0 af=0 TIM1_clock=0
+OUTPUT_ENABLE: mode=1 odr=0 software=0
+
+> k
+CAN_TEST: SENT
+CAN_TEST: PASS duration=1 ms
+
+> g
+CAN_PROTOCOL_TEST: PRECONDITION FAILED
+
+> p
+STATE: FAULT
+
+> d
+FAULT: ANALOG_UNDERVOLTAGE
+
+[controlled reset; no fault-clear command issued]
+
+BOOT: Industrial Controller initialized
+DIGITAL_INPUTS: READY profile=DEV_PC13 channels=1
+PWM: READY channels=4 frequency=20kHz
+CAN: READY mode=LOOPBACK bitrate=500k
+CAN_PROTOCOL: READY
+CAN_TELEMETRY: READY status=100ms analog=500ms diagnostic=1000ms
+CAN_DISPATCHER: READY
+RESET_CAUSE: SOFTWARE_RESET
+STATE: STANDBY
+FAULT: NONE
+
+> g
+CAN_PROTOCOL_TEST: STARTED tests=25
+CAN_PROTOCOL_TEST: PASS tests=25/25 duration=167 ms
+
+> p
+STATE: STANDBY
+
+> d
+FAULT: NONE
+
+> v
+PWM: ready=YES selected=0 channels=4 requested=[0,0,0,0]% applied=[0,0,0,0]%
+TIM8: CNT=1130 ARR=4199 CCR=[0,0,0,0] CEN=1 CCE=[1,1,1,1] MOE=1
+PA8: mode=0 af=0 TIM1_clock=0
+OUTPUT_ENABLE: mode=1 odr=0 software=0

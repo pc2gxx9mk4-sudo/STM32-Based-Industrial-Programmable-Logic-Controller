@@ -227,6 +227,11 @@ than silently reporting a normal power-on reset.
 
 ## Safety Input Requirements
 
+The requirements in this legacy section describe the current PC13 development
+adapter. The reusable one-to-four-channel bank, future PC0–PC3 profile, sampling
+validity, and isolated 24 V front-end requirements are defined in
+`docs/requirements/digital-input-bank.md`.
+
 ### SYS-SAFE-001 — Hardware safety input
 
 The controller shall use one digital GPIO input to simulate an external

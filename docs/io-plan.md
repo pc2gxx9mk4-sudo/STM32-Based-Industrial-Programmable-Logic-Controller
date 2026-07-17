@@ -117,6 +117,12 @@ bank.
 | Service button | GPIO input | PC13 | ALLOCATED | Low-drive-domain pin used only as input |
 | Hardware reset | NRST | NRST | RESERVED | Connector and test point required |
 
+The preliminary protected-input baseline uses two ISO1212 dual-channel
+isolated receivers. PC0 is healthy-high/trip-low at the MCU logic boundary;
+PC1–PC3 are active-high general inputs. IEC 61131-2 type and external component
+values remain schematic review gates. The current NUCLEO profile still uses
+only PC13/B1 and does not configure or read PC0–PC3.
+
 ### Digital and PWM outputs
 
 | Function | Peripheral | Pin | Status | Notes |
