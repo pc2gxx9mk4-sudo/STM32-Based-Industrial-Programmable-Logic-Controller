@@ -54,10 +54,11 @@ External CAN electrical behavior remains a separate hardware milestone.
 
 ## Milestone B: External CAN Hardware
 
-Status: ACTIVE on `feature/external-can-interface`; hardware selection, complete
-LQFP64 pin audit, requirements, design, and the software/HIL test matrix are
-being frozen before implementation. Only host and internal-loopback evidence
-is currently possible because no transceiver or second node is available.
+Status: SOFTWARE COMPLETE on `feature/external-can-interface`; hardware
+selection, LQFP64 pin audit, mode validation, exact normal-mode filtering,
+bus-off recovery, host tests, and internal-loopback regression are complete.
+External CAN remains HIL REQUIRED because no transceiver or second node is
+available.
 
 - Select and review the CAN transceiver and protection network
 - Add switchable or fixed 120-ohm termination as required

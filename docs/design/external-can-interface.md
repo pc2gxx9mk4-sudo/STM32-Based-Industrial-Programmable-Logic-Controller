@@ -2,7 +2,7 @@
 
 ## Design Status
 
-Status: FROZEN BEFORE IMPLEMENTATION
+Status: IMPLEMENTED; HOST AND INTERNAL-LOOPBACK VERIFIED
 
 ## Architecture Position
 
@@ -253,6 +253,11 @@ The service snapshot adds:
 
 UART startup derives its mode string from the service. UART `t` reports mode,
 recovery state, live REC/TEC flags, and the new counters.
+
+The raw and protocol self-loopback suites check the service mode before
+transmission. They return the existing service-not-ready result in NORMAL mode
+because self-echo is unavailable and diagnostic requests must not be injected
+onto a real bus as if it were an internal test fixture.
 
 ## Concurrency and Resource Limits
 

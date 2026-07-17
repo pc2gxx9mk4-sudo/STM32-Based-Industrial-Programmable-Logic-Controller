@@ -2,7 +2,7 @@
 
 ## Document Status
 
-Status: FROZEN BEFORE IMPLEMENTATION
+Status: IMPLEMENTED; EXTERNAL HARDWARE VALIDATION PENDING
 
 Date: 2026-07-17
 
@@ -178,7 +178,8 @@ RECOVERY_HOLDOFF. Failed or suppressed traffic shall not block the main loop.
 
 Default target diagnostics shall remain non-driving. External bus fault tests
 shall be marked HIL REQUIRED and shall not be simulated by shorting MCU pins or
-driving CANH/CANL directly.
+driving CANH/CANL directly. Self-loopback diagnostic suites shall refuse to
+start when the generated CAN mode is not internal loopback.
 
 ## Timing and Resource Requirements
 

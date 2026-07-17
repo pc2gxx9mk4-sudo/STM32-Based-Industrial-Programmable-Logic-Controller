@@ -2,7 +2,7 @@
 
 ## Document Status
 
-Status: FROZEN BEFORE IMPLEMENTATION
+Status: EXECUTED FOR AVAILABLE SOFTWARE AND INTERNAL-LOOPBACK SCOPE
 
 No external CAN hardware is currently available. Host tests and the existing
 MCU-internal loopback are executable. Physical-bus rows remain HIL REQUIRED.
@@ -11,48 +11,49 @@ MCU-internal loopback are executable. Physical-bus rows remain HIL REQUIRED.
 
 | Test ID | Requirement | Precondition | Stimulus | Expected result | Execution type | Safety notes | Status |
 |---|---|---|---|---|---|---|---|
-| CAN-PHY-BLD-001 | All | Changes complete | `git diff --check` | No whitespace errors | build | None | NOT RUN |
-| CAN-PHY-BLD-002 | All | ARM toolchain available | Clean configure/build | Warning-free ELF | build | No target | NOT RUN |
-| CAN-PHY-BLD-003 | FR-009 | Source tree available | Search `CanService_TryReceive` | Dispatcher only application caller | static | None | NOT RUN |
+| CAN-PHY-BLD-001 | All | Changes complete | `git diff --check` | No whitespace errors | build | None | PASS |
+| CAN-PHY-BLD-002 | All | ARM toolchain available | Clean configure/build | Warning-free ELF | build | No target | PASS |
+| CAN-PHY-BLD-003 | FR-009 | Source tree available | Search `CanService_TryReceive` | Dispatcher only application caller | static | None | PASS |
 | CAN-PHY-BLD-004 | HR-001, HR-006 | DS10693 and pin plan available | Review complete LQFP64 allocation | No duplicate/unbonded assignment | static | No hardware | PASS |
-| CAN-PHY-BLD-005 | Timing/resources | Runtime source available | Search heap, `HAL_Delay`, busy wait | No forbidden path | static | None | NOT RUN |
+| CAN-PHY-BLD-005 | Timing/resources | Runtime source available | Search heap, `HAL_Delay`, busy wait | No forbidden path | static | None | PASS |
+| CAN-PHY-BLD-006 | SR-004 | Diagnostic sources available | Inspect start guards | Self-loopback suites reject non-loopback mode | static | No hardware | PASS |
 
 ## Host Unit Matrix
 
 | Test ID | Requirement | Precondition | Stimulus | Expected result | Execution type | Safety notes | Status |
 |---|---|---|---|---|---|---|---|
-| CAN-PHY-HOST-001 | FR-001 | Service reset | Initialize with null config | Reject; not initialized or ready | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-002 | FR-001 | Valid HAL handle | Invalid request ID or holdoff | Reject without filter/start | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-003 | FR-002, FR-005 | Loopback generated config | Initialize | Mode loopback; operational | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-004 | FR-004 | Loopback generated config | Capture filter | Zero ID/mask accept-all filter | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-005 | FR-002, FR-003 | Normal config with ABOM/retransmission | Initialize | Mode normal; operational | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-006 | FR-003 | Normal config ABOM disabled | Initialize | Reject before HAL start | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-007 | FR-003 | Normal config retransmission disabled | Initialize | Reject before HAL start | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-008 | FR-002 | Silent or silent-loopback config | Initialize | Reject unsupported mode | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-009 | FR-004 | Normal valid config | Capture filter fields | Exact standard data request filter | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-010 | Existing behavior | Filter HAL fails | Initialize | Reject, not ready | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-011 | Existing behavior | HAL start fails | Initialize | Reject, not ready | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-012 | FR-006, SR-003 | Operational | Set ESR bus-off; process | BUS_OFF, ready false, one entry | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-013 | SR-003, FR-008 | BUS_OFF | Send and receive attempts | Immediate false; suppression counters increment | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-014 | FR-007 | BUS_OFF, ESR clears | Process before 1000 ms | HOLD_OFF; still not ready | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-015 | FR-007 | HOLD_OFF, all errors clear | Reach 1000 ms boundary | OPERATIONAL; recovery counter +1 | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-016 | FR-007 | HOLD_OFF | Warning/passive appears | Stable timer clears; no recovery | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-017 | FR-007 | HOLD_OFF | Bus-off reappears | BUS_OFF; new entry; no recovery | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-018 | FR-007, timing | Tick near `UINT32_MAX` | Clear bus-off across wrap | Correct 1000 ms recovery boundary | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-019 | FR-008 | Counter at `UINT32_MAX` | Trigger transitions/suppression | Counters remain saturated | host unit | No hardware | NOT RUN |
-| CAN-PHY-HOST-020 | SR-001, SR-002 | Active mocked lease and PWM | New bus-off entry | Lease cleared; requested/applied/CCR zero; no restore | host integration | Mock outputs only | NOT RUN |
-| CAN-PHY-HOST-021 | FR-005, FR-008 | Known states | Convert mode/recovery strings | Stable exact diagnostic strings | host unit | No hardware | NOT RUN |
+| CAN-PHY-HOST-001 | FR-001 | Service reset | Initialize with null config | Reject; not initialized or ready | host unit | No hardware | PASS |
+| CAN-PHY-HOST-002 | FR-001 | Valid HAL handle | Invalid request ID or holdoff | Reject without filter/start | host unit | No hardware | PASS |
+| CAN-PHY-HOST-003 | FR-002, FR-005 | Loopback generated config | Initialize | Mode loopback; operational | host unit | No hardware | PASS |
+| CAN-PHY-HOST-004 | FR-004 | Loopback generated config | Capture filter | Zero ID/mask accept-all filter | host unit | No hardware | PASS |
+| CAN-PHY-HOST-005 | FR-002, FR-003 | Normal config with ABOM/retransmission | Initialize | Mode normal; operational | host unit | No hardware | PASS |
+| CAN-PHY-HOST-006 | FR-003 | Normal config ABOM disabled | Initialize | Reject before HAL start | host unit | No hardware | PASS |
+| CAN-PHY-HOST-007 | FR-003 | Normal config retransmission disabled | Initialize | Reject before HAL start | host unit | No hardware | PASS |
+| CAN-PHY-HOST-008 | FR-002 | Silent or silent-loopback config | Initialize | Reject unsupported mode | host unit | No hardware | PASS |
+| CAN-PHY-HOST-009 | FR-004 | Normal valid config | Capture filter fields | Exact standard data request filter | host unit | No hardware | PASS |
+| CAN-PHY-HOST-010 | Existing behavior | Filter HAL fails | Initialize | Reject, not ready | host unit | No hardware | PASS |
+| CAN-PHY-HOST-011 | Existing behavior | HAL start fails | Initialize | Reject, not ready | host unit | No hardware | PASS |
+| CAN-PHY-HOST-012 | FR-006, SR-003 | Operational | Set ESR bus-off; process | BUS_OFF, ready false, one entry | host unit | No hardware | PASS |
+| CAN-PHY-HOST-013 | SR-003, FR-008 | BUS_OFF | Send and receive attempts | Immediate false; suppression counters increment | host unit | No hardware | PASS |
+| CAN-PHY-HOST-014 | FR-007 | BUS_OFF, ESR clears | Process before 1000 ms | HOLD_OFF; still not ready | host unit | No hardware | PASS |
+| CAN-PHY-HOST-015 | FR-007 | HOLD_OFF, all errors clear | Reach 1000 ms boundary | OPERATIONAL; recovery counter +1 | host unit | No hardware | PASS |
+| CAN-PHY-HOST-016 | FR-007 | HOLD_OFF | Warning/passive appears | Stable timer clears; no recovery | host unit | No hardware | PASS |
+| CAN-PHY-HOST-017 | FR-007 | HOLD_OFF | Bus-off reappears | BUS_OFF; new entry; no recovery | host unit | No hardware | PASS |
+| CAN-PHY-HOST-018 | FR-007, timing | Tick near `UINT32_MAX` | Clear bus-off across wrap | Correct 1000 ms recovery boundary | host unit | No hardware | PASS |
+| CAN-PHY-HOST-019 | FR-008 | Counter at configured saturation limit | Trigger repeated suppression | Counters remain saturated | host unit | Test-only low limit exercises production path | PASS |
+| CAN-PHY-HOST-020 | SR-001, SR-002 | Active or absent mocked lease and nonzero PWM | New bus-off entry | Lease cleared when active; safe-off/STANDBY unconditional; no restore | host integration | Mock outputs only | PASS |
+| CAN-PHY-HOST-021 | FR-005, FR-008 | Known states | Convert mode/recovery strings | Stable exact diagnostic strings | host unit | No hardware | PASS |
 
 ## Firmware Regression Matrix
 
 | Test ID | Requirement | Precondition | Stimulus | Expected result | Execution type | Safety notes | Status |
 |---|---|---|---|---|---|---|---|
-| CAN-PHY-REG-001 | Existing PWM safety | Host build configured | Run PWM suite | Existing 317 assertions pass | host unit | Mock timer | NOT RUN |
-| CAN-PHY-REG-002 | Existing telemetry/protocol | Host build configured | Run all CTest | All suites pass | host unit | No hardware | NOT RUN |
-| CAN-PHY-REG-003 | Existing raw loopback | Identified board, loopback firmware | UART `k` | PASS without output change | internal loopback | Read-only/non-driving | NOT RUN |
-| CAN-PHY-REG-004 | Existing safe protocol suite | STANDBY, no fault, PWM zero | UART `g` | 25/25 PASS | internal loopback | No RUN/fault clear/duty | NOT RUN |
-| CAN-PHY-REG-005 | FR-005 | Loopback firmware booted | Observe startup and UART `t` | Mode LOOPBACK, recovery OPERATIONAL | internal loopback | Read-only | NOT RUN |
-| CAN-PHY-REG-006 | SR-004 | Before/after diagnostics | UART `p`, `d`, `v` | STANDBY/no fault/PWM and CCR zero | manual | No actuator command | NOT RUN |
+| CAN-PHY-REG-001 | Existing PWM safety | Host build configured | Run PWM suite | Existing 317 assertions pass | host unit | Mock timer | PASS |
+| CAN-PHY-REG-002 | Existing telemetry/protocol | Host build configured | Run all CTest | All suites pass | host unit | No hardware | PASS |
+| CAN-PHY-REG-003 | Existing raw loopback | Identified board, loopback firmware | UART `k` | PASS without output change | internal loopback | Read-only/non-driving | PASS |
+| CAN-PHY-REG-004 | Existing safe protocol suite | STANDBY, no fault, PWM zero | UART `g` | 25/25 PASS | internal loopback | No RUN/fault clear/duty | PASS |
+| CAN-PHY-REG-005 | FR-005 | Loopback firmware booted | Observe startup and UART `t` | Mode LOOPBACK, recovery OPERATIONAL | internal loopback | Read-only | PASS |
+| CAN-PHY-REG-006 | SR-004 | Before/after diagnostics | UART `p`, `d`, `v` | STANDBY/no fault/PWM and CCR zero | manual | No actuator command | PASS |
 
 ## External CAN HIL Matrix
 
