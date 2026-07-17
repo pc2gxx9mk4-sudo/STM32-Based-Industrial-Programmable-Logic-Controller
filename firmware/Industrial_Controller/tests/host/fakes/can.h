@@ -21,7 +21,15 @@ typedef struct
 
 typedef struct
 {
+    uint32_t Mode;
+    uint32_t AutoBusOff;
+    uint32_t AutoRetransmission;
+} CAN_InitTypeDef;
+
+typedef struct
+{
     CAN_TypeDef *Instance;
+    CAN_InitTypeDef Init;
 } CAN_HandleTypeDef;
 
 typedef struct
@@ -65,12 +73,18 @@ typedef struct
 #define CAN_RTR_DATA           0U
 #define CAN_ID_STD             0U
 #define CAN_ID_EXT             1U
+#define CAN_MODE_NORMAL        0U
+#define CAN_MODE_LOOPBACK      1U
+#define CAN_MODE_SILENT        2U
+#define CAN_MODE_SILENT_LOOPBACK 3U
 
 #define CAN_ESR_EWGF           (1U << 0U)
 #define CAN_ESR_EPVF           (1U << 1U)
 #define CAN_ESR_BOFF           (1U << 2U)
 
 extern CAN_HandleTypeDef hcan1;
+
+uint32_t HAL_GetTick(void);
 
 HAL_StatusTypeDef HAL_CAN_ConfigFilter(
     CAN_HandleTypeDef *handle,

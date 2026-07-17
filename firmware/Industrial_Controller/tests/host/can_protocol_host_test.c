@@ -617,6 +617,24 @@ static void TestBusOffSafePath(void)
     HOST_EXPECT(host_pwm_applied == 0U);
     HOST_EXPECT(host_stop_event_calls == 1U);
     HOST_EXPECT(host_system_state == SYSTEM_STATE_STANDBY);
+
+    /*
+     * A stale RUNNING/output state must still be made safe when ownership is
+     * already absent. Shutdown cannot depend on the lease snapshot.
+     */
+    host_system_state = SYSTEM_STATE_RUNNING;
+    host_pwm_requested = 50U;
+    host_pwm_applied = 50U;
+    host_service_diagnostics.bus_off_entries = 2U;
+
+    CanProtocol_Process();
+
+    HOST_EXPECT(host_forced_invalidation_calls == 1U);
+    HOST_EXPECT(host_safe_off_calls == 2U);
+    HOST_EXPECT(host_pwm_requested == 0U);
+    HOST_EXPECT(host_pwm_applied == 0U);
+    HOST_EXPECT(host_stop_event_calls == 2U);
+    HOST_EXPECT(host_system_state == SYSTEM_STATE_STANDBY);
 }
 
 static void RunTest(
