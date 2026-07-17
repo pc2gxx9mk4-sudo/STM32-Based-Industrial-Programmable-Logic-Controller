@@ -100,6 +100,7 @@ int main(void)
   bool can_dispatcher_ready = false;
   bool safety_input_ready;
   bool output_control_ready;
+  bool analog_monitor_ready;
   const CanServiceConfiguration can_service_configuration =
   {
     .normal_mode_standard_id =
@@ -176,7 +177,15 @@ int main(void)
         FAULT_SAFETY_INPUT
     );
   }
-  AnalogMonitor_Init();
+  analog_monitor_ready = AnalogMonitor_Init();
+
+  if (!analog_monitor_ready)
+  {
+    (void)FaultManager_Activate(
+        FAULT_ANALOG_MEASUREMENT_INVALID
+    );
+  }
+
   SystemMonitor_Init();
   StatusIndicator_Init();
 
@@ -203,6 +212,19 @@ int main(void)
   {
     (void)UartConsole_Write(
         "DIGITAL_OUTPUTS: INIT FAILED\r\n"
+    );
+  }
+
+  if (analog_monitor_ready)
+  {
+    (void)UartConsole_Write(
+        "ANALOG_INPUTS: READY profile=DEV_PA0 channels=1\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "ANALOG_INPUTS: INIT FAILED\r\n"
     );
   }
 

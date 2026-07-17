@@ -36,6 +36,7 @@ static bool FaultManager_IsClearConditionSatisfied(
     {
         case FAULT_ANALOG_UNDERVOLTAGE:
         case FAULT_ANALOG_OVERVOLTAGE:
+        case FAULT_ANALOG_MEASUREMENT_INVALID:
             return AnalogMonitor_IsInputNormal();
 
         case FAULT_SAFETY_INPUT:
@@ -184,6 +185,9 @@ const char *FaultManager_FaultToString(FaultId fault)
 
         case FAULT_OUTPUT_CONTROL:
             return "OUTPUT_CONTROL";
+
+        case FAULT_ANALOG_MEASUREMENT_INVALID:
+            return "ANALOG_MEASUREMENT_INVALID";
 
         default:
             return "UNKNOWN";

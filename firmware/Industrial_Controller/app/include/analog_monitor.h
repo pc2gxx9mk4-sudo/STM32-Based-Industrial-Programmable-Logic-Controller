@@ -1,27 +1,30 @@
 /**
  * @file analog_monitor.h
- * @brief Provides non-blocking analog sampling, filtering, and range monitoring.
+ * @brief Adapts current ADC1 acquisition to the analog input bank.
  */
 
 #ifndef ANALOG_MONITOR_H
 #define ANALOG_MONITOR_H
 
+#include "analog_input_bank.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 
 /**
- * @brief Logical range classification of the monitored analog input.
+ * @brief Channel-zero compatibility range classification.
  */
 typedef enum
 {
     ANALOG_RANGE_INITIALIZING = 0,
     ANALOG_RANGE_NORMAL,
     ANALOG_RANGE_UNDERVOLTAGE,
-    ANALOG_RANGE_OVERVOLTAGE
+    ANALOG_RANGE_OVERVOLTAGE,
+    ANALOG_RANGE_STALE
 } AnalogRangeStatus;
 
 /**
- * @brief Read-only snapshot of the latest analog-monitoring results.
+ * @brief Channel-zero compatibility and acquisition diagnostic snapshot.
  */
 typedef struct
 {
@@ -30,64 +33,64 @@ typedef struct
     uint32_t voltage_mv;
     AnalogRangeStatus range_status;
     bool measurement_valid;
+    bool ready;
+    bool ever_valid;
+    uint32_t accepted_sample_count;
+    uint32_t rejected_sample_count;
+    uint32_t stale_count;
+    uint32_t recovery_count;
+    uint32_t conversion_start_failure_count;
+    uint32_t adc_error_count;
+    uint32_t sample_overrun_count;
 } AnalogMonitorSnapshot;
 
 /**
- * @brief Initializes the analog-monitoring module.
+ * @brief Initializes the current PA0/ADC1_IN0 adapter and input bank.
  *
- * MX_ADC1_Init() must already have completed before this function is called.
- * The module begins in ANALOG_RANGE_INITIALIZING until the moving-average
- * filter contains enough valid samples.
+ * MX_ADC1_Init() must already have completed.
+ *
+ * @return true when the current profile initialized; otherwise false.
  */
-void AnalogMonitor_Init(void);
+bool AnalogMonitor_Init(void);
 
 /**
- * @brief Executes non-blocking analog-monitoring work.
- *
- * This function shall be called repeatedly from the main application loop.
- * It schedules ADC conversions, processes completed samples, updates the
- * moving-average filter, and evaluates persistent threshold violations.
+ * @brief Executes non-blocking acquisition, bank, and fault work.
  */
 void AnalogMonitor_Process(void);
 
 /**
- * @brief Supplies one completed ADC conversion to the monitoring module.
+ * @brief Publishes one completed ADC1 conversion from interrupt context.
  *
- * This function is intended to be called from the ADC conversion-complete
- * callback. It shall only store the raw result and set a completion flag;
- * filtering, voltage conversion, and fault handling remain in the main loop.
- *
- * @param raw_value Completed 12-bit ADC conversion result.
+ * @param raw_value Completed 12-bit ADC result.
  */
 void AnalogMonitor_HandleConversionComplete(uint16_t raw_value);
 
 /**
- * @brief Copies the latest monitoring results into a caller-owned structure.
+ * @brief Copies the channel-zero compatibility snapshot.
  *
- * @param snapshot Destination for the current monitoring results.
- * @return true if the destination pointer was valid; otherwise false.
+ * @param snapshot Destination for the current results.
+ * @return true when initialized and destination is valid; otherwise false.
  */
 bool AnalogMonitor_GetSnapshot(AnalogMonitorSnapshot *snapshot);
 
 /**
- * @brief Checks whether the analog input is currently safe and normal.
- *
- * The input is considered normal only after the moving-average filter is
- * valid and the confirmed range status is ANALOG_RANGE_NORMAL.
- *
- * @return true if the measurement is valid and inside the normal range;
- *         otherwise false.
+ * @brief Copies the complete analog input bank snapshot.
+ */
+bool AnalogMonitor_GetBankSnapshot(AnalogInputBankSnapshot *snapshot);
+
+/**
+ * @brief Reports whether the current adapter is initialized and ready.
+ */
+bool AnalogMonitor_IsReady(void);
+
+/**
+ * @brief Checks whether channel zero is valid and normal.
  */
 bool AnalogMonitor_IsInputNormal(void);
 
 /**
- * @brief Converts an analog range status into diagnostic text.
- *
- * @param status Analog range status.
- * @return Constant null-terminated status string.
+ * @brief Converts a compatibility status into diagnostic text.
  */
-const char *AnalogMonitor_RangeStatusToString(
-    AnalogRangeStatus status
-);
+const char *AnalogMonitor_RangeStatusToString(AnalogRangeStatus status);
 
 #endif /* ANALOG_MONITOR_H */
