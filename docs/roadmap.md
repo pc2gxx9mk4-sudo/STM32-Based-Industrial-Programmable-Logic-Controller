@@ -68,7 +68,7 @@ available.
 
 ## Milestone C: Industrial I/O
 
-Status: SECOND MODULE ACTIVE on `feature/digital-output-bank`. The first module
+Status: SECOND MODULE SOFTWARE COMPLETE on `feature/digital-output-bank`. The first module
 was integrated at `1ed51a3`; the preserved
 `feature/digital-input-bank` branch records the layered feature history. The
 module separates a host-tested four-channel debounce/validity bank from the
@@ -77,10 +77,12 @@ ISO1212-based 24 V front end without modifying CubeMX before hardware exists.
 Clean build, 1,007 host assertions, flash/verify, UART input inspection, and
 safe CAN regression passed. Protected 24 V input HIL remains open.
 
-The active second module defines a two-channel digital-output bank, immediate
+The second module implements a two-channel digital-output bank, immediate
 safe-off integration, and a preliminary DRV8803 protected low-side stage on
-future PB4–PB7 signals. Current software work retains the PB5 development
-profile and does not change CubeMX before the custom hardware exists.
+future PB4–PB7 signals. The current PB5 development profile completed clean
+build, 1,355 host assertions, flash/verify, zero-output inspection, raw CAN
+loopback, and the 25-case protocol regression without changing CubeMX. Future
+DRV8803 and 24 V validation remains HIL REQUIRED.
 
 - Protected 24 V digital inputs
 - Debounce and filtering
