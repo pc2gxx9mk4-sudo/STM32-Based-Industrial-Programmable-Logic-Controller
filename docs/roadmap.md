@@ -1,0 +1,100 @@
+# Project Roadmap
+
+## Roadmap Principles
+
+Each milestone begins with a dependency audit and a frozen test matrix. Hardware
+claims are limited to evidence actually collected on the development target.
+Internal CAN loopback is never treated as external physical-bus validation.
+
+## Milestone A: CAN Application Protocol
+
+### Phase 1: Protocol Foundation — Implemented
+
+- Stable CAN identifiers and protocol version
+- Single receive-FIFO owner through CanDispatcher
+- PING and GET_STATUS
+- Fixed eight-byte requests and responses
+- ACK/NACK result codes
+- Bounded response queue
+- Seven-case safe internal-loopback diagnostic
+
+### Phase 2: Remote Control Lease — Active
+
+- Exclusive ACQUIRE_CONTROL ownership
+- KEEPALIVE renewal
+- RELEASE_CONTROL
+- 100–5000 ms lease duration
+- Nonzero session token
+- Protected RUN, STANDBY, CLEAR_FAULT, and SET_PWM_DUTY
+- Immediate local safe-output path
+- Duplicate response replay
+- Same-sequence conflict rejection
+- Safe Phase 2 internal-loopback diagnostic
+- Build, target execution evidence, and layered commits
+
+Exit gate: all executable safe tests pass, hardware-only cases are explicitly
+classified, results are recorded, and the feature branch is ready for review.
+No merge to `main` occurs without explicit approval.
+
+### Phase 3: Telemetry
+
+- Periodic status
+- Analog telemetry
+- Fault events
+- Diagnostic pages
+- Rate limiting and bus-load budget
+
+## Milestone B: External CAN Hardware
+
+- Select and review the CAN transceiver and protection network
+- Add switchable or fixed 120-ohm termination as required
+- Validate two-node communication in normal mode
+- Exercise error warning, error passive, bus off, and recovery
+- Capture oscilloscope or logic-analyzer evidence
+
+## Milestone C: Industrial I/O
+
+- Protected 24 V digital inputs
+- Debounce and filtering
+- Dedicated interlock semantics
+- Protected low-side outputs
+- Output feedback and diagnostics
+- 0–10 V and 4–20 mA front-end requirements and calibration
+
+## Milestone D: RS-485 and Modbus RTU
+
+- Freeze USART and DE/RE pin allocation
+- Define frame timing and CRC ownership
+- Define the register map and exception responses
+- Validate half-duplex direction timing in HIL
+
+## Milestone E: Persistent Storage
+
+- FRAM abstraction
+- Versioned configuration and CRC
+- Persistent counters and fault history
+- SPI NOR staged-image storage and metadata
+- Storage error and recovery behavior
+
+## Milestone F: Boot and Recovery
+
+- Flash/RAM budget
+- Signed image format
+- Anti-rollback and interrupted-update policy
+- Boot confirmation and rollback
+- Safe outputs throughout recovery
+
+## Independent I/O Allocation Gate
+
+Before custom PCB approval, complete a dedicated `feature/io-pin-allocation`
+branch covering:
+
+- Every required ADC, UART, SPI, CAN, timer, and GPIO function
+- STM32 alternate-function verification
+- SWD, NRST, and boot-strap preservation
+- FRAM/NOR shared-SPI decision
+- Flash, RAM, peripheral, and timer budget
+- CubeMX conflict review
+- Input, output, communication, and power protection review
+
+The current I/O and pin plan remains `PROVISIONAL` until this gate is complete.

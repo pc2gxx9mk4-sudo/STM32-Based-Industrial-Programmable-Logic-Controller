@@ -414,14 +414,14 @@ Response on success:
 
 Byte	Meaning
 5	New session token
-6	Effective lease in units of 10 ms
-7	Control flags
+6	Effective lease duration in milliseconds, low byte
+7	Effective lease duration in milliseconds, high byte
 
-Control flags:
+The effective lease duration is an unsigned 16-bit little-endian value. This
+layout supports the complete 100 through 5000 millisecond range without
+quantization or saturation.
 
-Bit	Meaning
-0	Control lease active
-1–7	Reserved
+The control-active condition is reported by the GET_STATUS control-active flag.
 
 The command shall return CONTROL_BUSY if another client owns an active
 lease.
@@ -444,6 +444,15 @@ start the controller
 clear faults
 change PWM duty
 create a new session
+
+Response on success:
+
+Byte	Meaning
+5	Current session token
+6	Remaining lease duration in milliseconds, low byte
+7	Remaining lease duration in milliseconds, high byte
+
+The remaining duration is an unsigned 16-bit little-endian value.
 13.4 RELEASE_CONTROL
 Opcode: 0x12
 Protection: Active session required
@@ -460,6 +469,8 @@ PWM output shall immediately become 0%.
 The controller shall request STANDBY.
 The control lease shall be cleared.
 The session token shall become invalid.
+
+Response bytes 5 through 7 shall be zero.
 13.5 RUN
 Opcode: 0x20
 Protection: Active session required
@@ -486,6 +497,19 @@ control ownership is invalid
 
 The protocol shall never directly write the state-machine state variable.
 
+The debounced safety interlock shall be inactive before RUN is accepted.
+
+The current application requirements do not define analog-filter
+initialization as a universal RUN interlock. An initializing analog measurement
+shall therefore not, by itself, reject RUN. A confirmed analog fault remains an
+active fault and shall reject RUN.
+
+Response on success:
+
+Byte	Meaning
+5	Resulting protocol state code
+6–7	Reserved, zero
+
 13.6 STANDBY
 Opcode: 0x21
 Protection: Active session required
@@ -499,6 +523,12 @@ Byte	Meaning
 The protocol shall request a controlled transition to STANDBY.
 
 PWM shutdown shall not wait for a successful response transmission.
+
+Response on success:
+
+Byte	Meaning
+5	Resulting protocol state code
+6–7	Reserved, zero
 
 13.7 CLEAR_FAULT
 Opcode: 0x22
@@ -520,6 +550,13 @@ the system state does not permit clearing
 the session is invalid
 
 A successful fault clear shall not automatically enter RUNNING state.
+
+Response on success:
+
+Byte	Meaning
+5	Resulting protocol state code
+6	Resulting protocol fault code
+7	Reserved, zero
 
 13.8 SET_PWM_DUTY
 Opcode: 0x30
@@ -550,6 +587,7 @@ immediate fail-safe shutdown
 Response on success:
 
 Byte	Meaning
+5	Reserved, zero
 6	Accepted requested duty
 7	Current applied duty
 
@@ -959,6 +997,11 @@ PWM subsystem reports not ready
 required safety input becomes invalid
 system-monitor critical failure occurs
 
+Immediate shutdown means the PWM module clears the requested duty, applied
+duty, and timer compare register through its dedicated safe-off API in the
+same bounded call. Shutdown shall not wait for the next ordinary PWM ramp
+processing call.
+
 Fail-safe output shutdown shall occur locally.
 
 It shall not depend on:
@@ -1176,12 +1219,14 @@ implement RELEASE_CONTROL
 implement session-token validation
 implement communication timeout
 implement duplicate request cache
-Phase 3: Controller commands
-implement RUN
-implement STANDBY
-implement CLEAR_FAULT
-implement SET_PWM_DUTY
-verify all safety interactions
+enforce ownership for RUN, STANDBY, CLEAR_FAULT, and SET_PWM_DUTY
+add immediate safe-output handling
+preserve the Phase-1 diagnostic and add safe lease diagnostics
+Phase 3: Controller-command HIL and host validation
+verify RUN and interlock behavior with controlled dependencies
+verify fault clearing against physical clear conditions
+verify nonzero SET_PWM_DUTY and immediate safe shutdown
+complete mocked host tests or controlled HIL evidence
 Phase 4: Telemetry
 periodic status
 analog telemetry
@@ -1242,3 +1287,4 @@ validation.
 35. Revision History
 Version	Date	Description
 1.0-draft	2026-07	Initial production-oriented CAN application protocol specification
+1.0-draft	2026-07-16	Freeze Phase 2 lease duration as little-endian 16-bit milliseconds and align protected-command responses

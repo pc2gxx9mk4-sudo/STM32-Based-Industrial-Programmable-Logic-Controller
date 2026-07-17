@@ -1,0 +1,132 @@
+# Project Status
+
+## Status Snapshot
+
+| Item | Value |
+|---|---|
+| Date | 2026-07-16 |
+| Active branch | `feature/can-control-lease` |
+| Branch baseline | `f940dd2 test: add CAN protocol integration diagnostics` |
+| Current milestone | CAN application protocol Phase 2 |
+| Target board | NUCLEO-F446RE |
+| Target MCU | STM32F446RET6 |
+| CAN mode | CAN1 internal loopback, 500 kbit/s |
+| Protocol version | 1.0 (`0x10`) |
+| Product status | Learning-oriented prototype; not production-certified |
+
+## Repository Audit
+
+The repository root and firmware build root are distinct:
+
+- Repository root: `~/Projects/industrial-controller`
+- Firmware and CMake root: `~/Projects/industrial-controller/firmware/Industrial_Controller`
+
+The Phase 2 branch was created from the completed Phase 1 CAN protocol branch.
+At the start of the Phase 2 audit, the working tree contained only scoped CAN
+control-lease work plus an untracked `AGENTS.md`. No unexplained changes were
+found in CubeMX-generated peripheral files, the startup file, or the linker
+script.
+
+The pre-fix Phase 2 working tree completed a clean ARM GCC build with `-Wall`:
+
+- Compiler: GNU Arm Embedded GCC 15.2.1
+- Flash: 42,584 bytes of 512 KiB (8.12%)
+- RAM: 2,928 bytes of 128 KiB (2.23%)
+- Compiler warnings: none
+
+This build is an audit baseline only. It does not establish protocol, timing,
+safety, or hardware test completion.
+
+## Verified Existing Baseline
+
+The repository contains the following implemented baseline before Phase 2:
+
+- Cooperative, non-blocking main loop without an RTOS
+- Central system state machine with INITIALIZING, STANDBY, RUNNING, and FAULT
+- Fault manager and RAM fault history
+- Debounced safety input
+- ADC sampling, moving-average filtering, and analog range faults
+- Protected prototype digital output
+- TIM1 channel 1 PWM at 20 kHz with requested/applied separation and ramping
+- Independent watchdog and reset diagnostics
+- UART diagnostic command interface
+- CAN1 internal-loopback transport
+- Single-owner CAN receive dispatcher
+- CAN protocol Phase 1 with PING, GET_STATUS, validation, ACK/NACK responses,
+  a bounded response queue, and seven safe integration diagnostic cases
+
+## Frozen Phase 2 Scope
+
+Phase 2 includes:
+
+- Exclusive, time-limited remote-control ownership
+- ACQUIRE_CONTROL, KEEPALIVE, and RELEASE_CONTROL
+- Nonzero session-token generation and validation
+- Lease durations from 100 through 5000 milliseconds, with a 1000 ms default
+- RUN, STANDBY, CLEAR_FAULT, and SET_PWM_DUTY ownership enforcement
+- Immediate local safe-output handling for release, timeout, faults, and
+  transitions out of RUNNING
+- Duplicate request replay and same-sequence conflict rejection
+- Response-queue capacity checks before state-changing command execution
+- Preservation of all seven Phase 1 diagnostic cases
+- Safe Phase 2 internal-loopback diagnostics that do not enter RUNNING, clear
+  faults, or request nonzero PWM
+
+Phase 2 excludes:
+
+- Periodic status, analog, diagnostic, and fault-event telemetry
+- Rate limiting
+- CAN bus-off recovery policy
+- External CAN transceiver and physical-bus validation
+- Modbus RTU, external storage, and bootloader work
+- Automatic on-target tests that energize an actuator path
+
+## Protocol Freeze Decision
+
+The pre-release ACQUIRE_CONTROL response is frozen for protocol version 1.0 as:
+
+| Byte | Meaning |
+|---:|---|
+| 0 | Protocol version |
+| 1 | Sequence |
+| 2 | Opcode |
+| 3 | Result |
+| 4 | Client ID |
+| 5 | Nonzero session token |
+| 6 | Effective lease duration in milliseconds, low byte |
+| 7 | Effective lease duration in milliseconds, high byte |
+
+The duration is a little-endian 16-bit unsigned value. The protocol remains
+version `0x10` because Phase 2 has not been merged to `main` or released as an
+external compatibility interface.
+
+## Known Validation Boundary
+
+Internal loopback can verify the MCU protocol path, dispatcher ownership,
+bxCAN transmit/receive handling, and application responses. It cannot verify:
+
+- An external CAN transceiver
+- CANH/CANL voltage levels or signal integrity
+- Termination or cable behavior
+- Arbitration and acknowledgement by another physical node
+- Error-passive, bus-off, or recovery behavior on a real bus
+- EMC, ESD, surge, or industrial environmental performance
+
+Tests that enter RUNNING, clear real faults, or request nonzero PWM require a
+host test with mocked dependencies or a controlled HIL setup with a maintenance
+interlock.
+
+## Completion Gates
+
+Phase 2 is complete only after:
+
+1. Requirements, design, protocol, and test-plan documents agree.
+2. The firmware passes `git diff --check` and a clean ARM GCC build.
+3. Every executable safe software test is run and its real output is saved.
+4. Hardware flashing occurs only after the connected target is identified as
+   the intended NUCLEO-F446RE.
+5. UART/internal-loopback results are recorded accurately.
+6. Hardware-required tests remain explicitly marked `HIL REQUIRED`,
+   `HOST UNIT TEST REQUIRED`, `NOT RUN`, or `BLOCKED`.
+7. Work is committed in layers on the feature branch.
+8. No merge to `main` occurs without explicit user approval.
