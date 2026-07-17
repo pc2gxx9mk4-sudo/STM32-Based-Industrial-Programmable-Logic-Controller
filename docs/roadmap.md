@@ -68,7 +68,7 @@ available.
 
 ## Milestone C: Industrial I/O
 
-Status: SECOND MODULE SOFTWARE COMPLETE and integrated at `4d96bfe`. The first module
+Status: THIRD MODULE ACTIVE on `feature/analog-input-platform`. The first module
 was integrated at `1ed51a3`; the preserved
 `feature/digital-input-bank` branch records the layered feature history. The
 module separates a host-tested four-channel debounce/validity bank from the
@@ -83,6 +83,11 @@ future PB4–PB7 signals. The current PB5 development profile completed clean
 build, 1,355 host assertions, flash/verify, zero-output inspection, raw CAN
 loopback, and the 25-case protocol regression without changing CubeMX. Future
 DRV8803 and 24 V validation remains HIL REQUIRED.
+
+The active third module defines a two-channel analog software bank, preserves
+the current PA0 ADC adapter and CAN channel-zero compatibility, and plans
+protected 0–10 V and 4–20 mA front ends. PA1 and ADC scan/DMA remain deferred
+to a user-generated future CubeMX profile.
 
 - Protected 24 V digital inputs
 - Debounce and filtering

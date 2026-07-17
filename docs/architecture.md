@@ -40,3 +40,22 @@ FaultManager ─────────┘
 Only `SystemStateMachine` may update the internal state variable.
 
 This prevents unrelated modules from creating invalid or unsafe state transitions.
+
+## Execution Architecture
+
+The approved model remains a cooperative bare-metal main loop. The mandatory
+non-blocking rules and explicit FreeRTOS re-evaluation triggers are controlled
+by `docs/decisions/execution-architecture.md`.
+
+FreeRTOS is not part of the current roadmap and shall not be introduced inside
+an individual module without a separate architecture review.
+
+## Industrial Analog Input Platform
+
+The two-channel software model, current PA0 adapter, future PA1 boundary,
+calibration, freshness, hardware baseline and test matrix are controlled by:
+
+- `docs/requirements/analog-input-platform.md`
+- `docs/design/analog-input-platform.md`
+- `docs/test-plans/analog-input-platform-test-plan.md`
+- `docs/decisions/industrial-analog-front-end.md`
