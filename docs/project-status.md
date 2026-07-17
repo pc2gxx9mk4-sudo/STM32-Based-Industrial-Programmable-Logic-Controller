@@ -5,8 +5,9 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-16 |
-| Active branch | `feature/can-control-lease` |
-| Branch baseline | `f940dd2 test: add CAN protocol integration diagnostics` |
+| Active branch | `integration/can-protocol` |
+| Phase 2 feature branch | `feature/can-control-lease` |
+| Integration merge | `0dd43c6 merge: complete CAN control lease` |
 | Current milestone | CAN application protocol Phase 2 — executable safe tests passed |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
@@ -134,6 +135,16 @@ requirements. External CAN validation remains hardware-required.
 
 Detailed evidence is in
 `docs/test-results/can-control-lease-2026-07-16.md`.
+
+## Git Integration State
+
+The verified feature history was merged into `integration/can-protocol` with a
+no-fast-forward merge. The feature branch remains available for inspection and
+was not deleted. The integration firmware tree matched the tested feature tree
+and completed another warning-free build after the merge.
+
+`main` remains unchanged at `1b5656f`. Phase 2 has not been merged to `main`,
+and that merge requires explicit user approval after review.
 
 ## Completion Gates
 
