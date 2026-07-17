@@ -244,6 +244,10 @@ uint8_t CanProtocol_EncodeFault(
             return
                 CAN_PROTOCOL_FAULT_INTERNAL_MONITOR;
 
+        case FAULT_ANALOG_MEASUREMENT_INVALID:
+            return
+                CAN_PROTOCOL_FAULT_INTERNAL_MONITOR;
+
         default:
             return
                 CAN_PROTOCOL_FAULT_INTERNAL_UNMAPPED;
@@ -272,6 +276,7 @@ uint8_t CanProtocol_EncodeAnalogRange(
             return CAN_PROTOCOL_ANALOG_RANGE_OVER;
 
         case ANALOG_RANGE_INITIALIZING:
+        case ANALOG_RANGE_STALE:
             return CAN_PROTOCOL_ANALOG_RANGE_NOT_VALID;
 
         default:
@@ -290,7 +295,11 @@ uint8_t CanProtocol_EncodeAnalogQuality(
         return 0U;
     }
 
-    if (snapshot->measurement_valid)
+    if (snapshot->measurement_valid &&
+        (snapshot->range_status !=
+         ANALOG_RANGE_INITIALIZING) &&
+        (snapshot->range_status !=
+         ANALOG_RANGE_STALE))
     {
         quality |=
             CAN_PROTOCOL_ANALOG_MEASUREMENT_VALID |

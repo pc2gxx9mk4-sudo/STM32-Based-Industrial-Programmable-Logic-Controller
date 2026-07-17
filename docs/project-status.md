@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/analog-input-platform` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/digital-output-bank` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `4d96bfe merge: integrate digital output bank` |
-| Current milestone | Protected digital output bank — software complete and target-verified |
+| Integration tip | `bf26f96 docs: record digital output integration` |
+| Current milestone | Industrial analog input platform — software/current-PA0 scope complete |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -48,6 +48,34 @@ tree then passed another clean ARM build and complete host regression.
 Future 24 V current, clamp energy, fault, thermal, transient, and isolation
 claims remain schematic-review or HIL work. PB4/PB6/PB7 remain unconfigured;
 no CubeMX change is needed until the future driver hardware profile is built.
+
+## Completed Industrial Analog Input Platform
+
+This feature starts from `integration/io-platform` at `bf26f96`. It separates a
+fixed two-channel, HAL-independent bank from the current PA0 adapter while
+preserving channel-zero CAN 1.0 layouts.
+
+The completed scope includes per-channel filters, integer calibration, engineering
+units, range confirmation, sample freshness, a post-valid measurement-loss
+fault, acquisition diagnostics, and host coverage. PA1, ADC scan/DMA, and
+generated GPIO/ADC remain unchanged until a future CubeMX step.
+
+The feature passed 2,455 host assertions, a warning-free clean ARM build,
+flash/verify on the identified STM32F446RE, a coherent PA0 read-only diagnostic,
+raw CAN internal loopback, and the 25-case safe protocol regression. After the
+protocol diagnostic the system remained in STANDBY with no fault and all
+requested/applied digital and PWM outputs at zero.
+
+The preliminary hardware baseline is a buffered high-impedance divider for
+0–10 V and a buffered 120 Ohm shunt for 4–20 mA. Shared-ground versus isolated
+architecture remains a schematic review gate.
+
+Detailed evidence is in
+`docs/test-results/analog-input-platform-2026-07-17.md`.
+
+The cooperative bare-metal execution model remains approved. FreeRTOS is not
+planned unless a formal review meets the triggers in
+`docs/decisions/execution-architecture.md`.
 
 ## Completed External CAN Interface Module
 

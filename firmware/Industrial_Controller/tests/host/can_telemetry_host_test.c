@@ -177,6 +177,8 @@ uint8_t CanProtocol_EncodeFault(FaultId fault)
             return CAN_PROTOCOL_FAULT_ANALOG_OVERVOLTAGE;
         case FAULT_OUTPUT_CONTROL:
             return CAN_PROTOCOL_FAULT_INTERNAL_MONITOR;
+        case FAULT_ANALOG_MEASUREMENT_INVALID:
+            return CAN_PROTOCOL_FAULT_INTERNAL_MONITOR;
         default:
             return CAN_PROTOCOL_FAULT_INTERNAL_UNMAPPED;
     }

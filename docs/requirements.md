@@ -179,8 +179,9 @@ without using blocking delays.
 The initial implementation shall treat successful execution of the main
 application loop as the system-health indication.
 
-Future versions may require individual FreeRTOS tasks to report health before
-the watchdog is refreshed.
+If a future execution-architecture review approves FreeRTOS, every critical
+task shall report health before watchdog refresh. FreeRTOS is not part of the
+currently approved roadmap.
 
 ### SYS-WDG-004 — Timeout behavior
 
@@ -417,6 +418,11 @@ A future PCB version may persist the same logical records through a separate
 The initial implementation shall not require external storage hardware.
 
 ## Analog Monitoring Requirements
+
+The detailed two-channel platform, stale behavior, current PA0 adapter, future
+PA1 boundary, calibration model and test matrix are controlled by
+`docs/requirements/analog-input-platform.md`. The legacy requirements below
+remain the channel-zero compatibility baseline.
 
 ### SYS-ADC-001 — Monitored analog channel
 

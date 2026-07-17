@@ -123,6 +123,13 @@ PC1–PC3 are active-high general inputs. IEC 61131-2 type and external componen
 values remain schematic review gates. The current NUCLEO profile still uses
 only PC13/B1 and does not configure or read PC0–PC3.
 
+The preliminary analog-input baseline uses a protected approximately 4:1
+divider and one TLV9002 buffer channel for PA0, plus a precision 120 Ohm shunt
+and the second TLV9002 buffer channel for PA1. This shared-ground baseline is
+provisional until the field-return and isolation gate is closed. Protection,
+RC values, tolerances and calibration are not schematic-approved. The current
+NUCLEO profile still configures only PA0.
+
 ### Digital and PWM outputs
 
 | Function | Peripheral | Pin | Status | Notes |

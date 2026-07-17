@@ -342,7 +342,7 @@ static void CommandHandler_ClearFaultHistory(void)
 static void CommandHandler_PrintAnalogMeasurement(void)
 {
     AnalogMonitorSnapshot snapshot;
-    char output_line[160];
+    char output_line[240];
 
     if (!AnalogMonitor_GetSnapshot(&snapshot))
     {
@@ -377,6 +377,34 @@ static void CommandHandler_PrintAnalogMeasurement(void)
             "ERROR: analog formatting failed\r\n"
         );
 
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    const int diagnostic_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "ANALOG_DIAGNOSTICS: ready=%u ever_valid=%u "
+        "accepted=%lu rejected=%lu stale=%lu recoveries=%lu "
+        "start_failures=%lu adc_errors=%lu overruns=%lu\r\n",
+        snapshot.ready ? 1U : 0U,
+        snapshot.ever_valid ? 1U : 0U,
+        (unsigned long)snapshot.accepted_sample_count,
+        (unsigned long)snapshot.rejected_sample_count,
+        (unsigned long)snapshot.stale_count,
+        (unsigned long)snapshot.recovery_count,
+        (unsigned long)snapshot.conversion_start_failure_count,
+        (unsigned long)snapshot.adc_error_count,
+        (unsigned long)snapshot.sample_overrun_count
+    );
+
+    if ((diagnostic_length <= 0) ||
+        ((size_t)diagnostic_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "ERROR: analog diagnostic formatting failed\r\n"
+        );
         return;
     }
 

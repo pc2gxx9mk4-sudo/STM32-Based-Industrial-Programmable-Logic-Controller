@@ -725,6 +725,11 @@ reviewed.
 Unknown internal fault values shall be transmitted as INTERNAL_UNMAPPED
 rather than cast directly.
 
+The local `FAULT_ANALOG_MEASUREMENT_INVALID` condition maps to
+`INTERNAL_MONITOR_FAILURE`. This mapping reports that a previously valid
+measurement became unavailable without changing any protocol 1.0 frame
+layout or the `0x10` protocol-version byte.
+
 16. Periodic Status Frame
 
 Periodic status uses:
