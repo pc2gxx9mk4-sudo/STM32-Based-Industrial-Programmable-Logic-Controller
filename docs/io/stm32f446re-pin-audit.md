@@ -47,8 +47,8 @@ larger STM32F446 packages.
 | Spare analog/timer | PB1 | GPIO/unassigned | Bonded | ADC12_IN9, complementary timers | PASS |
 | Boot-sensitive spare | PB2 | BOOT1/GPIO | Bonded; BOOT1 confirmed | QUADSPI clock and SPI3 alternatives | PASS with boot constraint |
 | SWO | PB3 | JTDO/SWO AF0 | Bonded; trace reserved | SPI1/SPI3 clocks | PASS |
-| Spare | PB4 | GPIO/unassigned | Bonded | NJTRST, TIM3_CH1, SPI MISO | PASS |
-| Current-board output enable | PB5 | GPIO output | Bonded | TIM3_CH2, SPI MOSI, CAN2_RX | PASS; custom PCB spare |
+| Low-side driver fault | PB4 | GPIO EXTI input | Bonded | NJTRST, TIM3_CH1, SPI MISO | PASS; future PCB only |
+| Low-side driver disable / current output enable | PB5 | GPIO output | Bonded | TIM3_CH2, SPI MOSI, CAN2_RX | PASS; board-profile polarity differs |
 | Digital output 1 | PB6 | GPIO output | Bonded | TIM4_CH1, CAN2_TX | PASS |
 | Digital output 2 | PB7 | GPIO output | Bonded | TIM4_CH2, USART1_RX | PASS |
 | CAN1 RX | PB8 | CAN1_RX AF9 | Bonded; AF9 confirmed | I2C1_SCL, TIM4_CH3, SDIO_D4 | PASS |

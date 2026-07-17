@@ -141,6 +141,20 @@ The controller shall never report a cleared or normal condition while a critical
 | STANDBY       | Clear fault          | Request rejected |
 | FAULT         | Inject another fault | Request rejected |
 
+## Digital Output Bank
+
+The complete two-channel protected digital-output requirements, immediate
+safe-off behavior, future DRV8803 interface, and verification matrix are
+controlled by:
+
+- `docs/requirements/digital-output-bank.md`
+- `docs/design/digital-output-bank.md`
+- `docs/test-plans/digital-output-bank-test-plan.md`
+
+The legacy state and fault requirements in this file remain applicable. In a
+conflict, the newer module document provides the detailed output-bank behavior
+without weakening the system-level fail-safe requirements.
+
 ## Watchdog and Reset Diagnostics Requirements
 
 ### SYS-WDG-001 — Hardware watchdog

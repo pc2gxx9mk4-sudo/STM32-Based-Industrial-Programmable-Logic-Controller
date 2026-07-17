@@ -5,16 +5,38 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/digital-output-bank` |
 | Parent integration branch | `integration/io-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Parent integration tip | `1ed51a3 merge: integrate digital input bank` |
-| Current milestone | Four-channel digital input bank — integrated after software and safe target verification |
+| Parent integration tip | `51d02a6 docs: record digital input integration` |
+| Current milestone | Protected digital output bank — requirements and design frozen |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
+
+## Active Digital Output Bank Module
+
+The current feature starts from `integration/io-platform` at `51d02a6`. It
+replaces the one-channel process-only output state with a pin-independent
+two-channel requested/applied bank and an explicit immediate safe-off path.
+
+The frozen scope includes:
+
+- current-board PB5 behavior preserved through a one-channel adapter;
+- future PB6/PB7 protected low-side commands;
+- future PB5 global active-low driver enable and PB4 common-fault EXTI latch;
+- TI DRV8803PWP as the preliminary 24 V driver baseline;
+- ordered global disable, channel-off, rollback, and fault handling;
+- local `FAULT_OUTPUT_CONTROL` mapped to the existing CAN internal-monitor
+  classification;
+- read-only UART diagnostics and zero-output target regression;
+- no CubeMX changes and no PB4/PB6/PB7 application references in the current
+  board profile.
+
+Future 24 V current, clamp energy, fault, thermal, transient, and isolation
+claims remain schematic-review or HIL work.
 
 ## Completed External CAN Interface Module
 
