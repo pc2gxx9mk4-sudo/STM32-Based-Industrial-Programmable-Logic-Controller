@@ -17,6 +17,7 @@
 
 static SystemState host_state;
 static bool host_output_clear_allowed;
+static bool host_analog_normal;
 static uint32_t host_history_count;
 static FaultHistoryRecord host_last_history;
 static uint32_t host_assertion_count;
@@ -42,7 +43,7 @@ static void HostExpect(
 
 bool AnalogMonitor_IsInputNormal(void)
 {
-    return true;
+    return host_analog_normal;
 }
 
 bool SafetyInput_IsActive(void)
@@ -95,6 +96,7 @@ static void HostReset(void)
 {
     host_state = SYSTEM_STATE_STANDBY;
     host_output_clear_allowed = false;
+    host_analog_normal = true;
     host_history_count = 0U;
     (void)memset(&host_last_history, 0, sizeof(host_last_history));
     FaultManager_Init();
@@ -157,10 +159,33 @@ static void TestOutputFaultIdentity(void)
     );
 }
 
+static void TestAnalogMeasurementFaultRequiresRecovery(void)
+{
+    HostReset();
+    host_analog_normal = false;
+
+    HOST_EXPECT(FaultManager_Activate(
+        FAULT_ANALOG_MEASUREMENT_INVALID
+    ));
+    HOST_EXPECT(host_state == SYSTEM_STATE_FAULT);
+    HOST_EXPECT(!FaultManager_Clear());
+    HOST_EXPECT(FaultManager_IsActive());
+
+    host_analog_normal = true;
+    HOST_EXPECT(FaultManager_Clear());
+    HOST_EXPECT(host_state == SYSTEM_STATE_STANDBY);
+    HOST_EXPECT(!FaultManager_IsActive());
+    HOST_EXPECT(strcmp(
+        FaultManager_FaultToString(
+            FAULT_ANALOG_MEASUREMENT_INVALID),
+        "ANALOG_MEASUREMENT_INVALID") == 0);
+}
+
 int main(void)
 {
     TestOutputFaultRequiresVerifiedRecovery();
     TestOutputFaultIdentity();
+    TestAnalogMeasurementFaultRequiresRecovery();
 
     (void)printf(
         "SUMMARY assertions=%lu failures=%lu\n",

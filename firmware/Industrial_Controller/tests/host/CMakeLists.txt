@@ -74,6 +74,55 @@ target_compile_options(safety_input_host_test PRIVATE
 
 add_test(NAME safety_input_host_test COMMAND safety_input_host_test)
 
+add_executable(analog_input_bank_host_test
+    analog_input_bank_host_test.c
+    ${FIRMWARE_ROOT}/app/src/analog_input_bank.c
+)
+
+target_include_directories(analog_input_bank_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(analog_input_bank_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(analog_input_bank_host_test PRIVATE
+    ANALOG_INPUT_BANK_TEST_COUNTER_MAX=2U
+)
+
+add_test(
+    NAME analog_input_bank_host_test
+    COMMAND analog_input_bank_host_test
+)
+
+add_executable(analog_monitor_host_test
+    analog_monitor_host_test.c
+    ${FIRMWARE_ROOT}/app/src/analog_input_bank.c
+    ${FIRMWARE_ROOT}/app/src/analog_monitor.c
+)
+
+target_include_directories(analog_monitor_host_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fakes
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(analog_monitor_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(analog_monitor_host_test PRIVATE
+    ANALOG_MONITOR_TEST_COUNTER_MAX=2U
+)
+
+add_test(NAME analog_monitor_host_test COMMAND analog_monitor_host_test)
+
 add_executable(digital_output_bank_host_test
     digital_output_bank_host_test.c
     ${FIRMWARE_ROOT}/app/src/digital_output_bank.c

@@ -580,9 +580,22 @@ static void TestEncodingHelpers(void)
         CAN_PROTOCOL_FAULT_INTERNAL_MONITOR
     );
     HOST_EXPECT(
+        CanProtocol_EncodeFault(
+            FAULT_ANALOG_MEASUREMENT_INVALID) ==
+        CAN_PROTOCOL_FAULT_INTERNAL_MONITOR
+    );
+    HOST_EXPECT(
         CanProtocol_EncodeAnalogRange(&snapshot) ==
         CAN_PROTOCOL_ANALOG_RANGE_NOT_VALID
     );
+
+    snapshot.measurement_valid = true;
+    snapshot.range_status = ANALOG_RANGE_STALE;
+    HOST_EXPECT(
+        CanProtocol_EncodeAnalogRange(&snapshot) ==
+        CAN_PROTOCOL_ANALOG_RANGE_NOT_VALID
+    );
+    HOST_EXPECT(CanProtocol_EncodeAnalogQuality(&snapshot) == 0U);
 
     snapshot.measurement_valid = true;
     snapshot.range_status = ANALOG_RANGE_UNDERVOLTAGE;
