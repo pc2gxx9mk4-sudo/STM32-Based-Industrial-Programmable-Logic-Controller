@@ -152,7 +152,9 @@ CanLoopbackStartResult CanLoopbackDiagnostic_Start(void)
             CAN_LOOPBACK_START_BUSY;
     }
 
-    if (!CanService_IsReady())
+    if (!CanService_IsReady() ||
+        (CanService_GetMode() !=
+         CAN_SERVICE_MODE_INTERNAL_LOOPBACK))
     {
         return
             CAN_LOOPBACK_START_SERVICE_NOT_READY;

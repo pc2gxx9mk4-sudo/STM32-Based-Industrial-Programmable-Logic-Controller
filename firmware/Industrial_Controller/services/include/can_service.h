@@ -15,6 +15,11 @@
 #define CAN_SERVICE_MAX_DATA_LENGTH 8U // 8 bytes
 
 /**
+ * @brief Default error-free holdoff after bxCAN exits bus-off.
+ */
+#define CAN_SERVICE_DEFAULT_RECOVERY_HOLDOFF_MS 1000U
+
+/**
  * @brief CAN identifier formats supported by CAN 2.0B.
  */
 typedef enum
@@ -22,6 +27,36 @@ typedef enum
     CAN_ID_STANDARD = 0,
     CAN_ID_EXTENDED
 } CanIdType;
+
+/**
+ * @brief CAN operating profiles accepted from CubeMX-generated configuration.
+ */
+typedef enum
+{
+    CAN_SERVICE_MODE_UNSUPPORTED = 0,
+    CAN_SERVICE_MODE_INTERNAL_LOOPBACK,
+    CAN_SERVICE_MODE_NORMAL
+} CanServiceMode;
+
+/**
+ * @brief Runtime communication-recovery state.
+ */
+typedef enum
+{
+    CAN_SERVICE_RECOVERY_NOT_INITIALIZED = 0,
+    CAN_SERVICE_RECOVERY_OPERATIONAL,
+    CAN_SERVICE_RECOVERY_BUS_OFF,
+    CAN_SERVICE_RECOVERY_HOLDOFF
+} CanServiceRecoveryState;
+
+/**
+ * @brief Fixed CAN service policy supplied by the application.
+ */
+typedef struct
+{
+    uint16_t normal_mode_standard_id;
+    uint32_t recovery_holdoff_ms;
+} CanServiceConfiguration;
 
 /**
  * @brief Application-level representation of one classic CAN frame.
@@ -39,7 +74,11 @@ typedef struct
  */
 typedef struct
 {
+    bool initialized;
     bool ready;
+
+    CanServiceMode mode;
+    CanServiceRecoveryState recovery_state;
 
     uint8_t receive_error_counter;
     uint8_t transmit_error_counter;
@@ -58,6 +97,10 @@ typedef struct
     uint32_t error_warning_entries;
     uint32_t error_passive_entries;
     uint32_t bus_off_entries;
+    uint32_t completed_recoveries;
+    uint32_t recovery_interruptions;
+    uint32_t suppressed_transmissions;
+    uint32_t suppressed_receptions;
 } CanServiceDiagnostics;
 
 /**
@@ -65,9 +108,17 @@ typedef struct
  *
  * MX_CAN1_Init() must already have completed before this function is called.
  *
+ * @param configuration Fixed service policy.
  * @return true if the CAN service started successfully; otherwise false.
  */
-bool CanService_Init(void);
+bool CanService_Init(
+    const CanServiceConfiguration *configuration
+);
+
+/**
+ * @brief Updates hardware diagnostics and the non-blocking recovery state.
+ */
+void CanService_Process(void);
 
 /**
  * @brief Attempts to place one CAN frame into a transmit mailbox.
@@ -96,6 +147,31 @@ bool CanService_TryReceive(CanFrame *frame);
  * @return true if CAN is ready for communication; otherwise false.
  */
 bool CanService_IsReady(void);
+
+/**
+ * @brief Returns the active CAN operating profile.
+ *
+ * @return Current mode, or CAN_SERVICE_MODE_UNSUPPORTED before initialization.
+ */
+CanServiceMode CanService_GetMode(void);
+
+/**
+ * @brief Converts a CAN service mode to a stable diagnostic string.
+ *
+ * @param mode Mode to convert.
+ * @return Static English diagnostic string.
+ */
+const char *CanService_ModeToString(CanServiceMode mode);
+
+/**
+ * @brief Converts a recovery state to a stable diagnostic string.
+ *
+ * @param state Recovery state to convert.
+ * @return Static English diagnostic string.
+ */
+const char *CanService_RecoveryStateToString(
+    CanServiceRecoveryState state
+);
 
 /**
  * @brief Copies CAN transport counters and the current bxCAN error state.
