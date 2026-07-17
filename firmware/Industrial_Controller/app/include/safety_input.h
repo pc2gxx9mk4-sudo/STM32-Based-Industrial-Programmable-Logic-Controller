@@ -13,8 +13,10 @@
  *
  * This function records the initial GPIO level and prepares the
  * non-blocking debounce logic.
+ *
+ * @return true when the input bank initialized successfully; otherwise false.
  */
-void SafetyInput_Init(void);
+bool SafetyInput_Init(void);
 
 /**
  * @brief Samples and processes the safety input.
@@ -28,7 +30,9 @@ void SafetyInput_Process(void);
 /**
  * @brief Returns the current debounced safety-input state.
  *
- * @return true if the safety input is confirmed active; otherwise false.
+ * An unavailable or invalid input is reported active as a fail-safe policy.
+ *
+ * @return true if the safety input is active or unavailable; otherwise false.
  */
 bool SafetyInput_IsActive(void);
 

@@ -10,6 +10,7 @@
 #include "can_protocol_diagnostic.h"
 #include "can_service.h"
 #include "can_telemetry.h"
+#include "digital_input_bank.h"
 #include "fault_history.h"
 #include "fault_manager.h"
 #include "output_control.h"
@@ -138,7 +139,8 @@ static void CommandHandler_PrintHelp(void)
         "k=CAN raw loopback test, "
         "g=CAN protocol integration test, "
         "a=analog measurement, "
-        "t=CAN telemetry status\r\n"
+        "t=CAN telemetry status, "
+        "i=digital inputs\r\n"
         "n=select next PWM channel, "
         "0/1/2/3/4=selected PWM 0/25/50/75/100%, "
         "u0..u100+Enter=arbitrary PWM duty, "
@@ -377,6 +379,100 @@ static void CommandHandler_PrintAnalogMeasurement(void)
     }
 
     (void)UartConsole_Write(output_line);
+}
+
+/**
+ * @brief Prints the read-only digital input bank snapshot.
+ */
+static void CommandHandler_PrintDigitalInputs(void)
+{
+    DigitalInputBankSnapshot snapshot;
+    char output_line[220];
+    uint8_t valid_mask = 0U;
+    uint8_t active_mask = 0U;
+    uint8_t channel;
+    int output_length;
+
+    if (!DigitalInputBank_GetSnapshot(&snapshot))
+    {
+        (void)UartConsole_Write(
+            "DIGITAL_INPUTS: SNAPSHOT UNAVAILABLE\r\n"
+        );
+        return;
+    }
+
+    for (channel = 0U;
+         channel < snapshot.channel_count;
+         channel++)
+    {
+        if (snapshot.channels[channel].sample_valid)
+        {
+            valid_mask |= (uint8_t)(1U << channel);
+        }
+
+        if (snapshot.channels[channel].debounced_active)
+        {
+            active_mask |= (uint8_t)(1U << channel);
+        }
+    }
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "DIGITAL_INPUTS: ready=%s count=%u "
+        "valid_mask=0x%02X active_mask=0x%02X\r\n",
+        snapshot.initialized ? "YES" : "NO",
+        (unsigned int)snapshot.channel_count,
+        (unsigned int)valid_mask,
+        (unsigned int)active_mask
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "DIGITAL_INPUTS: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    for (channel = 0U;
+         channel < snapshot.channel_count;
+         channel++)
+    {
+        const DigitalInputChannelSnapshot *channel_snapshot =
+            &snapshot.channels[channel];
+
+        output_length = snprintf(
+            output_line,
+            sizeof(output_line),
+            "DI%u: valid=%u level=%u raw=%u candidate=%u "
+            "active=%u on=%lu off=%lu failures=%lu recoveries=%lu\r\n",
+            (unsigned int)channel,
+            channel_snapshot->sample_valid ? 1U : 0U,
+            channel_snapshot->raw_level_high ? 1U : 0U,
+            channel_snapshot->raw_active ? 1U : 0U,
+            channel_snapshot->candidate_active ? 1U : 0U,
+            channel_snapshot->debounced_active ? 1U : 0U,
+            (unsigned long)channel_snapshot->activation_count,
+            (unsigned long)channel_snapshot->deactivation_count,
+            (unsigned long)channel_snapshot->read_failure_count,
+            (unsigned long)channel_snapshot->recovery_count
+        );
+
+        if ((output_length <= 0) ||
+            ((size_t)output_length >= sizeof(output_line)))
+        {
+            (void)UartConsole_Write(
+                "DIGITAL_INPUTS: CHANNEL FORMAT ERROR\r\n"
+            );
+            return;
+        }
+
+        (void)UartConsole_Write(output_line);
+    }
 }
 
 /**
@@ -1263,6 +1359,11 @@ void CommandHandler_Process(void)
         case 't':
         case 'T':
             CommandHandler_PrintCanTelemetry();
+            break;
+
+        case 'i':
+        case 'I':
+            CommandHandler_PrintDigitalInputs();
             break;
 
         case 'n':
