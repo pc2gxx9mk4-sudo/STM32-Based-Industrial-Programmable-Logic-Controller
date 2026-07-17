@@ -2,11 +2,12 @@
 
 ## Design Status
 
-Status: FROZEN PENDING USER CUBEMX GENERATION
+Status: IMPLEMENTED; VERIFICATION IN PROGRESS
 
-This design defines the application boundary and pin allocation. The current
-repository still contains the old TIM1_CH1/PA8 CubeMX configuration until the
-user performs the checklist in this document.
+This design defines the application boundary and pin allocation. The user has
+generated the current TIM8_CH1–CH4/PC6–PC9 configuration through STM32CubeMX;
+the generated diff and application integration are being verified against this
+frozen design.
 
 ## Architecture Position
 
@@ -80,25 +81,25 @@ frequencies.
 - Diagnostics may observe state, but default target diagnostics may not request
   nonzero duty.
 
-## Proposed Public API
+## Public API
 
 The existing compatibility API remains available while indexed operations are
 added:
 
 ```c
-typedef uint8_t PwmControl_Channel;
+typedef uint8_t PwmControlChannel;
 
 uint8_t PwmControl_GetChannelCount(void);
-bool PwmControl_IsChannelAvailable(PwmControl_Channel channel);
+bool PwmControl_IsChannelAvailable(PwmControlChannel channel);
 bool PwmControl_SetChannelDutyPercent(
-    PwmControl_Channel channel,
+    PwmControlChannel channel,
     uint8_t duty_percent
 );
 uint8_t PwmControl_GetChannelRequestedDutyPercent(
-    PwmControl_Channel channel
+    PwmControlChannel channel
 );
 uint8_t PwmControl_GetChannelAppliedDutyPercent(
-    PwmControl_Channel channel
+    PwmControlChannel channel
 );
 void PwmControl_ForceSafeOff(void);
 ```
@@ -110,6 +111,11 @@ bool PwmControl_SetDutyPercent(uint8_t duty_percent);
 uint8_t PwmControl_GetRequestedDutyPercent(void);
 uint8_t PwmControl_GetAppliedDutyPercent(void);
 ```
+
+The UART console keeps a separate manual selection that defaults to channel 0.
+Command `n` advances the selection with wraparound. Existing `0`–`4` presets
+and `u0`–`u100` input apply to that selected channel, while `v` reports all
+requested/applied values. Selecting a channel never changes an output.
 
 An invalid getter returns zero and increments a saturating diagnostic counter.
 An invalid setter returns false and leaves all channels unchanged.
@@ -123,7 +129,7 @@ typedef struct
 {
     TIM_HandleTypeDef *timer;
     uint32_t timer_channel;
-} PwmControl_ChannelDescriptor;
+} PwmControlChannelDescriptor;
 
 typedef struct
 {
@@ -131,7 +137,7 @@ typedef struct
     uint8_t applied_percent;
     uint32_t last_ramp_update_ms;
     bool started;
-} PwmControl_ChannelState;
+} PwmControlChannelState;
 ```
 
 No heap allocation is used. Compile-time assertions bind the descriptor count,

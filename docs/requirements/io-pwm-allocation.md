@@ -9,11 +9,11 @@ custom-PCB electrical review. It is not an authorization to order a PCB.
 
 ## Problem Statement
 
-The prototype firmware currently exposes one PWM channel on TIM1 channel 1 at
-PA8. PA8 is physically forced to ground on the current development board and
-must not be driven with a nonzero PWM waveform. The existing application also
-hard-codes one timer handle and one channel, which prevents the controller from
-using the additional PWM resources available on the STM32F446RET6.
+The prototype baseline exposed one PWM channel on TIM1 channel 1 at PA8. PA8 is
+physically forced to ground on the current development board and must not be
+driven with a nonzero PWM waveform. The baseline application also hard-coded
+one timer handle and one channel, which prevented the controller from using the
+additional PWM resources available on the STM32F446RET6.
 
 The project needs a reviewed I/O allocation that:
 
@@ -151,6 +151,16 @@ Pin mux, GPIO mode, initial output levels, timer base configuration, PWM
 channel configuration, and generated initialization code shall be changed only
 through STM32CubeMX by the user. Application code may consume generated handles
 and labels but shall not recreate GPIO alternate-function setup.
+
+### IO-PWM-FR-013 — Manual UART channel selection
+
+The UART diagnostic console shall default to logical PWM channel 0 and shall
+provide an explicit command to select the next configured channel. Existing
+manual duty commands shall apply only to the selected channel.
+
+Channel selection shall not change requested duty, enter RUNNING, clear a
+fault, or generate a waveform by itself. PWM status output shall report every
+configured channel and the current manual selection.
 
 ## Safety Requirements
 

@@ -2,16 +2,16 @@
 
 ## Document Status
 
-Status: DESIGN BASELINE FROZEN; CUBEMX VALIDATION PENDING
+Status: CURRENT-BOARD PROFILE IMPLEMENTED; CUSTOM-PCB REVIEW PENDING
 
 This document controls the provisional STM32F446RET6 LQFP64 allocation for the
 current NUCLEO-F446RE and a future custom PCB. It does not approve a schematic
 or PCB for manufacture.
 
-The current repository still contains the legacy TIM1_CH1/PA8 CubeMX
-configuration. The intended development-board mapping becomes active only
-after the user completes the CubeMX checklist in
-`docs/design/io-pwm-allocation.md` and the generated diff passes review.
+The current repository contains the user-generated TIM8_CH1–CH4 profile on
+PC6–PC9. TIM1 is disabled, PA8 is unassigned, and `OUTPUT_ENABLE` is on PB5.
+The generated result and target register state passed the safe review recorded
+in `docs/test-results/io-pwm-allocation-2026-07-17.md`.
 
 ## Product I/O Scope
 
@@ -82,16 +82,17 @@ The current board retains:
 
 | Logical channel | Peripheral | Pin | Board access | Status |
 |---:|---|---:|---|---|
-| 0 | TIM8_CH1 | PC6 | CN10 pin 4 | CUBEMX PENDING |
-| 1 | TIM8_CH2 | PC7 | D9 / CN10 pin 19 | CUBEMX PENDING |
-| 2 | TIM8_CH3 | PC8 | CN10 pin 2 | CUBEMX PENDING |
-| 3 | TIM8_CH4 | PC9 | CN10 pin 1 | CUBEMX PENDING |
+| 0 | TIM8_CH1 | PC6 | CN10 pin 4 | IMPLEMENTED |
+| 1 | TIM8_CH2 | PC7 | D9 / CN10 pin 19 | IMPLEMENTED |
+| 2 | TIM8_CH3 | PC8 | CN10 pin 2 | IMPLEMENTED |
+| 3 | TIM8_CH4 | PC9 | CN10 pin 1 | IMPLEMENTED |
 
-PC7 is currently the `OUTPUT_ENABLE` GPIO. During the same CubeMX change, that
-generated label moves to PB5/Arduino D4 with initial output level Low.
+PC7 is assigned to TIM8_CH2. The `OUTPUT_ENABLE` generated label is assigned
+to PB5/Arduino D4 with initial output level Low.
 
-Do not run a nonzero PWM command or HIL waveform test until the generated diff
-confirms PA8 is no longer an output and TIM1 is disabled.
+The generated diff and target diagnostic confirm that PA8 is no longer an
+output and TIM1 is disabled. Nonzero waveform testing still requires a
+controlled, no-load or current-limited HIL setup.
 
 ### Future custom PCB
 

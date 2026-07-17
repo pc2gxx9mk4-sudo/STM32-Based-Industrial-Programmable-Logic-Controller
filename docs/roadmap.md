@@ -18,7 +18,7 @@ Internal CAN loopback is never treated as external physical-bus validation.
 - Bounded response queue
 - Seven-case safe internal-loopback diagnostic
 
-### Phase 2: Remote Control Lease — Active
+### Phase 2: Remote Control Lease — Complete on integration branch
 
 - Exclusive ACQUIRE_CONTROL ownership
 - KEEPALIVE renewal
@@ -86,7 +86,7 @@ No merge to `main` occurs without explicit approval.
 
 ## Independent I/O Allocation Gate
 
-Status: ACTIVE on `feature/io-pwm-allocation`
+Status: IMPLEMENTED; CONTROLLED WAVEFORM HIL PENDING
 
 Before custom PCB approval, complete a dedicated `feature/io-pin-allocation`
 branch covering:
@@ -101,8 +101,9 @@ branch covering:
 
 The frozen design allocates four TIM8 channels for the current damaged-PA8
 development board and eight TIM8/TIM1 channels for the future PCB. Requirements,
-design, pin plan, and test matrix are complete. User-executed CubeMX generation,
-generated-code review, application integration, build, and safe HIL evidence
-remain open.
+design, pin plan, CubeMX generation, generated-code review, indexed application
+integration, host tests, clean build, and zero-output target validation are
+complete. Nonzero waveform measurements and future-PCB electrical review remain
+open controlled-HIL/design gates.
 
 The current I/O and pin plan remains `PROVISIONAL` until this gate is complete.
