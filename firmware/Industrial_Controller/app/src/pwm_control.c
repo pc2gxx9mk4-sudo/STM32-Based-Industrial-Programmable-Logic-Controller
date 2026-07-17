@@ -1,6 +1,6 @@
 /**
  * @file pwm_control.c
- * @brief Implements fail-safe TIM1 PWM output control with duty ramping.
+ * @brief Implements fail-safe indexed TIM8 PWM control with duty ramping.
  */
 
 #include "pwm_control.h"
@@ -9,15 +9,9 @@
 #include "system_state_machine.h"
 #include "tim.h"
 
-/**
- * @brief TIM peripheral used by the prototype PWM output.
- */
-#define PWM_CONTROL_TIMER_HANDLE       htim1
-
-/**
- * @brief Timer channel used by the prototype PWM output.
- */
-#define PWM_CONTROL_TIMER_CHANNEL      TIM_CHANNEL_1
+#include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
 
 /**
  * @brief Highest accepted duty-cycle percentage.
@@ -25,60 +19,158 @@
 #define PWM_CONTROL_MAX_PERCENT        100U
 
 /**
- * @brief Amount by which the applied duty changes during one ramp step.
+ * @brief Applied-duty change during one ramp step.
  */
 #define PWM_CONTROL_RAMP_STEP_PERCENT  1U
 
 /**
- * @brief Time between two duty-cycle ramp steps.
- *
- * With a one-percent step every 20 ms, a complete 0-to-100-percent
- * transition takes approximately two seconds.
+ * @brief Time between two non-blocking ramp steps.
  */
 #define PWM_CONTROL_RAMP_INTERVAL_MS   20U
 
 /**
- * @brief Duty cycle requested by the application or communication layer.
- *
- * This value may be any integer from 0 through 100 percent.
+ * @brief Hardware binding for one logical PWM channel.
  */
-static uint8_t requested_duty_percent = 0U;
+typedef struct
+{
+    TIM_HandleTypeDef *timer;
+    uint32_t timer_channel;
+} PwmControlChannelDescriptor;
 
 /**
- * @brief Duty cycle currently written to the timer compare register.
+ * @brief Mutable runtime state for one logical PWM channel.
  */
-static uint8_t applied_duty_percent = 0U;
+typedef struct
+{
+    uint8_t requested_percent;
+    uint8_t applied_percent;
+    uint32_t last_ramp_update_ms;
+    bool started;
+} PwmControlChannelState;
 
 /**
- * @brief Tick value used to schedule non-blocking duty-ramp updates.
+ * @brief Current-board TIM8 channel allocation.
  */
-static uint32_t last_ramp_update_ms = 0U;
+static const PwmControlChannelDescriptor channel_descriptors[
+    PWM_CONTROL_CHANNEL_COUNT
+] =
+{
+    {&htim8, TIM_CHANNEL_1},
+    {&htim8, TIM_CHANNEL_2},
+    {&htim8, TIM_CHANNEL_3},
+    {&htim8, TIM_CHANNEL_4}
+};
 
 /**
- * @brief Indicates whether the PWM peripheral started successfully.
+ * @brief Per-channel requested, applied, and ramp state.
+ */
+static PwmControlChannelState channel_states[
+    PWM_CONTROL_CHANNEL_COUNT
+];
+
+/**
+ * @brief Complete-bank readiness state.
  */
 static bool pwm_ready = false;
 
 /**
- * @brief Converts a duty percentage into a timer compare value.
+ * @brief Saturating count of complete-bank initialization failures.
+ */
+static uint32_t initialization_failure_count = 0U;
+
+/**
+ * @brief Saturating count of invalid channel, duty, or readiness requests.
+ */
+static uint32_t invalid_request_count = 0U;
+
+_Static_assert(
+    PWM_CONTROL_CHANNEL_COUNT > 0U,
+    "At least one PWM channel must be configured"
+);
+
+_Static_assert(
+    PWM_CONTROL_CHANNEL_COUNT <= UINT8_MAX,
+    "PWM channel count exceeds public index range"
+);
+
+_Static_assert(
+    (sizeof(channel_descriptors) /
+     sizeof(channel_descriptors[0])) ==
+        PWM_CONTROL_CHANNEL_COUNT,
+    "PWM descriptor count does not match public channel count"
+);
+
+_Static_assert(
+    (sizeof(channel_states) /
+     sizeof(channel_states[0])) ==
+        PWM_CONTROL_CHANNEL_COUNT,
+    "PWM state count does not match public channel count"
+);
+
+/**
+ * @brief Increments one diagnostic counter without unsigned wraparound.
  *
- * The timer period contains ARR + 1 counter counts. Integer rounding is
- * applied to reduce systematic truncation error.
+ * @param counter Counter to increment.
+ */
+static void PwmControl_IncrementCounter(uint32_t *counter)
+{
+    if ((counter != NULL) &&
+        (*counter < UINT32_MAX))
+    {
+        (*counter)++;
+    }
+}
+
+/**
+ * @brief Validates that every generated timer handle has an instance.
  *
- * A compare value equal to ARR + 1 produces a continuously active output
- * in PWM mode 1, which represents 100-percent duty cycle.
+ * @return true when all hardware descriptors may be accessed.
+ */
+static bool PwmControl_HardwareDescriptorsAreValid(void)
+{
+    PwmControlChannel channel;
+
+    for (channel = 0U;
+         channel < PWM_CONTROL_CHANNEL_COUNT;
+         channel++)
+    {
+        const PwmControlChannelDescriptor *descriptor =
+            &channel_descriptors[channel];
+
+        if ((descriptor->timer == NULL) ||
+            (descriptor->timer->Instance == NULL))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * @brief Converts one duty percentage into a channel timer compare value.
  *
- * @param duty_percent Duty cycle from 0 through 100 percent.
- *
- * @return Timer compare value corresponding to the requested duty.
+ * @param descriptor Channel hardware descriptor.
+ * @param duty_percent Duty from 0 through 100 percent.
+ * @return Timer compare value for the requested duty.
  */
 static uint32_t PwmControl_PercentToCompare(
+    const PwmControlChannelDescriptor *descriptor,
     uint8_t duty_percent
 )
 {
-    const uint32_t period_counts =
+    uint32_t period_counts;
+
+    if ((descriptor == NULL) ||
+        (descriptor->timer == NULL) ||
+        (descriptor->timer->Instance == NULL))
+    {
+        return 0U;
+    }
+
+    period_counts =
         __HAL_TIM_GET_AUTORELOAD(
-            &PWM_CONTROL_TIMER_HANDLE
+            descriptor->timer
         ) + 1U;
 
     if (duty_percent == 0U)
@@ -100,57 +192,120 @@ static uint32_t PwmControl_PercentToCompare(
 }
 
 /**
- * @brief Writes one duty-cycle value to the timer hardware.
+ * @brief Writes one applied duty value to hardware and runtime state.
  *
- * @param duty_percent Duty cycle from 0 through 100 percent.
+ * @param channel Logical channel identifier.
+ * @param duty_percent Duty from 0 through 100 percent.
  */
 static void PwmControl_ApplyDutyPercent(
+    PwmControlChannel channel,
     uint8_t duty_percent
 )
 {
-    const uint32_t compare_value =
-        PwmControl_PercentToCompare(
-            duty_percent
-        );
+    const PwmControlChannelDescriptor *descriptor =
+        &channel_descriptors[channel];
 
     __HAL_TIM_SET_COMPARE(
-        &PWM_CONTROL_TIMER_HANDLE,
-        PWM_CONTROL_TIMER_CHANNEL,
-        compare_value
+        descriptor->timer,
+        descriptor->timer_channel,
+        PwmControl_PercentToCompare(
+            descriptor,
+            duty_percent
+        )
     );
 
-    applied_duty_percent =
+    channel_states[channel].applied_percent =
         duty_percent;
 }
 
 /**
- * @brief Checks whether system conditions permit PWM output.
- *
- * PWM output is allowed only while the system is in RUNNING state and
- * no fault is active.
- *
- * @return true when PWM output is permitted; otherwise false.
+ * @brief Writes zero to every configured compare register.
  */
-static bool PwmControl_OutputIsPermitted(void)
+static void PwmControl_WriteAllComparesZero(void)
 {
-    const bool system_is_running =
-        SystemStateMachine_GetState() ==
-        SYSTEM_STATE_RUNNING;
+    PwmControlChannel channel;
 
-    return (
-        system_is_running &&
-        !FaultManager_IsActive()
-    );
+    for (channel = 0U;
+         channel < PWM_CONTROL_CHANNEL_COUNT;
+         channel++)
+    {
+        const PwmControlChannelDescriptor *descriptor =
+            &channel_descriptors[channel];
+
+        __HAL_TIM_SET_COMPARE(
+            descriptor->timer,
+            descriptor->timer_channel,
+            0U
+        );
+    }
 }
 
 /**
- * @brief Calculates the next ramped duty-cycle value.
+ * @brief Stops every configured channel after a partial start failure.
+ */
+static void PwmControl_StopAllChannels(void)
+{
+    PwmControlChannel channel;
+
+    for (channel = 0U;
+         channel < PWM_CONTROL_CHANNEL_COUNT;
+         channel++)
+    {
+        const PwmControlChannelDescriptor *descriptor =
+            &channel_descriptors[channel];
+
+        (void)HAL_TIM_PWM_Stop(
+            descriptor->timer,
+            descriptor->timer_channel
+        );
+
+        channel_states[channel].started = false;
+    }
+}
+
+/**
+ * @brief Resets every channel's software state to the safe baseline.
  *
- * @param current_percent Currently applied duty cycle.
- * @param target_percent Requested target duty cycle.
- * @param available_steps Number of ramp steps that may be performed.
+ * @param current_time_ms Current HAL tick value.
+ */
+static void PwmControl_ResetChannelStates(
+    uint32_t current_time_ms
+)
+{
+    PwmControlChannel channel;
+
+    for (channel = 0U;
+         channel < PWM_CONTROL_CHANNEL_COUNT;
+         channel++)
+    {
+        channel_states[channel].requested_percent = 0U;
+        channel_states[channel].applied_percent = 0U;
+        channel_states[channel].last_ramp_update_ms =
+            current_time_ms;
+        channel_states[channel].started = false;
+    }
+}
+
+/**
+ * @brief Checks whether system conditions permit physical PWM output.
  *
- * @return Next duty-cycle value after applying the permitted ramp steps.
+ * @return true only while RUNNING with no active fault.
+ */
+static bool PwmControl_OutputIsPermitted(void)
+{
+    return
+        (SystemStateMachine_GetState() ==
+         SYSTEM_STATE_RUNNING) &&
+        !FaultManager_IsActive();
+}
+
+/**
+ * @brief Calculates the next ramped duty value.
+ *
+ * @param current_percent Currently applied duty.
+ * @param target_percent Requested target duty.
+ * @param available_steps Number of elapsed ramp intervals.
+ * @return Next applied duty value.
  */
 static uint8_t PwmControl_CalculateNextDuty(
     uint8_t current_percent,
@@ -158,19 +313,17 @@ static uint8_t PwmControl_CalculateNextDuty(
     uint32_t available_steps
 )
 {
-    uint32_t maximum_change =
+    const uint32_t maximum_change =
         available_steps *
         PWM_CONTROL_RAMP_STEP_PERCENT;
 
-    if (current_percent <
-        target_percent)
+    if (current_percent < target_percent)
     {
         const uint32_t remaining_change =
             (uint32_t)target_percent -
             (uint32_t)current_percent;
 
-        if (maximum_change >=
-            remaining_change)
+        if (maximum_change >= remaining_change)
         {
             return target_percent;
         }
@@ -181,15 +334,13 @@ static uint8_t PwmControl_CalculateNextDuty(
         );
     }
 
-    if (current_percent >
-        target_percent)
+    if (current_percent > target_percent)
     {
         const uint32_t remaining_change =
             (uint32_t)current_percent -
             (uint32_t)target_percent;
 
-        if (maximum_change >=
-            remaining_change)
+        if (maximum_change >= remaining_change)
         {
             return target_percent;
         }
@@ -205,27 +356,58 @@ static uint8_t PwmControl_CalculateNextDuty(
 
 bool PwmControl_Init(void)
 {
-    requested_duty_percent = 0U;
-    applied_duty_percent = 0U;
-    last_ramp_update_ms = HAL_GetTick();
+    PwmControlChannel channel;
+    const uint32_t current_time_ms =
+        HAL_GetTick();
+
+    if (!PwmControl_HardwareDescriptorsAreValid())
+    {
+        pwm_ready = false;
+        PwmControl_ResetChannelStates(current_time_ms);
+        PwmControl_IncrementCounter(
+            &initialization_failure_count
+        );
+
+        return false;
+    }
+
+    if (pwm_ready)
+    {
+        PwmControl_WriteAllComparesZero();
+        PwmControl_StopAllChannels();
+    }
+
     pwm_ready = false;
+    PwmControl_ResetChannelStates(current_time_ms);
 
     /*
-     * Force the compare register to zero before enabling the timer
-     * channel. This prevents an unintended startup pulse.
+     * Clear every compare before enabling any channel. This ordering prevents
+     * an old CCR value from creating a startup pulse.
      */
-    __HAL_TIM_SET_COMPARE(
-        &PWM_CONTROL_TIMER_HANDLE,
-        PWM_CONTROL_TIMER_CHANNEL,
-        0U
-    );
+    PwmControl_WriteAllComparesZero();
 
-    if (HAL_TIM_PWM_Start(
-            &PWM_CONTROL_TIMER_HANDLE,
-            PWM_CONTROL_TIMER_CHANNEL
-        ) != HAL_OK)
+    for (channel = 0U;
+         channel < PWM_CONTROL_CHANNEL_COUNT;
+         channel++)
     {
-        return false;
+        const PwmControlChannelDescriptor *descriptor =
+            &channel_descriptors[channel];
+
+        if (HAL_TIM_PWM_Start(
+                descriptor->timer,
+                descriptor->timer_channel
+            ) != HAL_OK)
+        {
+            PwmControl_WriteAllComparesZero();
+            PwmControl_StopAllChannels();
+            PwmControl_IncrementCounter(
+                &initialization_failure_count
+            );
+
+            return false;
+        }
+
+        channel_states[channel].started = true;
     }
 
     pwm_ready = true;
@@ -235,143 +417,221 @@ bool PwmControl_Init(void)
 
 void PwmControl_Process(void)
 {
-    uint32_t current_time_ms;
-    uint32_t elapsed_time_ms;
-    uint32_t available_steps;
-    uint8_t next_duty_percent;
+    PwmControlChannel channel;
+    const uint32_t current_time_ms =
+        HAL_GetTick();
 
     if (!pwm_ready)
     {
         return;
     }
 
-    current_time_ms = HAL_GetTick();
-
-    /*
-     * Safety shutdown bypasses the ramp. Any fault or transition out of
-     * RUNNING forces the physical output immediately to zero percent.
-     *
-     * The requested value is retained, allowing the application to decide
-     * whether it should resume after normal operation is restored.
-     */
     if (!PwmControl_OutputIsPermitted())
     {
-        if (applied_duty_percent != 0U)
+        PwmControl_WriteAllComparesZero();
+
+        for (channel = 0U;
+             channel < PWM_CONTROL_CHANNEL_COUNT;
+             channel++)
         {
-            PwmControl_ApplyDutyPercent(0U);
+            channel_states[channel].applied_percent = 0U;
+            channel_states[channel].last_ramp_update_ms =
+                current_time_ms;
         }
 
-        last_ramp_update_ms =
-            current_time_ms;
-
         return;
     }
 
-    /*
-     * No hardware write is required when the requested and applied duty
-     * cycles already match.
-     */
-    if (applied_duty_percent ==
-        requested_duty_percent)
+    for (channel = 0U;
+         channel < PWM_CONTROL_CHANNEL_COUNT;
+         channel++)
     {
-        last_ramp_update_ms =
-            current_time_ms;
+        PwmControlChannelState *state =
+            &channel_states[channel];
+        uint32_t elapsed_time_ms;
+        uint32_t available_steps;
+        uint8_t next_duty_percent;
 
-        return;
-    }
+        if (state->applied_percent ==
+            state->requested_percent)
+        {
+            state->last_ramp_update_ms =
+                current_time_ms;
+            continue;
+        }
 
-    /*
-     * Unsigned subtraction keeps this elapsed-time calculation valid
-     * when the HAL millisecond tick counter wraps around.
-     */
-    elapsed_time_ms =
-        current_time_ms -
-        last_ramp_update_ms;
+        elapsed_time_ms =
+            current_time_ms -
+            state->last_ramp_update_ms;
 
-    if (elapsed_time_ms <
-        PWM_CONTROL_RAMP_INTERVAL_MS)
-    {
-        return;
-    }
+        if (elapsed_time_ms <
+            PWM_CONTROL_RAMP_INTERVAL_MS)
+        {
+            continue;
+        }
 
-    /*
-     * Calculate how many ramp intervals have elapsed. This allows the
-     * output to catch up correctly if one main-loop iteration is delayed.
-     */
-    available_steps =
-        elapsed_time_ms /
-        PWM_CONTROL_RAMP_INTERVAL_MS;
+        available_steps =
+            elapsed_time_ms /
+            PWM_CONTROL_RAMP_INTERVAL_MS;
 
-    last_ramp_update_ms +=
-        available_steps *
-        PWM_CONTROL_RAMP_INTERVAL_MS;
+        state->last_ramp_update_ms +=
+            available_steps *
+            PWM_CONTROL_RAMP_INTERVAL_MS;
 
-    next_duty_percent =
-        PwmControl_CalculateNextDuty(
-            applied_duty_percent,
-            requested_duty_percent,
-            available_steps
-        );
+        next_duty_percent =
+            PwmControl_CalculateNextDuty(
+                state->applied_percent,
+                state->requested_percent,
+                available_steps
+            );
 
-    if (next_duty_percent !=
-        applied_duty_percent)
-    {
-        PwmControl_ApplyDutyPercent(
-            next_duty_percent
-        );
+        if (next_duty_percent !=
+            state->applied_percent)
+        {
+            PwmControl_ApplyDutyPercent(
+                channel,
+                next_duty_percent
+            );
+        }
     }
 }
 
-bool PwmControl_SetDutyPercent(
+uint8_t PwmControl_GetChannelCount(void)
+{
+    return PWM_CONTROL_CHANNEL_COUNT;
+}
+
+bool PwmControl_IsChannelAvailable(
+    PwmControlChannel channel
+)
+{
+    return channel < PWM_CONTROL_CHANNEL_COUNT;
+}
+
+bool PwmControl_SetChannelDutyPercent(
+    PwmControlChannel channel,
     uint8_t duty_percent
 )
 {
-    /*
-     * The public API accepts every integer duty cycle from 0 through
-     * 100 percent. Communication layers such as UART, CAN, Modbus, or a
-     * future PC application may call this function directly.
-     */
-    if (duty_percent >
-        PWM_CONTROL_MAX_PERCENT)
+    if (!pwm_ready ||
+        !PwmControl_IsChannelAvailable(channel) ||
+        (duty_percent > PWM_CONTROL_MAX_PERCENT))
     {
+        PwmControl_IncrementCounter(
+            &invalid_request_count
+        );
         return false;
     }
 
-    requested_duty_percent =
+    channel_states[channel].requested_percent =
         duty_percent;
 
     return true;
 }
 
-void PwmControl_ForceSafeOff(void)
+uint8_t PwmControl_GetChannelRequestedDutyPercent(
+    PwmControlChannel channel
+)
 {
-    requested_duty_percent = 0U;
-    applied_duty_percent = 0U;
-    last_ramp_update_ms = HAL_GetTick();
-
-    if (!pwm_ready)
+    if (!PwmControl_IsChannelAvailable(channel))
     {
-        return;
+        PwmControl_IncrementCounter(
+            &invalid_request_count
+        );
+        return 0U;
     }
 
-    __HAL_TIM_SET_COMPARE(
-        &PWM_CONTROL_TIMER_HANDLE,
-        PWM_CONTROL_TIMER_CHANNEL,
-        0U
+    return channel_states[channel].requested_percent;
+}
+
+uint8_t PwmControl_GetChannelAppliedDutyPercent(
+    PwmControlChannel channel
+)
+{
+    if (!PwmControl_IsChannelAvailable(channel))
+    {
+        PwmControl_IncrementCounter(
+            &invalid_request_count
+        );
+        return 0U;
+    }
+
+    return channel_states[channel].applied_percent;
+}
+
+bool PwmControl_SetDutyPercent(uint8_t duty_percent)
+{
+    return PwmControl_SetChannelDutyPercent(
+        0U,
+        duty_percent
     );
+}
+
+void PwmControl_ForceSafeOff(void)
+{
+    PwmControlChannel channel;
+    const uint32_t current_time_ms =
+        HAL_GetTick();
+
+    for (channel = 0U;
+         channel < PWM_CONTROL_CHANNEL_COUNT;
+         channel++)
+    {
+        channel_states[channel].requested_percent = 0U;
+        channel_states[channel].applied_percent = 0U;
+        channel_states[channel].last_ramp_update_ms =
+            current_time_ms;
+    }
+
+    if (PwmControl_HardwareDescriptorsAreValid())
+    {
+        PwmControl_WriteAllComparesZero();
+    }
 }
 
 uint8_t PwmControl_GetRequestedDutyPercent(void)
 {
-    return requested_duty_percent;
+    return PwmControl_GetChannelRequestedDutyPercent(0U);
 }
 
 uint8_t PwmControl_GetAppliedDutyPercent(void)
 {
-    return applied_duty_percent;
+    return PwmControl_GetChannelAppliedDutyPercent(0U);
 }
 
 bool PwmControl_IsReady(void)
 {
     return pwm_ready;
+}
+
+bool PwmControl_GetDiagnosticSnapshot(
+    PwmControlDiagnosticSnapshot *snapshot
+)
+{
+    PwmControlChannel channel;
+
+    if (snapshot == NULL)
+    {
+        return false;
+    }
+
+    snapshot->ready = pwm_ready;
+    snapshot->channel_count =
+        PWM_CONTROL_CHANNEL_COUNT;
+    snapshot->initialization_failure_count =
+        initialization_failure_count;
+    snapshot->invalid_request_count =
+        invalid_request_count;
+
+    for (channel = 0U;
+         channel < PWM_CONTROL_CHANNEL_COUNT;
+         channel++)
+    {
+        snapshot->requested_percent[channel] =
+            channel_states[channel].requested_percent;
+        snapshot->applied_percent[channel] =
+            channel_states[channel].applied_percent;
+    }
+
+    return true;
 }

@@ -4,16 +4,47 @@
 
 | Item | Value |
 |---|---|
-| Date | 2026-07-16 |
-| Active branch | `integration/can-protocol` |
+| Date | 2026-07-17 |
+| Active branch | `feature/io-pwm-allocation` |
+| Parent integration branch | `integration/can-protocol` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration merge | `0dd43c6 merge: complete CAN control lease` |
-| Current milestone | CAN application protocol Phase 2 — executable safe tests passed |
+| Current milestone | I/O and multi-channel PWM allocation — safe verification complete, waveform HIL pending |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
+
+## Active I/O and PWM Module
+
+The follow-on module is isolated on `feature/io-pwm-allocation`. The user
+generated the current-board CubeMX profile, and the application now controls
+four indexed TIM8 channels on PC6–PC9. The physical PA8 pin on this board is
+forced to ground; TIM1 is disabled and PA8 remains unassigned.
+
+The frozen redesign uses:
+
+- TIM8_CH1–CH4 on PC6–PC9 for four current-board channels;
+- TIM1 disabled and PA8 unassigned on the damaged board;
+- the same four TIM8 channels plus TIM1_CH1–CH4 on PA8–PA11 for eight future-PCB
+  channels;
+- PB5 for the relocated development `OUTPUT_ENABLE` GPIO;
+- explicit future BREAK reservations on PA6 and PB12;
+- a complete provisional allocation for ADC, industrial digital I/O, CAN,
+  RS-485, shared SPI storage, LEDs, service input, and debug.
+
+Requirements, design, pin plan, and the test matrix were frozen before code.
+The generated configuration, indexed PWM implementation, host tests, clean ARM
+build, safe target flash, UART register inspection, and CAN loopback regression
+have completed. Nonzero waveform and physical safe-off latency measurements
+remain controlled HIL work.
+
+The `.ioc` peripheral and pin records correctly select TIM8 and omit TIM1, but
+CubeMX 6.16.1 retained an obsolete `MX_TIM1_Init` entry in its
+`ProjectManager.functionlistsort` metadata. Generated declarations and startup
+code correctly call `MX_TIM8_Init`; the metadata is recorded for review on the
+next user-driven CubeMX generation and was not hand-edited.
 
 ## Repository Audit
 
@@ -48,7 +79,8 @@ The repository contains the following implemented baseline before Phase 2:
 - Debounced safety input
 - ADC sampling, moving-average filtering, and analog range faults
 - Protected prototype digital output
-- TIM1 channel 1 PWM at 20 kHz with requested/applied separation and ramping
+- Prior baseline TIM1 channel 1 PWM at 20 kHz with requested/applied separation
+  and ramping; replaced on the active feature branch by four TIM8 channels
 - Independent watchdog and reset diagnostics
 - UART diagnostic command interface
 - CAN1 internal-loopback transport
@@ -135,6 +167,28 @@ requirements. External CAN validation remains hardware-required.
 
 Detailed evidence is in
 `docs/test-results/can-control-lease-2026-07-16.md`.
+
+## Latest I/O and PWM Verification
+
+The working tree based on `cdad506` was clean-built, flashed, and executed on
+the identified NUCLEO-F446RE on 2026-07-17.
+
+- Clean ARM GCC build: PASS, no warnings observed
+- Host PWM tests: PASS, 8 groups and 317 assertions
+- Flash and verify: PASS
+- Startup: STANDBY, no fault, four requested/applied duties zero
+- TIM8: four channels enabled, ARR 4199, all CCR values zero
+- PA8: mode 0, AF0; TIM1 peripheral clock disabled
+- PB5 `OUTPUT_ENABLE`: output mode, ODR low, software state disabled in STANDBY
+  and during a latched analog fault
+- UART manual selection: PASS, channels 0–3 and wrap to 0 with no duty change
+- Raw CAN internal loopback: PASS, 2 ms
+- Complete safe CAN protocol suite: PASS, 21/21 in 165 ms
+- Logic-analyzer PWM HIL: PASS; PC6–PC9 all produced their corresponding
+  waveforms, with one captured measurement at 75% duty and 20.067 kHz
+
+Detailed evidence is in
+`docs/test-results/io-pwm-allocation-2026-07-17.md`.
 
 ## Git Integration State
 
