@@ -128,6 +128,36 @@ static void CanProtocol_IncrementCounter(
 }
 
 /**
+ * @brief Checks whether every configured PWM channel is safely zero.
+ *
+ * @return true when all requested and applied values are zero.
+ */
+static bool CanProtocol_AreAllPwmChannelsSafe(void)
+{
+    PwmControlDiagnosticSnapshot snapshot;
+    PwmControlChannel channel;
+
+    if (!PwmControl_GetDiagnosticSnapshot(
+            &snapshot))
+    {
+        return false;
+    }
+
+    for (channel = 0U;
+         channel < snapshot.channel_count;
+         channel++)
+    {
+        if ((snapshot.requested_percent[channel] != 0U) ||
+            (snapshot.applied_percent[channel] != 0U))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * @brief Converts an internal system state to its stable protocol value.
  *
  * @param state Internal controller state.
@@ -647,8 +677,7 @@ static bool CanProtocol_EnterSafeStandby(void)
         transition_succeeded &&
         (SystemStateMachine_GetState() !=
          SYSTEM_STATE_RUNNING) &&
-        (PwmControl_GetRequestedDutyPercent() == 0U) &&
-        (PwmControl_GetAppliedDutyPercent() == 0U);
+        CanProtocol_AreAllPwmChannelsSafe();
 }
 
 /**

@@ -167,7 +167,7 @@ int main(void)
   else
   {
     (void)UartConsole_Write(
-        "PWM: READY frequency=20kHz\r\n"
+        "PWM: READY channels=4 frequency=20kHz\r\n"
     );
   }
 

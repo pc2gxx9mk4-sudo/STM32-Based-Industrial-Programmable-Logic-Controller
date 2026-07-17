@@ -273,13 +273,33 @@ static uint8_t CanProtocolDiagnostic_GetInvalidToken(void)
  */
 static bool CanProtocolDiagnostic_IsSafeControllerState(void)
 {
-    return
-        (SystemStateMachine_GetState() ==
-         SYSTEM_STATE_STANDBY) &&
-        (PwmControl_GetRequestedDutyPercent() ==
-         0U) &&
-        (PwmControl_GetAppliedDutyPercent() ==
-         0U);
+    PwmControlDiagnosticSnapshot snapshot;
+    PwmControlChannel channel;
+
+    if (SystemStateMachine_GetState() !=
+        SYSTEM_STATE_STANDBY)
+    {
+        return false;
+    }
+
+    if (!PwmControl_GetDiagnosticSnapshot(
+            &snapshot))
+    {
+        return false;
+    }
+
+    for (channel = 0U;
+         channel < snapshot.channel_count;
+         channel++)
+    {
+        if ((snapshot.requested_percent[channel] != 0U) ||
+            (snapshot.applied_percent[channel] != 0U))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**

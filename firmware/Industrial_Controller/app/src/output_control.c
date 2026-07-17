@@ -16,11 +16,11 @@
 #define OUTPUT_CONTROL_ACTIVE_STATE SYSTEM_STATE_RUNNING
 
 #ifndef OUTPUT_ENABLE_Pin
-#error "OUTPUT_ENABLE_Pin is not defined. Configure PC7 in STM32CubeMX."
+#error "OUTPUT_ENABLE_Pin is not defined. Configure OUTPUT_ENABLE in STM32CubeMX."
 #endif
 
 #ifndef OUTPUT_ENABLE_GPIO_Port
-#error "OUTPUT_ENABLE_GPIO_Port is not defined. Configure PC7 in STM32CubeMX."
+#error "OUTPUT_ENABLE_GPIO_Port is not defined. Configure OUTPUT_ENABLE in STM32CubeMX."
 #endif
 
 /**

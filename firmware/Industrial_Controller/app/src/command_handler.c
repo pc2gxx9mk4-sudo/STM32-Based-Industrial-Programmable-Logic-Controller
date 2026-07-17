@@ -10,6 +10,7 @@
 #include "can_protocol_diagnostic.h"
 #include "fault_history.h"
 #include "fault_manager.h"
+#include "output_control.h"
 #include "pwm_control.h"
 #include "system_state_machine.h"
 #include "tim.h"
@@ -29,6 +30,21 @@
  * Valid values are 0 through 100, requiring no more than three digits.
  */
 #define PWM_COMMAND_MAX_DIGITS  3U
+
+/**
+ * @brief GPIO pin index used by the current-board output diagnostic.
+ */
+#define OUTPUT_ENABLE_PIN_INDEX  5U
+
+_Static_assert(
+    PWM_CONTROL_CHANNEL_COUNT == 4U,
+    "UART PWM status format requires four configured channels"
+);
+
+_Static_assert(
+    OUTPUT_ENABLE_Pin == GPIO_PIN_5,
+    "UART output diagnostic requires OUTPUT_ENABLE on pin 5"
+);
 
 /**
  * @brief Last raw loopback result already reported through UART.
@@ -62,6 +78,11 @@ static uint8_t pwm_value_digit_count = 0U;
  * @brief Numeric value accumulated from the current PWM command.
  */
 static uint16_t pwm_value_accumulator = 0U;
+
+/**
+ * @brief PWM channel targeted by manual UART duty commands.
+ */
+static PwmControlChannel selected_pwm_channel = 0U;
 
 /**
  * @brief Prints the controller's current operating state.
@@ -115,7 +136,8 @@ static void CommandHandler_PrintHelp(void)
         "k=CAN raw loopback test, "
         "g=CAN protocol integration test, "
         "a=analog measurement\r\n"
-        "0/1/2/3/4=PWM 0/25/50/75/100%, "
+        "n=select next PWM channel, "
+        "0/1/2/3/4=selected PWM 0/25/50/75/100%, "
         "u0..u100+Enter=arbitrary PWM duty, "
         "v=PWM status\r\n"
     );
@@ -587,22 +609,19 @@ static void CommandHandler_ReportCanProtocolDiagnosticResult(void)
 }
 
 /**
- * @brief Prints PWM software state and TIM1 hardware diagnostics.
+ * @brief Prints all PWM software state and TIM8 hardware diagnostics.
  */
 static void CommandHandler_PrintPwmStatus(void)
 {
-    char output_line[220];
+    PwmControlDiagnosticSnapshot snapshot;
+    char output_line[256];
 
     const bool counter_enabled =
-        (TIM1->CR1 &
+        (TIM8->CR1 &
          TIM_CR1_CEN) != 0U;
 
-    const bool channel_enabled =
-        (TIM1->CCER &
-         TIM_CCER_CC1E) != 0U;
-
     const bool main_output_enabled =
-        (TIM1->BDTR &
+        (TIM8->BDTR &
          TIM_BDTR_MOE) != 0U;
 
     const uint32_t pa8_mode =
@@ -613,18 +632,35 @@ static void CommandHandler_PrintPwmStatus(void)
         GPIOA->AFR[1] &
         0xFU;
 
+    if (!PwmControl_GetDiagnosticSnapshot(
+            &snapshot))
+    {
+        (void)UartConsole_Write(
+            "ERROR: PWM snapshot failed\r\n"
+        );
+
+        return;
+    }
+
     int output_length = snprintf(
         output_line,
         sizeof(output_line),
-        "PWM: ready=%s requested=%u%% "
-        "applied=%u%%\r\n",
-        PwmControl_IsReady() ?
+        "PWM: ready=%s selected=%u channels=%u "
+        "requested=[%u,%u,%u,%u]%% "
+        "applied=[%u,%u,%u,%u]%%\r\n",
+        snapshot.ready ?
             "YES" :
             "NO",
-        (unsigned int)
-            PwmControl_GetRequestedDutyPercent(),
-        (unsigned int)
-            PwmControl_GetAppliedDutyPercent()
+        (unsigned int)selected_pwm_channel,
+        (unsigned int)snapshot.channel_count,
+        (unsigned int)snapshot.requested_percent[0],
+        (unsigned int)snapshot.requested_percent[1],
+        (unsigned int)snapshot.requested_percent[2],
+        (unsigned int)snapshot.requested_percent[3],
+        (unsigned int)snapshot.applied_percent[0],
+        (unsigned int)snapshot.applied_percent[1],
+        (unsigned int)snapshot.applied_percent[2],
+        (unsigned int)snapshot.applied_percent[3]
     );
 
     if ((output_length <= 0) ||
@@ -643,18 +679,21 @@ static void CommandHandler_PrintPwmStatus(void)
     output_length = snprintf(
         output_line,
         sizeof(output_line),
-        "TIM1: CNT=%lu ARR=%lu CCR1=%lu "
-        "CEN=%u CC1E=%u MOE=%u "
-        "PA8_MODE=%lu PA8_AF=%lu\r\n",
-        (unsigned long)TIM1->CNT,
-        (unsigned long)TIM1->ARR,
-        (unsigned long)TIM1->CCR1,
+        "TIM8: CNT=%lu ARR=%lu "
+        "CCR=[%lu,%lu,%lu,%lu] CEN=%u "
+        "CCE=[%u,%u,%u,%u] MOE=%u\r\n",
+        (unsigned long)TIM8->CNT,
+        (unsigned long)TIM8->ARR,
+        (unsigned long)TIM8->CCR1,
+        (unsigned long)TIM8->CCR2,
+        (unsigned long)TIM8->CCR3,
+        (unsigned long)TIM8->CCR4,
         counter_enabled ? 1U : 0U,
-        channel_enabled ? 1U : 0U,
-        main_output_enabled ? 1U : 0U,
-        (unsigned long)pa8_mode,
-        (unsigned long)
-            pa8_alternate_function
+        ((TIM8->CCER & TIM_CCER_CC1E) != 0U) ? 1U : 0U,
+        ((TIM8->CCER & TIM_CCER_CC2E) != 0U) ? 1U : 0U,
+        ((TIM8->CCER & TIM_CCER_CC3E) != 0U) ? 1U : 0U,
+        ((TIM8->CCER & TIM_CCER_CC4E) != 0U) ? 1U : 0U,
+        main_output_enabled ? 1U : 0U
     );
 
     if ((output_length <= 0) ||
@@ -662,13 +701,89 @@ static void CommandHandler_PrintPwmStatus(void)
          sizeof(output_line)))
     {
         (void)UartConsole_Write(
-            "ERROR: TIM1 formatting failed\r\n"
+            "ERROR: TIM8 formatting failed\r\n"
         );
 
         return;
     }
 
     (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "PA8: mode=%lu af=%lu TIM1_clock=%u\r\n",
+        (unsigned long)pa8_mode,
+        (unsigned long)pa8_alternate_function,
+        __HAL_RCC_TIM1_IS_CLK_ENABLED() ? 1U : 0U
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >=
+         sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "ERROR: PA8 formatting failed\r\n"
+        );
+
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "OUTPUT_ENABLE: mode=%lu odr=%u software=%u\r\n",
+        (unsigned long)(
+            (OUTPUT_ENABLE_GPIO_Port->MODER >>
+             (OUTPUT_ENABLE_PIN_INDEX * 2U)) &
+            0x3U
+        ),
+        ((OUTPUT_ENABLE_GPIO_Port->ODR &
+          OUTPUT_ENABLE_Pin) != 0U) ? 1U : 0U,
+        OutputControl_IsEnabled() ? 1U : 0U
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >=
+         sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "ERROR: output-enable formatting failed\r\n"
+        );
+
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+}
+
+/**
+ * @brief Selects the next PWM channel for manual UART commands.
+ */
+static void CommandHandler_SelectNextPwmChannel(void)
+{
+    const uint8_t channel_count =
+        PwmControl_GetChannelCount();
+
+    if (channel_count == 0U)
+    {
+        (void)UartConsole_Write(
+            "RESULT: no PWM channels configured\r\n"
+        );
+
+        return;
+    }
+
+    selected_pwm_channel++;
+
+    if (selected_pwm_channel >= channel_count)
+    {
+        selected_pwm_channel = 0U;
+    }
+
+    CommandHandler_PrintPwmStatus();
 }
 
 /**
@@ -680,7 +795,8 @@ static void CommandHandler_SetPwmDuty(
     uint8_t duty_percent
 )
 {
-    if (!PwmControl_SetDutyPercent(
+    if (!PwmControl_SetChannelDutyPercent(
+            selected_pwm_channel,
             duty_percent))
     {
         (void)UartConsole_Write(
@@ -824,6 +940,8 @@ void CommandHandler_Init(void)
     last_reported_can_protocol_diagnostic_result =
         CAN_PROTOCOL_DIAGNOSTIC_RESULT_NOT_RUN;
 
+    selected_pwm_channel = 0U;
+
     CommandHandler_ResetPwmValueEntry();
 
     CommandHandler_PrintHelp();
@@ -917,6 +1035,11 @@ void CommandHandler_Process(void)
         case 'a':
         case 'A':
             CommandHandler_PrintAnalogMeasurement();
+            break;
+
+        case 'n':
+        case 'N':
+            CommandHandler_SelectNextPwmChannel();
             break;
 
         case '0':
