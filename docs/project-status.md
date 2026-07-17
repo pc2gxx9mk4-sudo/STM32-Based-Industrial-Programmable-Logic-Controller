@@ -5,11 +5,11 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `feature/can-telemetry` |
+| Active branch | `feature/external-can-interface` |
 | Parent integration branch | `integration/io-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration merge | `0dd43c6 merge: complete CAN control lease` |
-| Current milestone | CAN Phase 3 telemetry — host and internal-loopback complete |
+| Current milestone | External CAN interface readiness — documentation frozen |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s |
