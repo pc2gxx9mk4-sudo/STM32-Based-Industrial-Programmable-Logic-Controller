@@ -455,11 +455,73 @@ static void TestLeaseEncoding(void)
     HOST_EXPECT(frame != NULL);
     HOST_EXPECT(frame->data[7] == 1U);
 
-    host_lease_snapshot.remaining_duration_ms = 5000U;
+    host_lease_snapshot.remaining_duration_ms = 10U;
     host_tick_ms = 200U;
     CanTelemetry_Process();
     frame = HostFindLastFrame(CAN_PROTOCOL_STATUS_ID);
+    HOST_EXPECT(frame->data[7] == 1U);
+
+    host_lease_snapshot.remaining_duration_ms = 2541U;
+    host_tick_ms = 300U;
+    CanTelemetry_Process();
+    frame = HostFindLastFrame(CAN_PROTOCOL_STATUS_ID);
     HOST_EXPECT(frame->data[7] == 255U);
+
+    host_lease_snapshot.remaining_duration_ms = 5000U;
+    host_tick_ms = 400U;
+    CanTelemetry_Process();
+    frame = HostFindLastFrame(CAN_PROTOCOL_STATUS_ID);
+    HOST_EXPECT(frame->data[7] == 255U);
+}
+
+static void TestAnalogRangeStates(void)
+{
+    const CanFrame *frame;
+
+    HostResetFakes(0U);
+    host_analog_snapshot.measurement_valid = false;
+    host_analog_snapshot.range_status = ANALOG_RANGE_INITIALIZING;
+    HOST_EXPECT(CanTelemetry_Init());
+    host_tick_ms = 500U;
+    CanTelemetry_Process();
+    CanTelemetry_Process();
+    frame = HostFindLastFrame(CAN_PROTOCOL_ANALOG_ID);
+    HOST_EXPECT(frame != NULL);
+    HOST_EXPECT(
+        frame->data[6] ==
+        CAN_PROTOCOL_ANALOG_RANGE_NOT_VALID
+    );
+    HOST_EXPECT(frame->data[7] == 0U);
+
+    HostResetFakes(0U);
+    host_analog_snapshot.range_status = ANALOG_RANGE_UNDERVOLTAGE;
+    HOST_EXPECT(CanTelemetry_Init());
+    host_tick_ms = 500U;
+    CanTelemetry_Process();
+    CanTelemetry_Process();
+    frame = HostFindLastFrame(CAN_PROTOCOL_ANALOG_ID);
+    HOST_EXPECT(frame->data[6] == CAN_PROTOCOL_ANALOG_RANGE_UNDER);
+    HOST_EXPECT(
+        frame->data[7] ==
+        (CAN_PROTOCOL_ANALOG_MEASUREMENT_VALID |
+         CAN_PROTOCOL_ANALOG_FILTER_INITIALIZED |
+         CAN_PROTOCOL_ANALOG_UNDER_RANGE)
+    );
+
+    HostResetFakes(0U);
+    host_analog_snapshot.range_status = ANALOG_RANGE_OVERVOLTAGE;
+    HOST_EXPECT(CanTelemetry_Init());
+    host_tick_ms = 500U;
+    CanTelemetry_Process();
+    CanTelemetry_Process();
+    frame = HostFindLastFrame(CAN_PROTOCOL_ANALOG_ID);
+    HOST_EXPECT(frame->data[6] == CAN_PROTOCOL_ANALOG_RANGE_OVER);
+    HOST_EXPECT(
+        frame->data[7] ==
+        (CAN_PROTOCOL_ANALOG_MEASUREMENT_VALID |
+         CAN_PROTOCOL_ANALOG_FILTER_INITIALIZED |
+         CAN_PROTOCOL_ANALOG_OVER_RANGE)
+    );
 }
 
 static void TestAnalogAndDiagnosticPayloads(void)
@@ -496,9 +558,24 @@ static void TestAnalogAndDiagnosticPayloads(void)
     );
 
     host_tick_ms = 1000U;
+    const uint32_t frames_before = host_sent_frame_count;
     CanTelemetry_Process();
     CanTelemetry_Process();
     CanTelemetry_Process();
+
+    HOST_EXPECT(host_sent_frame_count == frames_before + 3U);
+    HOST_EXPECT(
+        host_sent_frames[frames_before].id ==
+        CAN_PROTOCOL_STATUS_ID
+    );
+    HOST_EXPECT(
+        host_sent_frames[frames_before + 1U].id ==
+        CAN_PROTOCOL_ANALOG_ID
+    );
+    HOST_EXPECT(
+        host_sent_frames[frames_before + 2U].id ==
+        CAN_PROTOCOL_DIAGNOSTIC_ID
+    );
 
     diagnostic_frame =
         HostFindLastFrame(CAN_PROTOCOL_DIAGNOSTIC_ID);
@@ -509,6 +586,26 @@ static void TestAnalogAndDiagnosticPayloads(void)
     HOST_EXPECT(diagnostic_frame->data[5] == 0xFFU);
     HOST_EXPECT(diagnostic_frame->data[6] == 0xFFU);
     HOST_EXPECT(diagnostic_frame->data[7] == 0xFBU);
+}
+
+static void TestRollingCounterWrap(void)
+{
+    CanTelemetryDiagnostics snapshot;
+    uint32_t index;
+
+    HostResetFakes(0U);
+    HOST_EXPECT(CanTelemetry_Init());
+
+    for (index = 1U; index <= 256U; index++)
+    {
+        host_tick_ms = index * CAN_PROTOCOL_STATUS_PERIOD_MS;
+        CanTelemetry_Process();
+    }
+
+    HOST_EXPECT(CanTelemetry_GetDiagnostics(&snapshot));
+    HOST_EXPECT(snapshot.status_frames_sent == 256U);
+    HOST_EXPECT(snapshot.status_rolling_counter == 0U);
+    HOST_EXPECT(host_sent_frames[255].data[1] == 255U);
 }
 
 static void TestPrioritiesAndPause(void)
@@ -617,6 +714,60 @@ static void TestFaultHistoryAndRetries(void)
     HOST_EXPECT(snapshot.fault_event_queue_depth == 0U);
 }
 
+static void TestFaultEventOrderingAndOverflow(void)
+{
+    CanTelemetryDiagnostics snapshot;
+    uint32_t index;
+
+    HostResetFakes(0U);
+    HOST_EXPECT(CanTelemetry_Init());
+
+    host_fault_history[0].sequence = 1U;
+    host_fault_history[0].timestamp_ms = 10U;
+    host_fault_history[0].fault = FAULT_DIAGNOSTIC_TEST;
+    host_fault_history[0].event_type = FAULT_HISTORY_EVENT_ACTIVATED;
+    host_fault_history[0].state_after_event = SYSTEM_STATE_FAULT;
+    host_fault_history[1].sequence = 2U;
+    host_fault_history[1].timestamp_ms = 20U;
+    host_fault_history[1].fault = FAULT_DIAGNOSTIC_TEST;
+    host_fault_history[1].event_type = FAULT_HISTORY_EVENT_CLEARED;
+    host_fault_history[1].state_after_event = SYSTEM_STATE_STANDBY;
+    host_fault_history_count = 2U;
+
+    CanTelemetry_Process();
+    CanTelemetry_Process();
+    HOST_EXPECT(host_sent_frame_count == 2U);
+    HOST_EXPECT(
+        host_sent_frames[0].data[2] ==
+        CAN_PROTOCOL_EVENT_FAULT_ACTIVATED
+    );
+    HOST_EXPECT(
+        host_sent_frames[1].data[2] ==
+        CAN_PROTOCOL_EVENT_FAULT_CLEARED
+    );
+    HOST_EXPECT(host_sent_frames[0].data[1] == 0U);
+    HOST_EXPECT(host_sent_frames[1].data[1] == 1U);
+
+    HostResetFakes(0U);
+    HOST_EXPECT(CanTelemetry_Init());
+
+    for (index = 0U; index < 12U; index++)
+    {
+        host_fault_history[index].sequence = index + 1U;
+        host_fault_history[index].fault = FAULT_DIAGNOSTIC_TEST;
+        host_fault_history[index].event_type =
+            FAULT_HISTORY_EVENT_ACTIVATED;
+        host_fault_history[index].state_after_event = SYSTEM_STATE_FAULT;
+    }
+    host_fault_history_count = 12U;
+
+    CanTelemetry_Process();
+    HOST_EXPECT(CanTelemetry_GetDiagnostics(&snapshot));
+    HOST_EXPECT(snapshot.fault_events_enqueued == 8U);
+    HOST_EXPECT(snapshot.fault_events_dropped == 4U);
+    HOST_EXPECT(snapshot.fault_event_queue_depth == 7U);
+}
+
 static void TestEventDropAndWatchdog(void)
 {
     CanTelemetryDiagnostics snapshot;
@@ -697,6 +848,10 @@ static void TestLoopbackObservation(void)
     frame.data_length = 7U;
     HOST_EXPECT(CanTelemetry_HandleFrame(&frame));
 
+    frame.data_length = CAN_PROTOCOL_FRAME_LENGTH;
+    frame.data[0] = 0x20U;
+    HOST_EXPECT(CanTelemetry_HandleFrame(&frame));
+
     frame.id = 0x555U;
     HOST_EXPECT(!CanTelemetry_HandleFrame(&frame));
 
@@ -705,7 +860,7 @@ static void TestLoopbackObservation(void)
     HOST_EXPECT(snapshot.analog_frames_received == 1U);
     HOST_EXPECT(snapshot.fault_events_received == 1U);
     HOST_EXPECT(snapshot.diagnostic_frames_received == 1U);
-    HOST_EXPECT(snapshot.malformed_frames_received == 1U);
+    HOST_EXPECT(snapshot.malformed_frames_received == 2U);
 }
 
 static void RunTest(
@@ -729,10 +884,13 @@ int main(void)
     RunTest("dependency_failure", TestDependencyFailure);
     RunTest("initialization_status", TestInitializationAndStatusSchedule);
     RunTest("lease_encoding", TestLeaseEncoding);
+    RunTest("analog_range_states", TestAnalogRangeStates);
     RunTest("analog_diagnostic", TestAnalogAndDiagnosticPayloads);
+    RunTest("rolling_counter_wrap", TestRollingCounterWrap);
     RunTest("priorities_pause", TestPrioritiesAndPause);
     RunTest("tick_wraparound", TestTickWraparound);
     RunTest("fault_retry", TestFaultHistoryAndRetries);
+    RunTest("fault_order_overflow", TestFaultEventOrderingAndOverflow);
     RunTest("event_drop_watchdog", TestEventDropAndWatchdog);
     RunTest("timeout_busoff_event", TestTimeoutAndBusOffEvents);
     RunTest("loopback_observation", TestLoopbackObservation);
