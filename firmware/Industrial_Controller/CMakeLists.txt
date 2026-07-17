@@ -52,6 +52,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/output_control.c
     app/src/pwm_control.c
 
+    app/src/can_control_lease.c
     app/src/can_loopback_diagnostic.c
     app/src/can_protocol.c
     app/src/can_protocol_diagnostic.c

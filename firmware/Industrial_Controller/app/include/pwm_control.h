@@ -38,6 +38,17 @@ void PwmControl_Process(void);
 bool PwmControl_SetDutyPercent(uint8_t duty_percent);
 
 /**
+ * @brief Immediately forces the PWM output and target to the safe zero state.
+ *
+ * This operation bypasses the normal duty ramp. It clears the requested and
+ * applied duty values, writes a zero timer compare value when the PWM channel
+ * is initialized, and resets the ramp timing baseline.
+ *
+ * The function is bounded and does not wait for PwmControl_Process().
+ */
+void PwmControl_ForceSafeOff(void);
+
+/**
  * @brief Returns the currently requested PWM duty cycle.
  *
  * @return Requested duty cycle in percent.

@@ -343,6 +343,24 @@ bool PwmControl_SetDutyPercent(
     return true;
 }
 
+void PwmControl_ForceSafeOff(void)
+{
+    requested_duty_percent = 0U;
+    applied_duty_percent = 0U;
+    last_ramp_update_ms = HAL_GetTick();
+
+    if (!pwm_ready)
+    {
+        return;
+    }
+
+    __HAL_TIM_SET_COMPARE(
+        &PWM_CONTROL_TIMER_HANDLE,
+        PWM_CONTROL_TIMER_CHANNEL,
+        0U
+    );
+}
+
 uint8_t PwmControl_GetRequestedDutyPercent(void)
 {
     return requested_duty_percent;
