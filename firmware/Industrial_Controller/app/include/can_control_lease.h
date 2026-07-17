@@ -59,6 +59,7 @@ typedef struct
     uint32_t renewed_count;
     uint32_t released_count;
     uint32_t expired_count;
+    uint32_t forced_invalidation_count;
     uint32_t rejected_count;
 } CanControlLeaseSnapshot;
 
@@ -114,6 +115,16 @@ CanControlLeaseResult CanControlLease_Release(
     uint8_t client_id,
     uint8_t session_token
 );
+
+/**
+ * @brief Invalidates the active lease for a local communication-safety event.
+ *
+ * This operation does not represent a client release and does not create a
+ * normal command response. It is intended for conditions such as CAN bus off.
+ *
+ * @return true when an active owner was invalidated; otherwise false.
+ */
+bool CanControlLease_ForceInvalidate(void);
 
 /**
  * @brief Updates lease expiration state.

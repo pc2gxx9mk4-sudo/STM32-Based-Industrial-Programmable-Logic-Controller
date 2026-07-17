@@ -35,6 +35,32 @@ typedef struct
 } CanFrame;
 
 /**
+ * @brief Read-only CAN transport and hardware-error diagnostics.
+ */
+typedef struct
+{
+    bool ready;
+
+    uint8_t receive_error_counter;
+    uint8_t transmit_error_counter;
+
+    bool error_warning_active;
+    bool error_passive_active;
+    bool bus_off_active;
+    bool bus_off_observed;
+
+    uint32_t successful_transmissions;
+    uint32_t successful_receptions;
+    uint32_t transmit_mailbox_unavailable;
+    uint32_t transmit_failures;
+    uint32_t receive_failures;
+    uint32_t invalid_transmit_requests;
+    uint32_t error_warning_entries;
+    uint32_t error_passive_entries;
+    uint32_t bus_off_entries;
+} CanServiceDiagnostics;
+
+/**
  * @brief Configures CAN filters and starts the CAN peripheral.
  *
  * MX_CAN1_Init() must already have completed before this function is called.
@@ -70,5 +96,18 @@ bool CanService_TryReceive(CanFrame *frame);
  * @return true if CAN is ready for communication; otherwise false.
  */
 bool CanService_IsReady(void);
+
+/**
+ * @brief Copies CAN transport counters and the current bxCAN error state.
+ *
+ * Reading hardware error registers is owned by CanService. Historical
+ * counters saturate rather than wrapping.
+ *
+ * @param diagnostics Destination for the diagnostic snapshot.
+ * @return true when the snapshot was copied; otherwise false.
+ */
+bool CanService_GetDiagnostics(
+    CanServiceDiagnostics *diagnostics
+);
 
 #endif /* CAN_SERVICE_H */

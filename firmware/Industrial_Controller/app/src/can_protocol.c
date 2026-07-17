@@ -9,7 +9,9 @@
 #include "can_control_lease.h"
 #include "fault_manager.h"
 #include "firmware_version.h"
+#include "output_control.h"
 #include "pwm_control.h"
+#include "reset_diagnostics.h"
 #include "safety_input.h"
 #include "system_state_machine.h"
 
@@ -38,14 +40,6 @@
  */
 #define CAN_PROTOCOL_MAX_PWM_PERCENT          100U
 
-/**
- * @brief Bit positions used in the GET_STATUS response.
- */
-#define CAN_PROTOCOL_STATUS_PWM_READY         (1U << 0U)
-#define CAN_PROTOCOL_STATUS_OUTPUT_PERMITTED  (1U << 1U)
-#define CAN_PROTOCOL_STATUS_CONTROL_ACTIVE    (1U << 2U)
-#define CAN_PROTOCOL_STATUS_ANALOG_VALID      (1U << 3U)
-
 _Static_assert(
     CAN_PROTOCOL_FRAME_LENGTH ==
         CAN_SERVICE_MAX_DATA_LENGTH,
@@ -73,6 +67,15 @@ typedef struct
 
     uint32_t timestamp_ms;
 } CanProtocolDuplicateCache;
+
+/**
+ * @brief State for one wraparound-safe query rate limiter.
+ */
+typedef struct
+{
+    bool accepted_once;
+    uint32_t last_accepted_tick_ms;
+} CanProtocolRateLimiter;
 
 /**
  * @brief Indicates whether protocol initialization completed successfully.
@@ -110,6 +113,18 @@ static uint8_t response_queue_count = 0U;
  * @brief Cache of the most recently completed request and response.
  */
 static CanProtocolDuplicateCache duplicate_cache;
+
+/**
+ * @brief Independent rate limiters for read-only telemetry queries.
+ */
+static CanProtocolRateLimiter get_status_rate_limiter;
+static CanProtocolRateLimiter get_analog_rate_limiter;
+static CanProtocolRateLimiter get_diagnostics_rate_limiter;
+
+/**
+ * @brief Last CAN bus-off entry already handled by the local safety path.
+ */
+static uint32_t last_handled_bus_off_entries = 0U;
 
 /**
  * @brief Increments one counter without allowing unsigned wraparound.
@@ -164,7 +179,7 @@ static bool CanProtocol_AreAllPwmChannelsSafe(void)
  *
  * @return Stable protocol state code.
  */
-static uint8_t CanProtocol_MapSystemState(
+uint8_t CanProtocol_EncodeSystemState(
     SystemState state
 )
 {
@@ -199,7 +214,7 @@ static uint8_t CanProtocol_MapSystemState(
  *
  * @return Stable protocol fault code.
  */
-static uint8_t CanProtocol_MapFault(
+uint8_t CanProtocol_EncodeFault(
     FaultId fault
 )
 {
@@ -229,6 +244,116 @@ static uint8_t CanProtocol_MapFault(
             return
                 CAN_PROTOCOL_FAULT_INTERNAL_UNMAPPED;
     }
+}
+
+uint8_t CanProtocol_EncodeAnalogRange(
+    const AnalogMonitorSnapshot *snapshot
+)
+{
+    if ((snapshot == NULL) ||
+        !snapshot->measurement_valid)
+    {
+        return CAN_PROTOCOL_ANALOG_RANGE_NOT_VALID;
+    }
+
+    switch (snapshot->range_status)
+    {
+        case ANALOG_RANGE_NORMAL:
+            return CAN_PROTOCOL_ANALOG_RANGE_NORMAL;
+
+        case ANALOG_RANGE_UNDERVOLTAGE:
+            return CAN_PROTOCOL_ANALOG_RANGE_UNDER;
+
+        case ANALOG_RANGE_OVERVOLTAGE:
+            return CAN_PROTOCOL_ANALOG_RANGE_OVER;
+
+        case ANALOG_RANGE_INITIALIZING:
+            return CAN_PROTOCOL_ANALOG_RANGE_NOT_VALID;
+
+        default:
+            return CAN_PROTOCOL_ANALOG_RANGE_UNKNOWN;
+    }
+}
+
+uint8_t CanProtocol_EncodeAnalogQuality(
+    const AnalogMonitorSnapshot *snapshot
+)
+{
+    uint8_t quality = 0U;
+
+    if (snapshot == NULL)
+    {
+        return 0U;
+    }
+
+    if (snapshot->measurement_valid)
+    {
+        quality |=
+            CAN_PROTOCOL_ANALOG_MEASUREMENT_VALID |
+            CAN_PROTOCOL_ANALOG_FILTER_INITIALIZED;
+    }
+
+    if (snapshot->range_status ==
+        ANALOG_RANGE_UNDERVOLTAGE)
+    {
+        quality |=
+            CAN_PROTOCOL_ANALOG_UNDER_RANGE;
+    }
+    else if (snapshot->range_status ==
+             ANALOG_RANGE_OVERVOLTAGE)
+    {
+        quality |=
+            CAN_PROTOCOL_ANALOG_OVER_RANGE;
+    }
+
+    return quality;
+}
+
+/**
+ * @brief Saturates a 32-bit diagnostic counter to its 16-bit wire field.
+ */
+static uint16_t CanProtocol_SaturateUint16(
+    uint32_t value
+)
+{
+    if (value > UINT16_MAX)
+    {
+        return UINT16_MAX;
+    }
+
+    return (uint16_t)value;
+}
+
+/**
+ * @brief Attempts to accept one request through a minimum-interval limiter.
+ */
+static bool CanProtocol_RateLimiterTryAccept(
+    CanProtocolRateLimiter *rate_limiter,
+    uint32_t minimum_interval_ms
+)
+{
+    const uint32_t current_tick_ms =
+        HAL_GetTick();
+
+    if (rate_limiter == NULL)
+    {
+        return false;
+    }
+
+    if (rate_limiter->accepted_once &&
+        ((uint32_t)(
+            current_tick_ms -
+            rate_limiter->last_accepted_tick_ms
+        ) < minimum_interval_ms))
+    {
+        return false;
+    }
+
+    rate_limiter->accepted_once = true;
+    rate_limiter->last_accepted_tick_ms =
+        current_tick_ms;
+
+    return true;
 }
 
 /**
@@ -980,7 +1105,7 @@ static CanProtocolResult CanProtocol_HandleRun(
     }
 
     response->data[5] =
-        CanProtocol_MapSystemState(
+        CanProtocol_EncodeSystemState(
             SystemStateMachine_GetState()
         );
 
@@ -1046,7 +1171,7 @@ static CanProtocolResult CanProtocol_HandleStandby(
     }
 
     response->data[5] =
-        CanProtocol_MapSystemState(
+        CanProtocol_EncodeSystemState(
             SystemStateMachine_GetState()
         );
 
@@ -1097,12 +1222,12 @@ static CanProtocolResult CanProtocol_HandleClearFault(
     }
 
     response->data[5] =
-        CanProtocol_MapSystemState(
+        CanProtocol_EncodeSystemState(
             SystemStateMachine_GetState()
         );
 
     response->data[6] =
-        CanProtocol_MapFault(
+        CanProtocol_EncodeFault(
             FaultManager_GetActiveFault()
         );
 
@@ -1183,10 +1308,11 @@ static CanProtocolResult CanProtocol_HandleSetPwmDuty(
 /**
  * @brief Builds the status flags returned by GET_STATUS.
  */
-static uint8_t CanProtocol_GetStatusFlags(void)
+uint8_t CanProtocol_GetStatusFlags(void)
 {
     AnalogMonitorSnapshot analog_snapshot;
     CanControlLeaseSnapshot lease_snapshot;
+    CanServiceDiagnostics service_diagnostics;
     uint8_t status_flags = 0U;
 
     if (PwmControl_IsReady())
@@ -1195,13 +1321,10 @@ static uint8_t CanProtocol_GetStatusFlags(void)
             CAN_PROTOCOL_STATUS_PWM_READY;
     }
 
-    if (PwmControl_IsReady() &&
-        (SystemStateMachine_GetState() ==
-         SYSTEM_STATE_RUNNING) &&
-        !FaultManager_IsActive())
+    if (OutputControl_IsEnabled())
     {
         status_flags |=
-            CAN_PROTOCOL_STATUS_OUTPUT_PERMITTED;
+            CAN_PROTOCOL_STATUS_OUTPUT_ENABLED;
     }
 
     if (CanControlLease_GetSnapshot(
@@ -1218,6 +1341,36 @@ static uint8_t CanProtocol_GetStatusFlags(void)
     {
         status_flags |=
             CAN_PROTOCOL_STATUS_ANALOG_VALID;
+    }
+
+    if (CanService_GetDiagnostics(
+            &service_diagnostics))
+    {
+        if (service_diagnostics.error_warning_active)
+        {
+            status_flags |=
+                CAN_PROTOCOL_STATUS_CAN_WARNING;
+        }
+
+        if (service_diagnostics.error_passive_active)
+        {
+            status_flags |=
+                CAN_PROTOCOL_STATUS_CAN_PASSIVE;
+        }
+
+        if (service_diagnostics.bus_off_active ||
+            service_diagnostics.bus_off_observed)
+        {
+            status_flags |=
+                CAN_PROTOCOL_STATUS_CAN_BUS_OFF;
+        }
+    }
+
+    if (ResetDiagnostics_GetCause() ==
+        RESET_CAUSE_INDEPENDENT_WATCHDOG)
+    {
+        status_flags |=
+            CAN_PROTOCOL_STATUS_WATCHDOG_RESET;
     }
 
     return status_flags;
@@ -1240,13 +1393,20 @@ static CanProtocolResult CanProtocol_HandleGetStatus(
             CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO;
     }
 
+    if (!CanProtocol_RateLimiterTryAccept(
+            &get_status_rate_limiter,
+            CAN_PROTOCOL_GET_STATUS_INTERVAL_MS))
+    {
+        return CAN_PROTOCOL_RESULT_RATE_LIMITED;
+    }
+
     response->data[5] =
-        CanProtocol_MapSystemState(
+        CanProtocol_EncodeSystemState(
             SystemStateMachine_GetState()
         );
 
     response->data[6] =
-        CanProtocol_MapFault(
+        CanProtocol_EncodeFault(
             FaultManager_GetActiveFault()
         );
 
@@ -1255,6 +1415,175 @@ static CanProtocolResult CanProtocol_HandleGetStatus(
 
     return
         CAN_PROTOCOL_RESULT_OK;
+}
+
+/**
+ * @brief Handles a rate-limited GET_ANALOG request.
+ */
+static CanProtocolResult CanProtocol_HandleGetAnalog(
+    const CanFrame *request,
+    CanFrame *response
+)
+{
+    AnalogMonitorSnapshot analog_snapshot;
+    uint16_t voltage_mv;
+
+    if (!CanProtocol_AreBytesZero(
+            request,
+            4U,
+            7U))
+    {
+        return CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO;
+    }
+
+    if (!CanProtocol_RateLimiterTryAccept(
+            &get_analog_rate_limiter,
+            CAN_PROTOCOL_GET_ANALOG_INTERVAL_MS))
+    {
+        return CAN_PROTOCOL_RESULT_RATE_LIMITED;
+    }
+
+    if (!AnalogMonitor_GetSnapshot(
+            &analog_snapshot))
+    {
+        return CAN_PROTOCOL_RESULT_NOT_READY;
+    }
+
+    voltage_mv =
+        CanProtocol_SaturateUint16(
+            analog_snapshot.voltage_mv
+        );
+
+    CanProtocol_WriteUint16LittleEndian(
+        voltage_mv,
+        &response->data[5],
+        &response->data[6]
+    );
+
+    response->data[7] =
+        CanProtocol_EncodeAnalogQuality(
+            &analog_snapshot
+        );
+
+    return CAN_PROTOCOL_RESULT_OK;
+}
+
+/**
+ * @brief Handles one exact, rate-limited diagnostic page request.
+ */
+static CanProtocolResult CanProtocol_HandleGetDiagnostics(
+    const CanFrame *request,
+    CanFrame *response
+)
+{
+    CanServiceDiagnostics service_diagnostics;
+    uint32_t page_value = 0U;
+    const uint8_t page = request->data[4];
+
+    if (!CanProtocol_AreBytesZero(
+            request,
+            5U,
+            7U))
+    {
+        return CAN_PROTOCOL_RESULT_RESERVED_FIELD_NONZERO;
+    }
+
+    if (page >=
+        (uint8_t)CAN_PROTOCOL_DIAGNOSTIC_PAGE_COUNT)
+    {
+        return CAN_PROTOCOL_RESULT_INVALID_PARAMETER;
+    }
+
+    if (!CanProtocol_RateLimiterTryAccept(
+            &get_diagnostics_rate_limiter,
+            CAN_PROTOCOL_GET_DIAGNOSTICS_INTERVAL_MS))
+    {
+        return CAN_PROTOCOL_RESULT_RATE_LIMITED;
+    }
+
+    if (!CanService_GetDiagnostics(
+            &service_diagnostics))
+    {
+        return CAN_PROTOCOL_RESULT_NOT_READY;
+    }
+
+    response->data[5] = page;
+
+    switch ((CanProtocolDiagnosticPage)page)
+    {
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_RECEIVED_REQUESTS:
+            page_value = protocol_diagnostics.received_requests;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_ACCEPTED_REQUESTS:
+            page_value = protocol_diagnostics.accepted_requests;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_REJECTED_REQUESTS:
+            page_value = protocol_diagnostics.rejected_requests;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_DUPLICATE_REQUESTS:
+            page_value = protocol_diagnostics.duplicate_requests;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_DUPLICATE_CONFLICTS:
+            page_value = protocol_diagnostics.duplicate_conflicts;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_RESPONSE_TX_FAILURES:
+            page_value = protocol_diagnostics.response_transmit_failures;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_COMMUNICATION_TIMEOUTS:
+            page_value = protocol_diagnostics.communication_timeouts;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_INTERNAL_ERRORS:
+            page_value = protocol_diagnostics.internal_errors;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_CAN_TX_SUCCESS:
+            page_value = service_diagnostics.successful_transmissions;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_CAN_RX_SUCCESS:
+            page_value = service_diagnostics.successful_receptions;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_CAN_TX_MAILBOX_BUSY:
+            page_value = service_diagnostics.transmit_mailbox_unavailable;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_CAN_TX_FAILURES:
+            page_value = service_diagnostics.transmit_failures;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_CAN_RX_FAILURES:
+            page_value = service_diagnostics.receive_failures;
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_CAN_ERROR_COUNTERS:
+            response->data[6] =
+                service_diagnostics.receive_error_counter;
+
+            response->data[7] =
+                service_diagnostics.transmit_error_counter;
+
+            return CAN_PROTOCOL_RESULT_OK;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_PAGE_COUNT:
+        default:
+            return CAN_PROTOCOL_RESULT_INVALID_PARAMETER;
+    }
+
+    CanProtocol_WriteUint16LittleEndian(
+        CanProtocol_SaturateUint16(page_value),
+        &response->data[6],
+        &response->data[7]
+    );
+
+    return CAN_PROTOCOL_RESULT_OK;
 }
 
 /**
@@ -1330,6 +1659,20 @@ static CanProtocolResult CanProtocol_DispatchCommand(
                     response
                 );
 
+        case CAN_PROTOCOL_COMMAND_GET_ANALOG:
+            return
+                CanProtocol_HandleGetAnalog(
+                    request,
+                    response
+                );
+
+        case CAN_PROTOCOL_COMMAND_GET_DIAGNOSTICS:
+            return
+                CanProtocol_HandleGetDiagnostics(
+                    request,
+                    response
+                );
+
         default:
             return
                 CAN_PROTOCOL_RESULT_UNSUPPORTED_COMMAND;
@@ -1358,9 +1701,28 @@ bool CanProtocol_Init(void)
         sizeof(duplicate_cache)
     );
 
+    memset(
+        &get_status_rate_limiter,
+        0,
+        sizeof(get_status_rate_limiter)
+    );
+
+    memset(
+        &get_analog_rate_limiter,
+        0,
+        sizeof(get_analog_rate_limiter)
+    );
+
+    memset(
+        &get_diagnostics_rate_limiter,
+        0,
+        sizeof(get_diagnostics_rate_limiter)
+    );
+
     response_queue_head = 0U;
     response_queue_tail = 0U;
     response_queue_count = 0U;
+    last_handled_bus_off_entries = 0U;
 
     if (!CanService_IsReady())
     {
@@ -1568,6 +1930,9 @@ bool CanProtocol_HandleFrame(
 
 void CanProtocol_Process(void)
 {
+    CanControlLeaseSnapshot lease_snapshot;
+    CanServiceDiagnostics service_diagnostics;
+
     if (!protocol_ready)
     {
         return;
@@ -1595,6 +1960,38 @@ void CanProtocol_Process(void)
             &protocol_diagnostics
                 .communication_timeouts
         );
+    }
+
+    /*
+     * A newly observed CAN bus-off event invalidates remote control locally.
+     * The safe action does not wait for telemetry or CAN recovery.
+     */
+    if (CanService_GetDiagnostics(
+            &service_diagnostics) &&
+        (service_diagnostics.bus_off_entries !=
+         last_handled_bus_off_entries))
+    {
+        last_handled_bus_off_entries =
+            service_diagnostics.bus_off_entries;
+
+        if (CanControlLease_GetSnapshot(
+                &lease_snapshot) &&
+            lease_snapshot.active)
+        {
+            if (!CanControlLease_ForceInvalidate())
+            {
+                CanProtocol_IncrementCounter(
+                    &protocol_diagnostics.internal_errors
+                );
+            }
+
+            if (!CanProtocol_EnterSafeStandby())
+            {
+                CanProtocol_IncrementCounter(
+                    &protocol_diagnostics.internal_errors
+                );
+            }
+        }
     }
 
     if (response_queue_count == 0U)
@@ -1645,6 +2042,11 @@ void CanProtocol_Process(void)
 bool CanProtocol_IsReady(void)
 {
     return protocol_ready;
+}
+
+bool CanProtocol_HasPendingResponses(void)
+{
+    return response_queue_count > 0U;
 }
 
 bool CanProtocol_GetDiagnostics(

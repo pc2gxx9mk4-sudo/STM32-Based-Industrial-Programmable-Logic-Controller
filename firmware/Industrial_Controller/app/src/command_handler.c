@@ -8,6 +8,8 @@
 #include "analog_monitor.h"
 #include "can_loopback_diagnostic.h"
 #include "can_protocol_diagnostic.h"
+#include "can_service.h"
+#include "can_telemetry.h"
 #include "fault_history.h"
 #include "fault_manager.h"
 #include "output_control.h"
@@ -135,7 +137,8 @@ static void CommandHandler_PrintHelp(void)
         "w=watchdog reset, "
         "k=CAN raw loopback test, "
         "g=CAN protocol integration test, "
-        "a=analog measurement\r\n"
+        "a=analog measurement, "
+        "t=CAN telemetry status\r\n"
         "n=select next PWM channel, "
         "0/1/2/3/4=selected PWM 0/25/50/75/100%, "
         "u0..u100+Enter=arbitrary PWM duty, "
@@ -374,6 +377,194 @@ static void CommandHandler_PrintAnalogMeasurement(void)
     }
 
     (void)UartConsole_Write(output_line);
+}
+
+/**
+ * @brief Prints one last-observed telemetry frame when available.
+ */
+static void CommandHandler_PrintTelemetryFrame(
+    const char *label,
+    const CanFrame *frame
+)
+{
+    char output_line[180];
+    int output_length;
+
+    if ((label == NULL) ||
+        (frame == NULL))
+    {
+        return;
+    }
+
+    if (frame->data_length !=
+        CAN_SERVICE_MAX_DATA_LENGTH)
+    {
+        output_length = snprintf(
+            output_line,
+            sizeof(output_line),
+            "CAN_TELEMETRY_LAST_%s: UNAVAILABLE\r\n",
+            label
+        );
+    }
+    else
+    {
+        output_length = snprintf(
+            output_line,
+            sizeof(output_line),
+            "CAN_TELEMETRY_LAST_%s: id=0x%03lX "
+            "data=%02X %02X %02X %02X %02X %02X %02X %02X\r\n",
+            label,
+            (unsigned long)frame->id,
+            (unsigned int)frame->data[0],
+            (unsigned int)frame->data[1],
+            (unsigned int)frame->data[2],
+            (unsigned int)frame->data[3],
+            (unsigned int)frame->data[4],
+            (unsigned int)frame->data[5],
+            (unsigned int)frame->data[6],
+            (unsigned int)frame->data[7]
+        );
+    }
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >=
+         sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "CAN_TELEMETRY: FRAME FORMAT ERROR\r\n"
+        );
+
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+}
+
+/**
+ * @brief Prints read-only CAN telemetry and transport diagnostics.
+ */
+static void CommandHandler_PrintCanTelemetry(void)
+{
+    CanServiceDiagnostics service_diagnostics;
+    CanTelemetryDiagnostics telemetry_snapshot;
+    char output_line[320];
+    int output_length;
+
+    if (!CanTelemetry_GetDiagnostics(
+            &telemetry_snapshot) ||
+        !CanService_GetDiagnostics(
+            &service_diagnostics))
+    {
+        (void)UartConsole_Write(
+            "CAN_TELEMETRY: SNAPSHOT UNAVAILABLE\r\n"
+        );
+
+        return;
+    }
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "CAN_TELEMETRY: ready=%s "
+        "tx_status=%lu/%lu tx_analog=%lu/%lu "
+        "tx_diag=%lu/%lu events=%lu/%lu/%lu queue=%u\r\n",
+        telemetry_snapshot.initialized ? "YES" : "NO",
+        (unsigned long)telemetry_snapshot.status_frames_sent,
+        (unsigned long)telemetry_snapshot.status_frames_skipped,
+        (unsigned long)telemetry_snapshot.analog_frames_sent,
+        (unsigned long)telemetry_snapshot.analog_frames_skipped,
+        (unsigned long)telemetry_snapshot.diagnostic_frames_sent,
+        (unsigned long)telemetry_snapshot.diagnostic_frames_skipped,
+        (unsigned long)telemetry_snapshot.fault_events_enqueued,
+        (unsigned long)telemetry_snapshot.fault_events_sent,
+        (unsigned long)telemetry_snapshot.fault_events_dropped,
+        (unsigned int)telemetry_snapshot.fault_event_queue_depth
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >=
+         sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "CAN_TELEMETRY: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "CAN_TELEMETRY_RX: status=%lu analog=%lu fault=%lu "
+        "diagnostic=%lu malformed=%lu retries=%lu\r\n",
+        (unsigned long)telemetry_snapshot.status_frames_received,
+        (unsigned long)telemetry_snapshot.analog_frames_received,
+        (unsigned long)telemetry_snapshot.fault_events_received,
+        (unsigned long)telemetry_snapshot.diagnostic_frames_received,
+        (unsigned long)telemetry_snapshot.malformed_frames_received,
+        (unsigned long)telemetry_snapshot.fault_event_retries
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >=
+         sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "CAN_TELEMETRY: RX FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "CAN_HW: ready=%s REC=%u TEC=%u warning=%u passive=%u "
+        "bus_off=%u observed=%u tx=%lu rx=%lu busy=%lu tx_fail=%lu rx_fail=%lu\r\n",
+        service_diagnostics.ready ? "YES" : "NO",
+        (unsigned int)service_diagnostics.receive_error_counter,
+        (unsigned int)service_diagnostics.transmit_error_counter,
+        service_diagnostics.error_warning_active ? 1U : 0U,
+        service_diagnostics.error_passive_active ? 1U : 0U,
+        service_diagnostics.bus_off_active ? 1U : 0U,
+        service_diagnostics.bus_off_observed ? 1U : 0U,
+        (unsigned long)service_diagnostics.successful_transmissions,
+        (unsigned long)service_diagnostics.successful_receptions,
+        (unsigned long)service_diagnostics.transmit_mailbox_unavailable,
+        (unsigned long)service_diagnostics.transmit_failures,
+        (unsigned long)service_diagnostics.receive_failures
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >=
+         sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "CAN_TELEMETRY: HW FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    CommandHandler_PrintTelemetryFrame(
+        "STATUS",
+        &telemetry_snapshot.last_status_frame
+    );
+    CommandHandler_PrintTelemetryFrame(
+        "ANALOG",
+        &telemetry_snapshot.last_analog_frame
+    );
+    CommandHandler_PrintTelemetryFrame(
+        "DIAGNOSTIC",
+        &telemetry_snapshot.last_diagnostic_frame
+    );
+    CommandHandler_PrintTelemetryFrame(
+        "FAULT",
+        &telemetry_snapshot.last_fault_event_frame
+    );
 }
 
 /**
@@ -1035,6 +1226,11 @@ void CommandHandler_Process(void)
         case 'a':
         case 'A':
             CommandHandler_PrintAnalogMeasurement();
+            break;
+
+        case 't':
+        case 'T':
+            CommandHandler_PrintCanTelemetry();
             break;
 
         case 'n':

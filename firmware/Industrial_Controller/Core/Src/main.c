@@ -34,6 +34,7 @@
 #include "can_protocol.h"
 #include "can_protocol_diagnostic.h"
 #include "can_service.h"
+#include "can_telemetry.h"
 #include "command_handler.h"
 #include "fault_history.h"
 #include "fault_manager.h"
@@ -94,6 +95,7 @@ int main(void)
   bool can_protocol_diagnostic_ready;
   bool can_service_ready;
   bool can_protocol_ready = false;
+  bool can_telemetry_ready = false;
   bool can_dispatcher_ready = false;
 
   /*
@@ -224,11 +226,31 @@ int main(void)
       );
     }
 
+    if (can_protocol_ready)
+    {
+      can_telemetry_ready =
+          CanTelemetry_Init();
+
+      if (can_telemetry_ready)
+      {
+        (void)UartConsole_Write(
+            "CAN_TELEMETRY: READY status=100ms analog=500ms diagnostic=1000ms\r\n"
+        );
+      }
+      else
+      {
+        (void)UartConsole_Write(
+            "CAN_TELEMETRY: INIT FAILED\r\n"
+        );
+      }
+    }
+
     /*
      * The dispatcher becomes the sole CAN receive owner only after every
      * registered frame handler completed initialization.
      */
     if (can_protocol_ready &&
+        can_telemetry_ready &&
         can_loopback_diagnostic_ready &&
         can_protocol_diagnostic_ready)
     {
@@ -323,6 +345,11 @@ int main(void)
      * Process one queued protocol response and future protocol timers.
      */
     CanProtocol_Process();
+
+    /*
+     * Publish at most one best-effort telemetry frame after command responses.
+     */
+    CanTelemetry_Process();
 
     /*
      * Process UART diagnostic commands and report completed diagnostics.

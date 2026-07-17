@@ -55,6 +55,7 @@ typedef struct
     uint32_t renewed_count;
     uint32_t released_count;
     uint32_t expired_count;
+    uint32_t forced_invalidation_count;
     uint32_t rejected_count;
 } CanControlLeaseState;
 
@@ -422,6 +423,25 @@ CanControlLeaseResult CanControlLease_Release(
         CAN_CONTROL_LEASE_RESULT_OK;
 }
 
+bool CanControlLease_ForceInvalidate(void)
+{
+    CanControlLease_UpdateExpiration();
+
+    if (!lease_state.initialized ||
+        !lease_state.active)
+    {
+        return false;
+    }
+
+    CanControlLease_ClearOwnership();
+
+    CanControlLease_IncrementCounter(
+        &lease_state.forced_invalidation_count
+    );
+
+    return true;
+}
+
 void CanControlLease_Process(void)
 {
     CanControlLease_UpdateExpiration();
@@ -530,6 +550,9 @@ bool CanControlLease_GetSnapshot(
 
     snapshot->expired_count =
         lease_state.expired_count;
+
+    snapshot->forced_invalidation_count =
+        lease_state.forced_invalidation_count;
 
     snapshot->rejected_count =
         lease_state.rejected_count;
