@@ -175,3 +175,10 @@ bus.
 **PASS for the frozen software/current-PA0 scope.** Future channel-one
 acquisition and industrial electrical behavior remain explicitly outside this
 result.
+
+## Integration Regression
+
+The feature was merged with `--no-ff` into `integration/io-platform` at
+`f1ae235`. On the merged tree, all 11 host executables passed again and a second
+clean ARM build completed with the same 3,928-byte RAM and 63,296-byte Flash
+usage. No merge conflict occurred. `main` was not modified.

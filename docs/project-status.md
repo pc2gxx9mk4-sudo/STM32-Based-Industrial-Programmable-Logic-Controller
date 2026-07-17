@@ -5,11 +5,11 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `feature/analog-input-platform` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/digital-output-bank` |
+| Completed feature branch | `feature/analog-input-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `bf26f96 docs: record digital output integration` |
+| Integration tip | `f1ae235 merge: integrate industrial analog input platform` |
 | Current milestone | Industrial analog input platform — software/current-PA0 scope complete |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
@@ -72,6 +72,10 @@ architecture remains a schematic review gate.
 
 Detailed evidence is in
 `docs/test-results/analog-input-platform-2026-07-17.md`.
+
+The preserved feature history was merged with `--no-ff` into
+`integration/io-platform` at `f1ae235`. The merged tree then passed all 11 host
+executables and another warning-free clean ARM build. `main` remains unchanged.
 
 The cooperative bare-metal execution model remains approved. FreeRTOS is not
 planned unless a formal review meets the triggers in

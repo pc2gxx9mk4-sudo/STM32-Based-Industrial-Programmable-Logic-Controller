@@ -68,8 +68,9 @@ available.
 
 ## Milestone C: Industrial I/O
 
-Status: THIRD MODULE SOFTWARE SCOPE COMPLETE on
-`feature/analog-input-platform`. The first module
+Status: THIRD MODULE SOFTWARE SCOPE COMPLETE and integrated at `f1ae235`.
+The preserved `feature/analog-input-platform` branch retains the layered
+history. The first module
 was integrated at `1ed51a3`; the preserved
 `feature/digital-input-bank` branch records the layered feature history. The
 module separates a host-tested four-channel debounce/validity bank from the
