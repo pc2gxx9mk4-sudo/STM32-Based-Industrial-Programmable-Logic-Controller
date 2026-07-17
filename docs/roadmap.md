@@ -103,6 +103,9 @@ validation remains HIL REQUIRED.
 
 ## Milestone D: RS-485 and Modbus RTU
 
+Status: ACTIVE on `feature/rs485-modbus-rtu`. The initial frozen scope is a
+read-only server so a second remote-control path cannot bypass CAN ownership.
+
 - Freeze USART and DE/RE pin allocation
 - Define frame timing and CRC ownership
 - Define the register map and exception responses

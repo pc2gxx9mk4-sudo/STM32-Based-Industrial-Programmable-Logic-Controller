@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/rs485-modbus-rtu` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/analog-input-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration tip | `f1ae235 merge: integrate industrial analog input platform` |
-| Current milestone | Industrial analog input platform — software/current-PA0 scope complete |
+| Current milestone | RS-485 / Modbus RTU — requirements/design freeze |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
