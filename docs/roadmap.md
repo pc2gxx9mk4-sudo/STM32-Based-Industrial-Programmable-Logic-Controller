@@ -68,6 +68,11 @@ available.
 
 ## Milestone C: Industrial I/O
 
+Status: ACTIVE on `feature/digital-input-bank`. The first module separates a
+host-testable four-channel debounce/validity bank from the current PC13 adapter,
+freezes the future PC0–PC3 profile, and plans an isolated ISO1212-based 24 V
+front end without modifying CubeMX before hardware exists.
+
 - Protected 24 V digital inputs
 - Debounce and filtering
 - Dedicated interlock semantics

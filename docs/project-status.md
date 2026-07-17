@@ -5,11 +5,11 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `feature/external-can-interface` |
+| Active branch | `feature/digital-input-bank` |
 | Parent integration branch | `integration/io-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Parent integration tip | `6fafaf5 merge: integrate CAN telemetry` |
-| Current milestone | External CAN interface readiness — software verified, HIL pending |
+| Current milestone | Four-channel digital input bank — documentation frozen |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
