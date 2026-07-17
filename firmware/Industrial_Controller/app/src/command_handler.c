@@ -11,6 +11,7 @@
 #include "can_service.h"
 #include "can_telemetry.h"
 #include "digital_input_bank.h"
+#include "digital_output_bank.h"
 #include "fault_history.h"
 #include "fault_manager.h"
 #include "output_control.h"
@@ -140,7 +141,8 @@ static void CommandHandler_PrintHelp(void)
         "g=CAN protocol integration test, "
         "a=analog measurement, "
         "t=CAN telemetry status, "
-        "i=digital inputs\r\n"
+        "i=digital inputs, "
+        "o=digital outputs\r\n"
         "n=select next PWM channel, "
         "0/1/2/3/4=selected PWM 0/25/50/75/100%, "
         "u0..u100+Enter=arbitrary PWM duty, "
@@ -467,6 +469,119 @@ static void CommandHandler_PrintDigitalInputs(void)
         {
             (void)UartConsole_Write(
                 "DIGITAL_INPUTS: CHANNEL FORMAT ERROR\r\n"
+            );
+            return;
+        }
+
+        (void)UartConsole_Write(output_line);
+    }
+}
+
+/**
+ * @brief Prints the read-only digital output bank snapshot.
+ */
+static void CommandHandler_PrintDigitalOutputs(void)
+{
+    DigitalOutputBankSnapshot snapshot;
+    char output_line[220];
+    uint8_t requested_mask = 0U;
+    uint8_t applied_mask = 0U;
+    uint8_t channel;
+    int output_length;
+
+    if (!DigitalOutputBank_GetSnapshot(&snapshot))
+    {
+        (void)UartConsole_Write(
+            "DIGITAL_OUTPUTS: SNAPSHOT UNAVAILABLE\r\n"
+        );
+        return;
+    }
+
+    for (channel = 0U;
+         channel < snapshot.channel_count;
+         channel++)
+    {
+        if (snapshot.requested[channel])
+        {
+            requested_mask |= (uint8_t)(1U << channel);
+        }
+
+        if (snapshot.applied[channel])
+        {
+            applied_mask |= (uint8_t)(1U << channel);
+        }
+    }
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "DIGITAL_OUTPUTS: ready=%s count=%u enabled=%u "
+        "requested_mask=0x%02X applied_mask=0x%02X\r\n",
+        snapshot.ready ? "YES" : "NO",
+        (unsigned int)snapshot.channel_count,
+        snapshot.driver_enabled ? 1U : 0U,
+        (unsigned int)requested_mask,
+        (unsigned int)applied_mask
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "DIGITAL_OUTPUTS: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "DIGITAL_OUTPUT_FAULT: supported=%s valid=%u active=%u "
+        "safe_offs=%lu reason=%s\r\n",
+        snapshot.fault_monitor_supported ? "YES" : "NO",
+        snapshot.fault_sample_valid ? 1U : 0U,
+        snapshot.driver_fault_active ? 1U : 0U,
+        (unsigned long)snapshot.safe_off_count,
+        DigitalOutputBank_SafeOffReasonToString(
+            snapshot.last_safe_off_reason
+        )
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "DIGITAL_OUTPUTS: FAULT FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    for (channel = 0U;
+         channel < snapshot.channel_count;
+         channel++)
+    {
+        output_length = snprintf(
+            output_line,
+            sizeof(output_line),
+            "DO%u: requested=%u applied=%u on=%lu off=%lu "
+            "failures=%lu\r\n",
+            (unsigned int)channel,
+            snapshot.requested[channel] ? 1U : 0U,
+            snapshot.applied[channel] ? 1U : 0U,
+            (unsigned long)snapshot.activation_count[channel],
+            (unsigned long)snapshot.deactivation_count[channel],
+            (unsigned long)snapshot.write_failure_count[channel]
+        );
+
+        if ((output_length <= 0) ||
+            ((size_t)output_length >= sizeof(output_line)))
+        {
+            (void)UartConsole_Write(
+                "DIGITAL_OUTPUTS: CHANNEL FORMAT ERROR\r\n"
             );
             return;
         }
@@ -1364,6 +1479,11 @@ void CommandHandler_Process(void)
         case 'i':
         case 'I':
             CommandHandler_PrintDigitalInputs();
+            break;
+
+        case 'o':
+        case 'O':
+            CommandHandler_PrintDigitalOutputs();
             break;
 
         case 'n':

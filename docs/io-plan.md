@@ -127,8 +127,10 @@ only PC13/B1 and does not configure or read PC0–PC3.
 
 | Function | Peripheral | Pin | Status | Notes |
 |---|---|---:|---|---|
-| Low-side output 1 | GPIO output | PB6 | ALLOCATED | External protected driver required |
-| Low-side output 2 | GPIO output | PB7 | ALLOCATED | External protected driver required |
+| Low-side driver fault | GPIO EXTI input | PB4 | ALLOCATED | DRV8803 common active-low nFAULT; future profile only |
+| Low-side driver disable | GPIO output | PB5 | ALLOCATED | DRV8803 nENBL; external pull-up makes reset state disabled |
+| Low-side output 1 | GPIO output | PB6 | ALLOCATED | DRV8803 IN1; external pull-down |
+| Low-side output 2 | GPIO output | PB7 | ALLOCATED | DRV8803 IN2; external pull-down |
 | PWM 0 | TIM8_CH1 | PC6 | ALLOCATED | Bank A, shared frequency |
 | PWM 1 | TIM8_CH2 | PC7 | ALLOCATED | Bank A, shared frequency |
 | PWM 2 | TIM8_CH3 | PC8 | ALLOCATED | Bank A, shared frequency |
@@ -147,8 +149,11 @@ polarity, filter, pulls, source circuitry, and timer lock behavior require a
 separate output-driver review.
 
 PB6 and PB7 are timer-capable pins, but the baseline uses them as static
-protected digital outputs. Optional TIM4 PWM operation is deferred until the
-external low-side driver bandwidth and thermal behavior are known.
+protected digital outputs. PB5 is the global active-low driver enable on the
+future PCB; its external pull-up keeps the driver disabled across reset. PB4
+captures the common active-low fault with a minimal EXTI latch. Optional TIM4
+PWM operation is deferred until the external low-side driver bandwidth and
+thermal behavior are known.
 
 ### Communication and debug
 
@@ -217,8 +222,8 @@ consuming the TIM8 PC8/PC9 PWM pins and reduces LQFP64 routing pressure.
 | PB1 | Spare | ADC/TIM complementary-output reserve |
 | PB2 | Boot-sensitive spare | Keep clear until boot review |
 | PB3 | SWO | TIM2_CH2/SPI alternatives unavailable |
-| PB4 | Spare | TIM3_CH1 reserve |
-| PB5 | Spare; current-board OUTPUT_ENABLE | TIM3_CH2 reserve on custom PCB |
+| PB4 | Low-side driver nFAULT | EXTI input; TIM3_CH1 unavailable |
+| PB5 | Low-side driver nENBL; current-board OUTPUT_ENABLE | Different board-profile polarity; TIM3_CH2 unavailable |
 | PB6 | Digital output 1 | TIM4_CH1 optional after driver review |
 | PB7 | Digital output 2 | TIM4_CH2 optional after driver review |
 | PB8 | CAN1_RX | TIM/I2C alternatives unavailable |
@@ -305,6 +310,8 @@ consuming the TIM8 PC8/PC9 PWM pins and reduces LQFP64 routing pressure.
 - VDD/VDDUSB/VDDA/VSSA/VCAP/VBAT decoupling is reviewed.
 - PWM buffers, protected I/O, analog front ends, CAN, RS-485, and storage are
   electrically reviewed.
+- DRV8803 current, thermal, VCLAMP/TVS energy, common-fault capture, external
+  reset-safe bias, branch protection, and field-return routing are reviewed.
 - BREAK circuit and default-off behavior are defined and tested.
 - Boot strap, SWD/SWO, NRST, and recovery access are preserved.
 - STM32CubeMX custom-board configuration has no conflict.

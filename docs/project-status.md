@@ -5,16 +5,46 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/digital-output-bank` |
 | Parent integration branch | `integration/io-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Parent integration tip | `1ed51a3 merge: integrate digital input bank` |
-| Current milestone | Four-channel digital input bank — integrated after software and safe target verification |
+| Parent integration tip | `51d02a6 docs: record digital input integration` |
+| Current milestone | Protected digital output bank — software complete and target-verified |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
+
+## Completed Digital Output Bank Module
+
+The current feature starts from `integration/io-platform` at `51d02a6`. It
+replaces the one-channel process-only output state with a pin-independent
+two-channel requested/applied bank and an explicit immediate safe-off path.
+
+The frozen scope includes:
+
+- current-board PB5 behavior preserved through a one-channel adapter;
+- future PB6/PB7 protected low-side commands;
+- future PB5 global active-low driver enable and PB4 common-fault EXTI latch;
+- TI DRV8803PWP as the preliminary 24 V driver baseline;
+- ordered global disable, channel-off, rollback, and fault handling;
+- local `FAULT_OUTPUT_CONTROL` mapped to the existing CAN internal-monitor
+  classification;
+- read-only UART diagnostics and zero-output target regression;
+- no CubeMX changes and no PB4/PB6/PB7 application references in the current
+  board profile.
+
+The software feature is complete on `feature/digital-output-bank` with layered
+documentation, implementation, test, and result commits. It passed 1,355 host
+assertions, a warning-free clean ARM build, flash/verify, zero-output target
+inspection, raw CAN loopback, and the 25-case safe protocol suite. A real
+analog-undervoltage transition also exercised the critical-fault output
+safe-off path without clearing the fault.
+
+Future 24 V current, clamp energy, fault, thermal, transient, and isolation
+claims remain schematic-review or HIL work. PB4/PB6/PB7 remain unconfigured;
+no CubeMX change is needed until the future driver hardware profile is built.
 
 ## Completed External CAN Interface Module
 
@@ -265,6 +295,30 @@ generation, 24 V thresholds, physical safe-off, and EMC evidence remain HIL or
 schematic-review work. Detailed evidence is in
 `docs/test-results/digital-input-bank-2026-07-17.md`.
 
+## Latest Digital Output Bank Verification
+
+Feature commit `96e22d8` was clean-built, flashed, and executed on the
+identified NUCLEO-F446RE on 2026-07-17.
+
+- Documentation was frozen before implementation.
+- Clean ARM GCC build: PASS, no warnings; 60,800 bytes Flash and 3,704 bytes
+  RAM.
+- Host tests: PASS, nine executables and 1,355 assertions.
+- Current-board flash/verify: PASS on device ID `0x10006421`.
+- UART `o`: one ready PB5 development channel with requested/applied zero.
+- PB5 `OUTPUT_ENABLE`: GPIO output mode, ODR low, software state disabled.
+- Raw CAN loopback: PASS in 1 ms.
+- Safe CAN protocol suite after reset: PASS, 25/25 in 168 ms.
+- Post-suite: STANDBY, no fault, PB5 low, all PWM requested/applied duties and
+  timer compares zero.
+- Later real analog undervoltage: fault preserved, output safe-off reason
+  `CRITICAL_FAULT`, PB5 and all PWM outputs still zero.
+
+Future DRV8803 hardware, PB4 fault EXTI, PB5 active-low global enable,
+PB6/PB7 channel commands, 24 V loads, thermal behavior, clamp energy, shutdown
+latency, and EMC remain HIL REQUIRED. Detailed evidence is in
+`docs/test-results/digital-output-bank-2026-07-17.md`.
+
 ## Git Integration State
 
 The verified feature history was merged into `integration/can-protocol` with a
@@ -275,7 +329,9 @@ and completed another warning-free build after the merge.
 The PWM feature, including user-provided four-channel logic-analyzer evidence,
 was merged with `--no-ff` into `integration/io-platform` at `286a9d7`. CAN
 telemetry was subsequently merged at `6fafaf5`, external CAN readiness at
-`bd5ca1f`, and the digital-input bank at `1ed51a3`.
+`bd5ca1f`, and the digital-input bank at `1ed51a3`. The completed digital-output
+feature remains unmerged pending its result commit and no-fast-forward
+integration; `main` remains unchanged.
 
 `main` remains unchanged at `1b5656f`. No integration milestone has been merged
 to `main`; that merge requires explicit user approval after review.

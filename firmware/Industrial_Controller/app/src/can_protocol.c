@@ -240,6 +240,10 @@ uint8_t CanProtocol_EncodeFault(
             return
                 CAN_PROTOCOL_FAULT_ANALOG_OVERVOLTAGE;
 
+        case FAULT_OUTPUT_CONTROL:
+            return
+                CAN_PROTOCOL_FAULT_INTERNAL_MONITOR;
+
         default:
             return
                 CAN_PROTOCOL_FAULT_INTERNAL_UNMAPPED;

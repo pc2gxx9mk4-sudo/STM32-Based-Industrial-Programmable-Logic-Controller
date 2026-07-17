@@ -576,6 +576,10 @@ static void TestEncodingHelpers(void)
         CAN_PROTOCOL_FAULT_SAFETY_INPUT
     );
     HOST_EXPECT(
+        CanProtocol_EncodeFault(FAULT_OUTPUT_CONTROL) ==
+        CAN_PROTOCOL_FAULT_INTERNAL_MONITOR
+    );
+    HOST_EXPECT(
         CanProtocol_EncodeAnalogRange(&snapshot) ==
         CAN_PROTOCOL_ANALOG_RANGE_NOT_VALID
     );

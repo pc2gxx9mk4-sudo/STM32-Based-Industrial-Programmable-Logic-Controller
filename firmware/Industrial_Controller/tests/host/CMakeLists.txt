@@ -74,6 +74,72 @@ target_compile_options(safety_input_host_test PRIVATE
 
 add_test(NAME safety_input_host_test COMMAND safety_input_host_test)
 
+add_executable(digital_output_bank_host_test
+    digital_output_bank_host_test.c
+    ${FIRMWARE_ROOT}/app/src/digital_output_bank.c
+)
+
+target_include_directories(digital_output_bank_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(digital_output_bank_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(digital_output_bank_host_test PRIVATE
+    DIGITAL_OUTPUT_BANK_TEST_COUNTER_MAX=2U
+)
+
+add_test(
+    NAME digital_output_bank_host_test
+    COMMAND digital_output_bank_host_test
+)
+
+add_executable(output_control_host_test
+    output_control_host_test.c
+    ${FIRMWARE_ROOT}/app/src/digital_output_bank.c
+    ${FIRMWARE_ROOT}/app/src/output_control.c
+)
+
+target_include_directories(output_control_host_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fakes
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(output_control_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(NAME output_control_host_test COMMAND output_control_host_test)
+
+add_executable(fault_manager_output_host_test
+    fault_manager_output_host_test.c
+    ${FIRMWARE_ROOT}/app/src/fault_manager.c
+)
+
+target_include_directories(fault_manager_output_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(fault_manager_output_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME fault_manager_output_host_test
+    COMMAND fault_manager_output_host_test
+)
+
 add_executable(can_telemetry_host_test
     can_telemetry_host_test.c
     ${FIRMWARE_ROOT}/app/src/can_telemetry.c
