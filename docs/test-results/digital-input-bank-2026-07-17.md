@@ -211,3 +211,12 @@ Software, current PC13 adapter integration, clean ARM build, flash/verify,
 read-only UART diagnostics, and safe internal-loopback regression: **PASS**.
 
 Future four-channel protected input hardware: **NOT RUN — HIL REQUIRED**.
+
+## Integration Regression
+
+The verified feature was merged with `--no-ff` into `integration/io-platform`
+at `1ed51a3`. A second clean ARM build on the merge commit produced the same
+56,836-byte Flash and 3,624-byte RAM result without warnings. All six host
+executables passed again. The feature branch was preserved, `main` was not
+modified, and no target reflash was needed because the merge commit contains
+the same firmware tree as the target-tested feature commit.

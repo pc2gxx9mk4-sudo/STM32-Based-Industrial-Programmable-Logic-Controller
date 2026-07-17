@@ -68,7 +68,8 @@ available.
 
 ## Milestone C: Industrial I/O
 
-Status: FIRST MODULE SOFTWARE COMPLETE on `feature/digital-input-bank`. The
+Status: FIRST MODULE INTEGRATED at `1ed51a3`. The preserved
+`feature/digital-input-bank` branch records the layered feature history. The
 module separates a host-tested four-channel debounce/validity bank from the
 current PC13 adapter, freezes the future PC0–PC3 profile, and plans an isolated
 ISO1212-based 24 V front end without modifying CubeMX before hardware exists.

@@ -5,11 +5,11 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `feature/digital-input-bank` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Parent integration tip | `bd5ca1f merge: integrate external CAN readiness` |
-| Current milestone | Four-channel digital input bank — software and safe target regression complete |
+| Parent integration tip | `1ed51a3 merge: integrate digital input bank` |
+| Current milestone | Four-channel digital input bank — integrated after software and safe target verification |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -242,8 +242,9 @@ is in `docs/test-results/can-telemetry-2026-07-17.md`.
 
 ## Latest Digital Input Bank Verification
 
-The current feature starts from `integration/io-platform` at `bd5ca1f` and
-adds a pin-independent, fixed-capacity four-channel debounce and validity bank.
+The feature started from `integration/io-platform` at `bd5ca1f` and added a
+pin-independent, fixed-capacity four-channel debounce and validity bank. It was
+merged back with `--no-ff` at `1ed51a3` after verification.
 The existing PC13/B1 interlock now uses the bank through a safety adapter;
 future PC0–PC3 pins remain unconfigured and unreferenced by the application.
 
@@ -273,9 +274,8 @@ and completed another warning-free build after the merge.
 
 The PWM feature, including user-provided four-channel logic-analyzer evidence,
 was merged with `--no-ff` into `integration/io-platform` at `286a9d7`. CAN
-telemetry was subsequently merged at `6fafaf5`, and external CAN readiness at
-`bd5ca1f`. The active digital-input feature starts from `bd5ca1f` and has not
-yet been merged back to integration.
+telemetry was subsequently merged at `6fafaf5`, external CAN readiness at
+`bd5ca1f`, and the digital-input bank at `1ed51a3`.
 
 `main` remains unchanged at `1b5656f`. No integration milestone has been merged
 to `main`; that merge requires explicit user approval after review.
