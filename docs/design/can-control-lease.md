@@ -111,7 +111,13 @@ The lease state contains:
 - active client and token
 - next nonzero token candidate
 - accepted duration and last refresh tick
-- saturating acquire, renew, release, expire, and reject counters
+- saturating acquire, renew, release, expire, forced-invalidation, and reject
+  counters
+
+`CanControlLease_ForceInvalidate()` clears an active owner without representing
+a client release. CAN protocol bus-off handling combines this operation with
+`PwmControl_ForceSafeOff()` and a STANDBY request; it never restores ownership
+automatically after communication recovery.
 
 The protocol contains:
 

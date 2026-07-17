@@ -9,7 +9,7 @@
 | Parent integration branch | `integration/io-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration merge | `0dd43c6 merge: complete CAN control lease` |
-| Current milestone | CAN Phase 3 telemetry — requirements and test scope frozen |
+| Current milestone | CAN Phase 3 telemetry — host and internal-loopback complete |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s |
@@ -39,6 +39,14 @@ Phase 3 freezes:
 The nominal periodic load is 13 frames/s. A conservative 160-bit frame budget
 is 2080 bit/s, or 0.416% at 500 kbit/s. External CAN electrical behavior remains
 unverified.
+
+Implementation and internal-loopback verification are complete on the feature
+branch. A clean ARM build uses 52,900 bytes of flash and 3,416 bytes of RAM.
+Four host executables passed 655 assertions. The identified STM32F446RE target
+was programmed and verified successfully. UART evidence confirms the expected
+periodic ratios, zero malformed and CAN error counters, raw loopback PASS, and
+the complete safe protocol suite PASS at 25/25 cases. External CAN electrical
+validation remains outstanding.
 
 ## Completed I/O and PWM Module
 
@@ -213,6 +221,27 @@ the identified NUCLEO-F446RE on 2026-07-17.
 
 Detailed evidence is in
 `docs/test-results/io-pwm-allocation-2026-07-17.md`.
+
+## Latest CAN Telemetry Verification
+
+Implementation commit `f2ab557` plus its documentation-only result update was
+clean-built, flashed, and executed on the identified NUCLEO-F446RE on
+2026-07-17.
+
+- Clean ARM GCC build: PASS, no warnings observed
+- Host tests: PASS, four executables and 655 assertions
+- Flash and verify: PASS
+- Periodic internal loopback: PASS at the expected 100/500/1000 ms ratios
+- CAN error snapshot: REC/TEC zero; warning/passive/bus-off zero
+- Raw CAN internal loopback: PASS, 2 ms
+- Complete safe CAN protocol suite: PASS, 25/25 in 168 ms
+- Post-suite state: STANDBY, no fault, all requested/applied PWM and CCR values
+  zero
+
+The unconditioned PA0 prototype input later activated its real analog
+undervoltage fault. The diagnostic correctly refused to start in that state,
+did not clear the fault, and telemetry published the event. Detailed evidence
+is in `docs/test-results/can-telemetry-2026-07-17.md`.
 
 ## Git Integration State
 

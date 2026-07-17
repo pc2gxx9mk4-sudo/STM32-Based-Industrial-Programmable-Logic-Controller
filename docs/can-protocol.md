@@ -754,7 +754,7 @@ encode as one unit. An inactive lease encodes zero.
 16.1 Status flags
 Bit	Meaning
 0	PWM subsystem ready
-1	PWM physical output currently permitted
+1	Physical controlled output currently enabled
 2	Remote-control lease active
 3	Analog measurement valid
 4	CAN error-warning state

@@ -252,6 +252,14 @@ Each detected expiration shall create at most one pending event. The protocol
 shall consume and handle that event exactly once before a new acquisition may
 succeed.
 
+### CAN-LEASE-SR-004A — Forced communication invalidation
+
+A locally observed CAN bus-off entry shall be able to invalidate an active
+lease without a client command. Forced invalidation shall clear client ID,
+session token, and active duration immediately. It shall be combined with the
+same immediate PWM safe-off and STANDBY path used for communication loss, and
+communication recovery shall not restore the old owner.
+
 ### CAN-LEASE-SR-005 — Diagnostic safety
 
 The default on-target diagnostic shall begin only in STANDBY with no active
