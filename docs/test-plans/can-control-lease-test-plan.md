@@ -37,11 +37,11 @@ Tests that violate these conditions are not part of the automatic target suite.
 
 | Test ID | Requirement | Precondition | Stimulus | Expected result | Execution type | Safety notes | Status |
 |---|---|---|---|---|---|---|---|
-| CL-BLD-001 | FR-017 | Repository available | Search all calls to `CanService_TryReceive()` | Only CanDispatcher calls the service API | build/static | Read-only | NOT RUN |
-| CL-BLD-002 | Resource requirements | Phase 2 source complete | `git diff --check` | No whitespace errors | build/static | None | NOT RUN |
-| CL-BLD-003 | Acceptance 7 | ARM toolchain installed | Clean Debug configure and build with Ninja | Exit 0, no compiler warnings, ELF produced | build | Does not prove runtime safety | NOT RUN |
-| CL-BLD-004 | Wire freeze | Source complete | Inspect definitions, implementation, diagnostic | ACQUIRE response is token + LE16 milliseconds | build/static | Read-only | NOT RUN |
-| CL-BLD-005 | TR-001 | Source complete | Search runtime modules for `HAL_Delay`, heap APIs, and unbounded waits | No prohibited runtime blocking or heap use | build/static | Read-only | NOT RUN |
+| CL-BLD-001 | FR-017 | Repository available | Search all calls to `CanService_TryReceive()` | Only CanDispatcher calls the service API | build/static | Read-only | PASS |
+| CL-BLD-002 | Resource requirements | Phase 2 source complete | `git diff --check` | No whitespace errors | build/static | None | PASS |
+| CL-BLD-003 | Acceptance 7 | ARM toolchain installed | Clean Debug configure and build with Ninja | Exit 0, no compiler warnings, ELF produced | build | Does not prove runtime safety | PASS |
+| CL-BLD-004 | Wire freeze | Source complete | Inspect definitions, implementation, diagnostic | ACQUIRE response is token + LE16 milliseconds | build/static | Read-only | PASS |
+| CL-BLD-005 | TR-001 | Source complete | Search runtime modules for `HAL_Delay`, heap APIs, and unbounded waits | No prohibited runtime blocking or heap use | build/static | Read-only | PASS |
 
 ## Phase 1 On-Target Diagnostic Matrix
 
@@ -49,32 +49,32 @@ These seven existing cases shall remain in the complete suite.
 
 | Test ID | Requirement | Precondition | Stimulus | Expected result | Execution type | Safety notes | Status |
 |---|---|---|---|---|---|---|---|
-| CL-P1-001 | FR-018 | Safe diagnostic preconditions | Send valid PING | `OK`, firmware version bytes correct | internal loopback | No state change | NOT RUN |
-| CL-P1-002 | FR-018 | Safe diagnostic preconditions | Send valid GET_STATUS | `OK`, known state/fault and reserved flags zero | internal loopback | Read-only | NOT RUN |
-| CL-P1-003 | FR-018 | Safe diagnostic preconditions | Send wrong version | `INVALID_VERSION`, response data zero | internal loopback | No state change | NOT RUN |
-| CL-P1-004 | FR-018 | Safe diagnostic preconditions | Send DLC 7 request | `INVALID_LENGTH`, deterministic response | internal loopback | No state change | NOT RUN |
-| CL-P1-005 | FR-018 | Safe diagnostic preconditions | Send client ID zero | `INVALID_PARAMETER` | internal loopback | No state change | NOT RUN |
-| CL-P1-006 | FR-018 | Safe diagnostic preconditions | Send unknown opcode | `UNSUPPORTED_COMMAND` | internal loopback | No state change | NOT RUN |
-| CL-P1-007 | FR-018 | Safe diagnostic preconditions | Send nonzero reserved field | `RESERVED_FIELD_NONZERO` | internal loopback | No state change | NOT RUN |
+| CL-P1-001 | FR-018 | Safe diagnostic preconditions | Send valid PING | `OK`, firmware version bytes correct | internal loopback | No state change | PASS |
+| CL-P1-002 | FR-018 | Safe diagnostic preconditions | Send valid GET_STATUS | `OK`, known state/fault and reserved flags zero | internal loopback | Read-only | PASS |
+| CL-P1-003 | FR-018 | Safe diagnostic preconditions | Send wrong version | `INVALID_VERSION`, response data zero | internal loopback | No state change | PASS |
+| CL-P1-004 | FR-018 | Safe diagnostic preconditions | Send DLC 7 request | `INVALID_LENGTH`, deterministic response | internal loopback | No state change | PASS |
+| CL-P1-005 | FR-018 | Safe diagnostic preconditions | Send client ID zero | `INVALID_PARAMETER` | internal loopback | No state change | PASS |
+| CL-P1-006 | FR-018 | Safe diagnostic preconditions | Send unknown opcode | `UNSUPPORTED_COMMAND` | internal loopback | No state change | PASS |
+| CL-P1-007 | FR-018 | Safe diagnostic preconditions | Send nonzero reserved field | `RESERVED_FIELD_NONZERO` | internal loopback | No state change | PASS |
 
 ## Phase 2 Safe On-Target Diagnostic Matrix
 
 | Test ID | Requirement | Precondition | Stimulus | Expected result | Execution type | Safety notes | Status |
 |---|---|---|---|---|---|---|---|
-| CL-P2-001 | FR-002 to FR-006 | STANDBY, no lease, PWM zero | Acquire 5000 ms lease | `OK`; nonzero token; bytes 6–7 equal 5000 LE | internal loopback | Does not enter RUNNING | NOT RUN |
-| CL-P2-002 | FR-014 | CL-P2-001 complete | Resend byte-identical acquire | Byte-identical cached response; acquire not repeated | internal loopback | Lease remains unchanged | NOT RUN |
-| CL-P2-003 | FR-015 | Original acquire cache active | Same client/sequence, changed duration byte | `DUPLICATE_CONFLICT`; original lease preserved | internal loopback | No state change | NOT RUN |
-| CL-P2-004 | FR-003 | Primary lease active | Second client requests lease | `CONTROL_BUSY`; primary owner preserved | internal loopback | No state change | NOT RUN |
-| CL-P2-005 | FR-007, FR-009 | Primary lease active | KEEPALIVE with incorrect token | `INVALID_SESSION`; no renewal | internal loopback | No state change | NOT RUN |
-| CL-P2-006 | FR-007 | Primary lease active | Valid KEEPALIVE | `OK`; same token; LE16 remaining duration valid | internal loopback | No actuator command | NOT RUN |
-| CL-P2-007 | FR-008, SR-001 | Primary lease active, PWM zero | Valid RELEASE_CONTROL | `OK`; lease inactive; response data zero; PWM remains zero | internal loopback | No actuator command | NOT RUN |
-| CL-P2-008 | FR-007 to FR-009 | Lease released | KEEPALIVE with old credentials | `CONTROL_NOT_OWNED` | internal loopback | No state change | NOT RUN |
-| CL-P2-009 | FR-002 to FR-006 | No lease | Acquire with requested duration zero | `OK`; new nonzero token; LE16 effective duration is 1000 | internal loopback | Remain STANDBY | NOT RUN |
-| CL-P2-010 | FR-008 | Default lease active | Valid RELEASE_CONTROL | `OK`; lease inactive; response data zero | internal loopback | No actuator command | NOT RUN |
-| CL-P2-011 | FR-002 | No lease | Acquire 99 ms lease | `INVALID_PARAMETER`; no lease | internal loopback | No state change | NOT RUN |
-| CL-P2-012 | FR-002 | No lease | Acquire 5001 ms lease | `INVALID_PARAMETER`; no lease | internal loopback | No state change | NOT RUN |
-| CL-P2-013 | FR-002 to FR-006 | No lease | Acquire 100 ms lease | `OK`; new nonzero token; LE16 duration is 100 | internal loopback | Remain STANDBY | NOT RUN |
-| CL-P2-014 | SR-003, SR-004 | Short lease active | Wait beyond lease plus guard, then KEEPALIVE with old token | Lease inactive; event consumed once; `CONTROL_NOT_OWNED`; PWM zero | internal loopback | No nonzero output | NOT RUN |
+| CL-P2-001 | FR-002 to FR-006 | STANDBY, no lease, PWM zero | Acquire 5000 ms lease | `OK`; nonzero token; bytes 6–7 equal 5000 LE | internal loopback | Does not enter RUNNING | PASS |
+| CL-P2-002 | FR-014 | CL-P2-001 complete | Resend byte-identical acquire | Byte-identical cached response; acquire not repeated | internal loopback | Lease remains unchanged | PASS |
+| CL-P2-003 | FR-015 | Original acquire cache active | Same client/sequence, changed duration byte | `DUPLICATE_CONFLICT`; original lease preserved | internal loopback | No state change | PASS |
+| CL-P2-004 | FR-003 | Primary lease active | Second client requests lease | `CONTROL_BUSY`; primary owner preserved | internal loopback | No state change | PASS |
+| CL-P2-005 | FR-007, FR-009 | Primary lease active | KEEPALIVE with incorrect token | `INVALID_SESSION`; no renewal | internal loopback | No state change | PASS |
+| CL-P2-006 | FR-007 | Primary lease active | Valid KEEPALIVE | `OK`; same token; LE16 remaining duration valid | internal loopback | No actuator command | PASS |
+| CL-P2-007 | FR-008, SR-001 | Primary lease active, PWM zero | Valid RELEASE_CONTROL | `OK`; lease inactive; response data zero; PWM remains zero | internal loopback | No actuator command | PASS |
+| CL-P2-008 | FR-007 to FR-009 | Lease released | KEEPALIVE with old credentials | `CONTROL_NOT_OWNED` | internal loopback | No state change | PASS |
+| CL-P2-009 | FR-002 to FR-006 | No lease | Acquire with requested duration zero | `OK`; new nonzero token; LE16 effective duration is 1000 | internal loopback | Remain STANDBY | PASS |
+| CL-P2-010 | FR-008 | Default lease active | Valid RELEASE_CONTROL | `OK`; lease inactive; response data zero | internal loopback | No actuator command | PASS |
+| CL-P2-011 | FR-002 | No lease | Acquire 99 ms lease | `INVALID_PARAMETER`; no lease | internal loopback | No state change | PASS |
+| CL-P2-012 | FR-002 | No lease | Acquire 5001 ms lease | `INVALID_PARAMETER`; no lease | internal loopback | No state change | PASS |
+| CL-P2-013 | FR-002 to FR-006 | No lease | Acquire 100 ms lease | `OK`; new nonzero token; LE16 duration is 100 | internal loopback | Remain STANDBY | PASS |
+| CL-P2-014 | SR-003, SR-004 | Short lease active | Wait beyond lease plus guard, then KEEPALIVE with old token | Lease inactive; event consumed once; `CONTROL_NOT_OWNED`; PWM zero | internal loopback | No nonzero output | PASS |
 
 ## Host Unit or Controlled HIL Matrix
 
@@ -125,6 +125,17 @@ CAN_PROTOCOL_TEST: PASS tests=21/21 ...
 ```
 
 Exact durations are measured values and are not frozen strings.
+
+## Latest Execution
+
+Executed on 2026-07-16 from commit `750fe56` on the identified
+NUCLEO-F446RE. The clean build, flash verification, raw loopback, and complete
+21-case protocol diagnostic passed. The protocol suite completed in 164 ms.
+Pre-test and post-test checks both reported STANDBY, no active fault, requested
+PWM 0%, applied PWM 0%, and timer compare zero.
+
+Detailed commands and raw output are retained in
+`docs/test-results/can-control-lease-2026-07-16.md`.
 
 ## External CAN Limitations
 

@@ -7,7 +7,7 @@
 | Date | 2026-07-16 |
 | Active branch | `feature/can-control-lease` |
 | Branch baseline | `f940dd2 test: add CAN protocol integration diagnostics` |
-| Current milestone | CAN application protocol Phase 2 |
+| Current milestone | CAN application protocol Phase 2 — executable safe tests passed |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s |
@@ -115,6 +115,25 @@ bxCAN transmit/receive handling, and application responses. It cannot verify:
 Tests that enter RUNNING, clear real faults, or request nonzero PWM require a
 host test with mocked dependencies or a controlled HIL setup with a maintenance
 interlock.
+
+## Latest Verification
+
+Commit `750fe56` was clean-built, flashed, and executed on the identified
+NUCLEO-F446RE on 2026-07-16.
+
+- Clean ARM GCC build: PASS, no warnings observed
+- Flash and verify: PASS
+- Raw CAN internal loopback: PASS, 2 ms
+- Complete safe protocol suite: PASS, 21/21 in 164 ms
+- Pre-test and post-test state: STANDBY, no fault, requested/applied PWM 0%,
+  timer compare zero
+
+The unsafe/nonzero-output, physical fault-clear, response-queue instrumentation,
+and tick-wraparound cases remain classified as host-unit or controlled-HIL
+requirements. External CAN validation remains hardware-required.
+
+Detailed evidence is in
+`docs/test-results/can-control-lease-2026-07-16.md`.
 
 ## Completion Gates
 
