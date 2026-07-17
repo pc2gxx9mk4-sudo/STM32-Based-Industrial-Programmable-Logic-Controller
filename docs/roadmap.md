@@ -86,6 +86,8 @@ No merge to `main` occurs without explicit approval.
 
 ## Independent I/O Allocation Gate
 
+Status: ACTIVE on `feature/io-pwm-allocation`
+
 Before custom PCB approval, complete a dedicated `feature/io-pin-allocation`
 branch covering:
 
@@ -96,5 +98,11 @@ branch covering:
 - Flash, RAM, peripheral, and timer budget
 - CubeMX conflict review
 - Input, output, communication, and power protection review
+
+The frozen design allocates four TIM8 channels for the current damaged-PA8
+development board and eight TIM8/TIM1 channels for the future PCB. Requirements,
+design, pin plan, and test matrix are complete. User-executed CubeMX generation,
+generated-code review, application integration, build, and safe HIL evidence
+remain open.
 
 The current I/O and pin plan remains `PROVISIONAL` until this gate is complete.

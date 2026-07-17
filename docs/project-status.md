@@ -5,15 +5,39 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-16 |
-| Active branch | `integration/can-protocol` |
+| Active branch | `feature/io-pwm-allocation` |
+| Parent integration branch | `integration/can-protocol` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration merge | `0dd43c6 merge: complete CAN control lease` |
-| Current milestone | CAN application protocol Phase 2 — executable safe tests passed |
+| Current milestone | I/O and multi-channel PWM allocation — CubeMX generation pending |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
+
+## Active I/O and PWM Module
+
+The follow-on module is isolated on `feature/io-pwm-allocation`. The repository
+audit found that the current CubeMX project and `PwmControl` still use only
+TIM1_CH1/PA8. The physical PA8 pin on the current board is forced to ground, so
+the legacy configuration shall not be used for nonzero PWM.
+
+The frozen redesign uses:
+
+- TIM8_CH1–CH4 on PC6–PC9 for four current-board channels;
+- TIM1 disabled and PA8 unassigned on the damaged board;
+- the same four TIM8 channels plus TIM1_CH1–CH4 on PA8–PA11 for eight future-PCB
+  channels;
+- PB5 for the relocated development `OUTPUT_ENABLE` GPIO;
+- explicit future BREAK reservations on PA6 and PB12;
+- a complete provisional allocation for ADC, industrial digital I/O, CAN,
+  RS-485, shared SPI storage, LEDs, service input, and debug.
+
+Requirements, design, pin plan, and the test matrix are frozen before code.
+The next action belongs to the user: apply the documented configuration in
+STM32CubeMX and generate code. Codex will then review the generated diff before
+implementing the indexed PWM application layer or flashing the board.
 
 ## Repository Audit
 
