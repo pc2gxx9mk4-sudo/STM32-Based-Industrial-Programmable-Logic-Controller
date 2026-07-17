@@ -41,8 +41,13 @@ No merge to `main` occurs without explicit approval.
 - Periodic status
 - Analog telemetry
 - Fault events
-- Diagnostic pages
-- Rate limiting and bus-load budget
+- Diagnostic telemetry and exact query pages
+- Query rate limiting and bus-load budget
+- CAN transport error-state snapshots
+- Internal-loopback observation without violating dispatcher ownership
+
+Status: ACTIVE on `feature/can-telemetry`; requirements, design, protocol
+layouts, and complete test matrix frozen before implementation.
 
 ## Milestone B: External CAN Hardware
 

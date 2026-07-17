@@ -112,10 +112,22 @@ enforce remote-control ownership
 enforce communication lease timeout
 dispatch valid commands to application modules
 create ACK and NACK responses
-publish periodic status and analog telemetry
-publish fault events
 maintain protocol diagnostic counters
-3.3 Application modules
+provide stable wire encoders used by responses and telemetry
+3.3 CanTelemetry
+
+CanTelemetry shall:
+
+publish periodic status, analog, and diagnostic frames
+publish best-effort fault events
+rate-limit its own periodic traffic
+observe internal-loopback telemetry frames routed by CanDispatcher
+defer transmission while command responses or diagnostics have priority
+
+CanTelemetry shall not read the CAN receive FIFO, modify controller state, or
+perform local safety actions.
+
+3.4 Application modules
 
 Application modules remain the authority for their own behavior.
 
@@ -631,6 +643,9 @@ Byte	Meaning
 
 Voltage is reported in millivolts using little-endian byte order.
 
+Response byte 7 uses the same analog quality flags as periodic analog
+telemetry. Voltage values above `UINT16_MAX` saturate before encoding.
+
 13.11 GET_DIAGNOSTICS
 Opcode: 0x33
 Protection: None
@@ -644,17 +659,27 @@ Byte	Meaning
 Diagnostic information is divided into pages because classic CAN provides
 only eight data bytes.
 
-Initial pages:
+On success, response byte 5 echoes the requested page. Except for page 13,
+response bytes 6 and 7 contain one saturating 16-bit little-endian value:
 
-Page	Information
-0	Received, accepted, rejected request counters
-1	CAN transmit failure and receive error counters
-2	Duplicate and duplicate-conflict counters
-3	Communication timeout and lease-expiration counters
-4	CAN warning, passive, and bus-off counters
+| Page | Bytes 6–7 |
+|---:|---|
+| 0 | Received protocol requests |
+| 1 | Accepted protocol requests |
+| 2 | Rejected protocol requests |
+| 3 | Duplicate requests |
+| 4 | Duplicate conflicts |
+| 5 | Protocol response transmit failures |
+| 6 | Communication timeouts |
+| 7 | Internal protocol errors |
+| 8 | Successful CAN transmissions |
+| 9 | Successful CAN receptions |
+| 10 | CAN transmit-mailbox unavailable events |
+| 11 | CAN HAL transmit failures |
+| 12 | CAN HAL receive failures |
 
-Each page shall define the exact meaning and scaling of bytes 6 and 7 before
-implementation.
+Page 13 returns the live CAN receive error counter in byte 6 and transmit error
+counter in byte 7. Page values above 13 return `INVALID_PARAMETER`.
 
 14. Protocol State Codes
 
@@ -723,6 +748,9 @@ Byte	Field
 Status rolling counter increments for each transmitted status frame and wraps
 from 255 to 0.
 
+An active nonzero lease remainder uses ceiling division, so 1 through 10 ms
+encode as one unit. An inactive lease encodes zero.
+
 16.1 Status flags
 Bit	Meaning
 0	PWM subsystem ready
@@ -740,6 +768,8 @@ If no CAN transmit mailbox is available, the status frame may be skipped and
 a diagnostic counter shall increment.
 
 The application shall not block waiting to send telemetry.
+
+Protocol 1.0 reports logical PWM compatibility channel 0 in bytes 4 and 5.
 
 17. Analog Telemetry Frame
 
@@ -778,6 +808,8 @@ Bit	Meaning
 2	Under-range condition persistent
 3	Over-range condition persistent
 4–7	Reserved
+
+Voltage values above `UINT16_MAX` saturate before encoding.
 18. Fault Event Frame
 
 Fault events use:
@@ -789,7 +821,7 @@ Payload:
 
 Byte	Field
 0	Protocol version
-1	Fault-event sequence
+1	Telemetry fault-event sequence
 2	Event type
 3	Protocol fault code
 4	Protocol state after event
@@ -798,6 +830,10 @@ Byte	Field
 7	Timestamp byte 2
 
 Timestamp is the lower 24 bits of system uptime in milliseconds, little-endian.
+
+The sequence is assigned when an event enters the fixed telemetry queue and
+wraps naturally from 255 to 0. Fault-history records that predate telemetry
+initialization are not replayed.
 
 Event type:
 
@@ -811,6 +847,10 @@ Code	Meaning
 Fault events are best-effort telemetry.
 
 A failure to transmit a fault event shall not delay local fault handling.
+
+The implementation retains at most eight pending events. A failed event is
+retried no more than three times with at least 10 ms between attempts, then may
+be dropped with diagnostic evidence retained.
 
 19. Diagnostic Telemetry Frame
 
@@ -844,10 +884,9 @@ Bit	Meaning
 6	Duplicate conflict detected
 7	Internal protocol error detected
 
-Counters may saturate instead of wrapping where loss of historical occurrence
-information would be undesirable.
-
-The chosen behavior shall be documented in the implementation.
+Rejected-request count saturates at `UINT16_MAX`; duplicate-request count
+saturates at 255. Occurrence flags remain asserted for the current boot once
+their corresponding counter becomes nonzero.
 
 20. Duplicate Request Handling
 
@@ -983,6 +1022,21 @@ GET_ANALOG	20 requests/s
 GET_DIAGNOSTICS	10 requests/s
 
 The controller may return RATE_LIMITED when limits are exceeded.
+
+Phase 3 enforces the telemetry-query subset: GET_STATUS at 50 requests/s,
+GET_ANALOG at 20 requests/s, and GET_DIAGNOSTICS at 10 requests/s. Each limiter
+accepts the first valid request and uses 20 ms, 50 ms, and 100 ms minimum
+intervals respectively. Identical duplicate requests replay the cached response
+without consuming another rate-limit decision. Limits for state-changing
+commands remain a future hardening item.
+
+24.1 Periodic bus-load budget
+
+The default periodic schedule sends 10 status, 2 analog, and 1 diagnostic frame
+per second. Using a conservative 160 bits for a complete standard 8-byte CAN
+frame including framing, stuffing allowance, and inter-frame spacing, periodic
+telemetry consumes at most 2080 bit/s, or 0.416% of the 500 kbit/s bus. Commands,
+responses, and event-driven fault traffic are additional to this nominal load.
 
 25. Fail-Safe Requirements
 
@@ -1222,17 +1276,18 @@ implement duplicate request cache
 enforce ownership for RUN, STANDBY, CLEAR_FAULT, and SET_PWM_DUTY
 add immediate safe-output handling
 preserve the Phase-1 diagnostic and add safe lease diagnostics
-Phase 3: Controller-command HIL and host validation
-verify RUN and interlock behavior with controlled dependencies
-verify fault clearing against physical clear conditions
-verify nonzero SET_PWM_DUTY and immediate safe shutdown
-complete mocked host tests or controlled HIL evidence
-Phase 4: Telemetry
+Phase 3: Telemetry
 periodic status
 analog telemetry
 fault-event telemetry
 diagnostic telemetry
 rate limiting
+bus-load budget
+Phase 4: Controller-command HIL and host validation
+verify RUN and interlock behavior with controlled dependencies
+verify fault clearing against physical clear conditions
+verify nonzero SET_PWM_DUTY and immediate safe shutdown
+complete mocked host tests or controlled HIL evidence
 Phase 5: CAN robustness
 restrictive hardware filters
 bus-off management
