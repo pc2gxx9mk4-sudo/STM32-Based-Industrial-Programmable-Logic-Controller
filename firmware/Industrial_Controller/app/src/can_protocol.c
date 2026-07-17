@@ -1976,21 +1976,23 @@ void CanProtocol_Process(void)
 
         if (CanControlLease_GetSnapshot(
                 &lease_snapshot) &&
-            lease_snapshot.active)
+            lease_snapshot.active &&
+            !CanControlLease_ForceInvalidate())
         {
-            if (!CanControlLease_ForceInvalidate())
-            {
-                CanProtocol_IncrementCounter(
-                    &protocol_diagnostics.internal_errors
-                );
-            }
+            CanProtocol_IncrementCounter(
+                &protocol_diagnostics.internal_errors
+            );
+        }
 
-            if (!CanProtocol_EnterSafeStandby())
-            {
-                CanProtocol_IncrementCounter(
-                    &protocol_diagnostics.internal_errors
-                );
-            }
+        /*
+         * Safe output and state enforcement is unconditional. A stale or
+         * unavailable lease snapshot must never prevent local shutdown.
+         */
+        if (!CanProtocol_EnterSafeStandby())
+        {
+            CanProtocol_IncrementCounter(
+                &protocol_diagnostics.internal_errors
+            );
         }
     }
 

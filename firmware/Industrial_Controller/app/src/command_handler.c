@@ -521,20 +521,52 @@ static void CommandHandler_PrintCanTelemetry(void)
     output_length = snprintf(
         output_line,
         sizeof(output_line),
-        "CAN_HW: ready=%s REC=%u TEC=%u warning=%u passive=%u "
-        "bus_off=%u observed=%u tx=%lu rx=%lu busy=%lu tx_fail=%lu rx_fail=%lu\r\n",
+        "CAN_HW: initialized=%s ready=%s mode=%s recovery=%s "
+        "REC=%u TEC=%u warning=%u passive=%u bus_off=%u observed=%u\r\n",
+        service_diagnostics.initialized ? "YES" : "NO",
         service_diagnostics.ready ? "YES" : "NO",
+        CanService_ModeToString(
+            service_diagnostics.mode
+        ),
+        CanService_RecoveryStateToString(
+            service_diagnostics.recovery_state
+        ),
         (unsigned int)service_diagnostics.receive_error_counter,
         (unsigned int)service_diagnostics.transmit_error_counter,
         service_diagnostics.error_warning_active ? 1U : 0U,
         service_diagnostics.error_passive_active ? 1U : 0U,
         service_diagnostics.bus_off_active ? 1U : 0U,
-        service_diagnostics.bus_off_observed ? 1U : 0U,
+        service_diagnostics.bus_off_observed ? 1U : 0U
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >=
+         sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "CAN_TELEMETRY: HW FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "CAN_HW_COUNTERS: tx=%lu rx=%lu busy=%lu tx_fail=%lu "
+        "rx_fail=%lu bus_off=%lu recovered=%lu interrupted=%lu "
+        "suppressed_tx=%lu suppressed_rx=%lu\r\n",
         (unsigned long)service_diagnostics.successful_transmissions,
         (unsigned long)service_diagnostics.successful_receptions,
         (unsigned long)service_diagnostics.transmit_mailbox_unavailable,
         (unsigned long)service_diagnostics.transmit_failures,
-        (unsigned long)service_diagnostics.receive_failures
+        (unsigned long)service_diagnostics.receive_failures,
+        (unsigned long)service_diagnostics.bus_off_entries,
+        (unsigned long)service_diagnostics.completed_recoveries,
+        (unsigned long)service_diagnostics.recovery_interruptions,
+        (unsigned long)service_diagnostics.suppressed_transmissions,
+        (unsigned long)service_diagnostics.suppressed_receptions
     );
 
     if ((output_length <= 0) ||

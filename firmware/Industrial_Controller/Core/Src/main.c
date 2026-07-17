@@ -32,6 +32,7 @@
 #include "can_dispatcher.h"
 #include "can_loopback_diagnostic.h"
 #include "can_protocol.h"
+#include "can_protocol_definition.h"
 #include "can_protocol_diagnostic.h"
 #include "can_service.h"
 #include "can_telemetry.h"
@@ -97,6 +98,13 @@ int main(void)
   bool can_protocol_ready = false;
   bool can_telemetry_ready = false;
   bool can_dispatcher_ready = false;
+  const CanServiceConfiguration can_service_configuration =
+  {
+    .normal_mode_standard_id =
+        (uint16_t)CAN_PROTOCOL_REQUEST_ID,
+    .recovery_holdoff_ms =
+        CAN_SERVICE_DEFAULT_RECOVERY_HOLDOFF_MS
+  };
 
   /*
    * Capture the reset source before application initialization changes
@@ -199,15 +207,27 @@ int main(void)
 
   /*
    * Start the CAN transport service after CubeMX peripheral initialization.
-   * The current prototype uses CAN internal-loopback mode.
+   * CanService validates the generated mode and mode-specific safety policy.
    */
   can_service_ready =
-      CanService_Init();
+      CanService_Init(
+          &can_service_configuration
+      );
 
   if (can_service_ready)
   {
     (void)UartConsole_Write(
-        "CAN: READY mode=LOOPBACK bitrate=500k\r\n"
+        "CAN: READY mode="
+    );
+
+    (void)UartConsole_Write(
+        CanService_ModeToString(
+            CanService_GetMode()
+        )
+    );
+
+    (void)UartConsole_Write(
+        " bitrate=500k\r\n"
     );
 
     can_protocol_ready =
@@ -327,6 +347,12 @@ int main(void)
     SystemMonitor_Process();
     SafetyInput_Process();
     AnalogMonitor_Process();
+
+    /*
+     * Observe CAN error state before any application receive or transmit
+     * processing. BUS_OFF and recovery holdoff suppress traffic locally.
+     */
+    CanService_Process();
 
     /*
      * CanDispatcher is the only application-level CAN receive-FIFO owner.

@@ -66,6 +66,10 @@ target_compile_options(can_service_host_test PRIVATE
     -Werror
 )
 
+target_compile_definitions(can_service_host_test PRIVATE
+    CAN_SERVICE_TEST_COUNTER_MAX=2U
+)
+
 add_test(NAME can_service_host_test COMMAND can_service_host_test)
 
 add_executable(can_protocol_host_test

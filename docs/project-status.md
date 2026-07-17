@@ -5,48 +5,45 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `feature/can-telemetry` |
+| Active branch | `feature/external-can-interface` |
 | Parent integration branch | `integration/io-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration merge | `0dd43c6 merge: complete CAN control lease` |
-| Current milestone | CAN Phase 3 telemetry — host and internal-loopback complete |
+| Parent integration tip | `6fafaf5 merge: integrate CAN telemetry` |
+| Current milestone | External CAN interface readiness — software verified, HIL pending |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
-| CAN mode | CAN1 internal loopback, 500 kbit/s |
+| CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
 
-## Active CAN Telemetry Module
+## Active External CAN Interface Module
 
-The completed multi-channel PWM feature and its logic-analyzer evidence were
-merged with `--no-ff` into `integration/io-platform` at `286a9d7`. The current
-`feature/can-telemetry` branch starts from that integration point. `main`
-remains unchanged.
+The completed CAN telemetry feature was merged with `--no-ff` into
+`integration/io-platform` at `6fafaf5`. The current
+`feature/external-can-interface` branch starts from that integration point.
+`main` remains unchanged.
 
-Phase 3 freezes:
+The module freezes:
 
-- 100 ms status, 500 ms analog, and 1000 ms diagnostic telemetry;
-- best-effort queued fault, communication-timeout, bus-off, and watchdog-reset
-  events;
-- exact `GET_ANALOG` and 14-page `GET_DIAGNOSTICS` response layouts;
-- query rate limits of 50, 20, and 10 requests/s;
-- command-response and diagnostic priority over periodic traffic;
-- read-only transport error snapshots owned by `CanService`;
-- dispatcher-only RX FIFO ownership and safe internal-loopback observation;
-- host tests for payload, scheduling, retry, wraparound, rate-limit, and bus-off
-  safe paths.
+- PB8/CAN1_RX and PB9/CAN1_TX on AF9 with a complete LQFP64 package audit;
+- TI ISO1042DW plus isolated 3.3 V-to-5 V power as the preliminary custom-PCB
+  physical-layer baseline;
+- explicit LOOPBACK and NORMAL service profiles without hand-editing CubeMX
+  GPIO or generated CAN initialization;
+- exact standard data-frame request filtering in NORMAL mode;
+- required automatic bus-off management and automatic retransmission in NORMAL
+  mode;
+- BUS_OFF and RECOVERY_HOLDOFF states with a 1000 ms stable recovery interval;
+- unconditional local lease invalidation, PWM safe-off, and STANDBY enforcement
+  on newly observed bus-off;
+- dispatcher-only RX FIFO ownership and mode-aware diagnostic gating.
 
-The nominal periodic load is 13 frames/s. A conservative 160-bit frame budget
-is 2080 bit/s, or 0.416% at 500 kbit/s. External CAN electrical behavior remains
-unverified.
-
-Implementation and internal-loopback verification are complete on the feature
-branch. A clean ARM build uses 52,900 bytes of flash and 3,416 bytes of RAM.
-Four host executables passed 655 assertions. The identified STM32F446RE target
-was programmed and verified successfully. UART evidence confirms the expected
-periodic ratios, zero malformed and CAN error counters, raw loopback PASS, and
-the complete safe protocol suite PASS at 25/25 cases. External CAN electrical
-validation remains outstanding.
+Software and internal-loopback verification are complete. A clean ARM build
+uses 54,336 bytes of flash and 3,456 bytes of RAM. Four host executables passed
+757 assertions. The identified STM32F446RE was programmed and verified; raw
+loopback passed in 2 ms and the safe protocol suite passed 25/25 in 168 ms.
+External transceiver, two-node, physical bus-off, signal-integrity, protection,
+and EMC evidence remain HIL REQUIRED.
 
 ## Completed I/O and PWM Module
 
@@ -251,8 +248,9 @@ was not deleted. The integration firmware tree matched the tested feature tree
 and completed another warning-free build after the merge.
 
 The PWM feature, including user-provided four-channel logic-analyzer evidence,
-was merged with `--no-ff` into `integration/io-platform` at `286a9d7`. The CAN
-telemetry feature branch starts from that commit.
+was merged with `--no-ff` into `integration/io-platform` at `286a9d7`. CAN
+telemetry was subsequently merged at `6fafaf5`. The active external-CAN feature
+starts from `6fafaf5` and has not yet been merged back to integration.
 
 `main` remains unchanged at `1b5656f`. No integration milestone has been merged
 to `main`; that merge requires explicit user approval after review.

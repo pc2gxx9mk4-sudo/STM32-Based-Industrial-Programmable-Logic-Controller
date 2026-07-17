@@ -218,7 +218,7 @@ consuming the TIM8 PC8/PC9 PWM pins and reduces LQFP64 routing pressure.
 | PB8 | CAN1_RX | TIM/I2C alternatives unavailable |
 | PB9 | CAN1_TX | TIM/I2C/SPI alternatives unavailable |
 | PB10 | Spare | TIM2_CH3/USART3_TX reserve |
-| PB11 | Spare | TIM2_CH4/USART3_RX reserve |
+| PB11 | Not bonded in LQFP64 | Do not include in the spare-pin pool |
 | PB12 | Reserved TIM1_BKIN | Storage chip select moved to PA4 |
 | PB13 | SPI2_SCK | Shared storage bus |
 | PB14 | SPI2_MISO | VDDUSB required |
@@ -262,7 +262,9 @@ consuming the TIM8 PC8/PC9 PWM pins and reduces LQFP64 routing pressure.
 ## Power, Protection, and Startup Rules
 
 1. PA13, PA14, PB3, NRST, BOOT0, and all supply pins remain reserved.
-2. VDDUSB must be powered and decoupled because PA11, PB14, and PB15 are used.
+2. LQFP64 has no external VDDUSB pin; it is internally connected to VDD. PA11,
+   PA12, PB14, and PB15 remain in that I/O domain and therefore require a valid
+   VDD supply, but no separate VDDUSB schematic pin or capacitor is permitted.
 3. No 24 V, 0–10 V, 4–20 mA, CANH/CANL, or RS-485 A/B signal connects
    directly to the MCU.
 4. Analog inputs require scaling, filtering, clamping, and source-fault review.
@@ -276,6 +278,8 @@ consuming the TIM8 PC8/PC9 PWM pins and reduces LQFP64 routing pressure.
    are reviewed.
 10. The current damaged board shall not be flashed with firmware that can drive
     PA8 nonzero.
+11. PB11, VCAP_2, VDDUSB, PDR_ON, and BYPASS_REG are not bonded in the selected
+    LQFP64 package. The schematic symbol must not expose them as usable pins.
 
 ## Design Review Gates
 
