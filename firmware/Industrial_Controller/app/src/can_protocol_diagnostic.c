@@ -72,7 +72,7 @@
 /**
  * @brief Number of tests in the complete safe diagnostic suite.
  */
-#define CAN_PROTOCOL_DIAGNOSTIC_TEST_COUNT            21U
+#define CAN_PROTOCOL_DIAGNOSTIC_TEST_COUNT            25U
 
 /**
  * @brief Internal execution phases.
@@ -92,11 +92,15 @@ static const CanProtocolDiagnosticTest test_order[] =
 {
     CAN_PROTOCOL_DIAGNOSTIC_TEST_PING,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_STATUS,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_STATUS_RATE_LIMITED,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_INVALID_VERSION,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_INVALID_LENGTH,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_INVALID_CLIENT_ID,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_UNSUPPORTED_COMMAND,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_RESERVED_FIELD,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_ANALOG,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_DIAGNOSTICS,
+    CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_DIAGNOSTICS_RATE_LIMITED,
 
     CAN_PROTOCOL_DIAGNOSTIC_TEST_ACQUIRE_CONTROL,
     CAN_PROTOCOL_DIAGNOSTIC_TEST_DUPLICATE_ACQUIRE,
@@ -484,6 +488,42 @@ static bool CanProtocolDiagnostic_PrepareCurrentRequest(void)
                 CAN_PROTOCOL_DIAGNOSTIC_CLIENT_ID,
                 0U,
                 CAN_PROTOCOL_RESULT_OK
+            );
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_STATUS_RATE_LIMITED:
+            CanProtocolDiagnostic_PrepareBaseRequest(
+                CAN_PROTOCOL_COMMAND_GET_STATUS,
+                CAN_PROTOCOL_DIAGNOSTIC_CLIENT_ID,
+                0U,
+                CAN_PROTOCOL_RESULT_RATE_LIMITED
+            );
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_ANALOG:
+            CanProtocolDiagnostic_PrepareBaseRequest(
+                CAN_PROTOCOL_COMMAND_GET_ANALOG,
+                CAN_PROTOCOL_DIAGNOSTIC_CLIENT_ID,
+                0U,
+                CAN_PROTOCOL_RESULT_OK
+            );
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_DIAGNOSTICS:
+            CanProtocolDiagnostic_PrepareBaseRequest(
+                CAN_PROTOCOL_COMMAND_GET_DIAGNOSTICS,
+                CAN_PROTOCOL_DIAGNOSTIC_CLIENT_ID,
+                CAN_PROTOCOL_DIAGNOSTIC_PAGE_RECEIVED_REQUESTS,
+                CAN_PROTOCOL_RESULT_OK
+            );
+            break;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_DIAGNOSTICS_RATE_LIMITED:
+            CanProtocolDiagnostic_PrepareBaseRequest(
+                CAN_PROTOCOL_COMMAND_GET_DIAGNOSTICS,
+                CAN_PROTOCOL_DIAGNOSTIC_CLIENT_ID,
+                CAN_PROTOCOL_DIAGNOSTIC_PAGE_ACCEPTED_REQUESTS,
+                CAN_PROTOCOL_RESULT_RATE_LIMITED
             );
             break;
 
@@ -945,8 +985,16 @@ static bool CanProtocolDiagnostic_ValidateSuccessfulResponseData(
                 ) &&
                 CanProtocolDiagnostic_IsKnownFaultCode(
                     response->data[6]
-                ) &&
-                ((response->data[7] & 0xF0U) == 0U);
+                );
+
+        case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_ANALOG:
+            return
+                (response->data[7] & 0xF0U) == 0U;
+
+        case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_DIAGNOSTICS:
+            return
+                response->data[5] ==
+                CAN_PROTOCOL_DIAGNOSTIC_PAGE_RECEIVED_REQUESTS;
 
         case CAN_PROTOCOL_DIAGNOSTIC_TEST_ACQUIRE_CONTROL:
         case CAN_PROTOCOL_DIAGNOSTIC_TEST_ACQUIRE_DEFAULT_LEASE:
@@ -1595,6 +1643,18 @@ const char *CanProtocolDiagnostic_TestToString(
 
         case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_STATUS:
             return "GET_STATUS";
+
+        case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_STATUS_RATE_LIMITED:
+            return "GET_STATUS_RATE_LIMITED";
+
+        case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_ANALOG:
+            return "GET_ANALOG";
+
+        case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_DIAGNOSTICS:
+            return "GET_DIAGNOSTICS";
+
+        case CAN_PROTOCOL_DIAGNOSTIC_TEST_GET_DIAGNOSTICS_RATE_LIMITED:
+            return "GET_DIAGNOSTICS_RATE_LIMITED";
 
         case CAN_PROTOCOL_DIAGNOSTIC_TEST_INVALID_VERSION:
             return "INVALID_VERSION";

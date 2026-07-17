@@ -5,20 +5,52 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `feature/io-pwm-allocation` |
-| Parent integration branch | `integration/can-protocol` |
+| Active branch | `feature/can-telemetry` |
+| Parent integration branch | `integration/io-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration merge | `0dd43c6 merge: complete CAN control lease` |
-| Current milestone | I/O and multi-channel PWM allocation — safe verification complete, waveform HIL pending |
+| Current milestone | CAN Phase 3 telemetry — host and internal-loopback complete |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
 
-## Active I/O and PWM Module
+## Active CAN Telemetry Module
 
-The follow-on module is isolated on `feature/io-pwm-allocation`. The user
+The completed multi-channel PWM feature and its logic-analyzer evidence were
+merged with `--no-ff` into `integration/io-platform` at `286a9d7`. The current
+`feature/can-telemetry` branch starts from that integration point. `main`
+remains unchanged.
+
+Phase 3 freezes:
+
+- 100 ms status, 500 ms analog, and 1000 ms diagnostic telemetry;
+- best-effort queued fault, communication-timeout, bus-off, and watchdog-reset
+  events;
+- exact `GET_ANALOG` and 14-page `GET_DIAGNOSTICS` response layouts;
+- query rate limits of 50, 20, and 10 requests/s;
+- command-response and diagnostic priority over periodic traffic;
+- read-only transport error snapshots owned by `CanService`;
+- dispatcher-only RX FIFO ownership and safe internal-loopback observation;
+- host tests for payload, scheduling, retry, wraparound, rate-limit, and bus-off
+  safe paths.
+
+The nominal periodic load is 13 frames/s. A conservative 160-bit frame budget
+is 2080 bit/s, or 0.416% at 500 kbit/s. External CAN electrical behavior remains
+unverified.
+
+Implementation and internal-loopback verification are complete on the feature
+branch. A clean ARM build uses 52,900 bytes of flash and 3,416 bytes of RAM.
+Four host executables passed 655 assertions. The identified STM32F446RE target
+was programmed and verified successfully. UART evidence confirms the expected
+periodic ratios, zero malformed and CAN error counters, raw loopback PASS, and
+the complete safe protocol suite PASS at 25/25 cases. External CAN electrical
+validation remains outstanding.
+
+## Completed I/O and PWM Module
+
+The completed module remains on `feature/io-pwm-allocation`. The user
 generated the current-board CubeMX profile, and the application now controls
 four indexed TIM8 channels on PC6–PC9. The physical PA8 pin on this board is
 forced to ground; TIM1 is disabled and PA8 remains unassigned.
@@ -36,9 +68,9 @@ The frozen redesign uses:
 
 Requirements, design, pin plan, and the test matrix were frozen before code.
 The generated configuration, indexed PWM implementation, host tests, clean ARM
-build, safe target flash, UART register inspection, and CAN loopback regression
-have completed. Nonzero waveform and physical safe-off latency measurements
-remain controlled HIL work.
+build, safe target flash, UART register inspection, CAN loopback regression,
+and four-channel waveform HIL have completed. Physical safe-off latency remains
+controlled HIL work.
 
 The `.ioc` peripheral and pin records correctly select TIM8 and omit TIM1, but
 CubeMX 6.16.1 retained an obsolete `MX_TIM1_Init` entry in its
@@ -190,6 +222,27 @@ the identified NUCLEO-F446RE on 2026-07-17.
 Detailed evidence is in
 `docs/test-results/io-pwm-allocation-2026-07-17.md`.
 
+## Latest CAN Telemetry Verification
+
+Implementation commit `f2ab557` plus its documentation-only result update was
+clean-built, flashed, and executed on the identified NUCLEO-F446RE on
+2026-07-17.
+
+- Clean ARM GCC build: PASS, no warnings observed
+- Host tests: PASS, four executables and 655 assertions
+- Flash and verify: PASS
+- Periodic internal loopback: PASS at the expected 100/500/1000 ms ratios
+- CAN error snapshot: REC/TEC zero; warning/passive/bus-off zero
+- Raw CAN internal loopback: PASS, 2 ms
+- Complete safe CAN protocol suite: PASS, 25/25 in 168 ms
+- Post-suite state: STANDBY, no fault, all requested/applied PWM and CCR values
+  zero
+
+The unconditioned PA0 prototype input later activated its real analog
+undervoltage fault. The diagnostic correctly refused to start in that state,
+did not clear the fault, and telemetry published the event. Detailed evidence
+is in `docs/test-results/can-telemetry-2026-07-17.md`.
+
 ## Git Integration State
 
 The verified feature history was merged into `integration/can-protocol` with a
@@ -197,8 +250,12 @@ no-fast-forward merge. The feature branch remains available for inspection and
 was not deleted. The integration firmware tree matched the tested feature tree
 and completed another warning-free build after the merge.
 
-`main` remains unchanged at `1b5656f`. Phase 2 has not been merged to `main`,
-and that merge requires explicit user approval after review.
+The PWM feature, including user-provided four-channel logic-analyzer evidence,
+was merged with `--no-ff` into `integration/io-platform` at `286a9d7`. The CAN
+telemetry feature branch starts from that commit.
+
+`main` remains unchanged at `1b5656f`. No integration milestone has been merged
+to `main`; that merge requires explicit user approval after review.
 
 ## Completion Gates
 

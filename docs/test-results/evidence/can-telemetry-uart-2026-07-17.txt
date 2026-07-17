@@ -1,0 +1,85 @@
+CAN telemetry target UART evidence
+Date: 2026-07-17 EDT
+Branch: feature/can-telemetry
+Implementation/test commit: f2ab557
+Board: NUCLEO-F446RE
+MCU: STM32F446RE, device ID 0x421, 512 KiB flash
+UART: /dev/cu.usbmodem1403 at 115200 baud
+CAN: CAN1 internal loopback at 500 kbit/s
+
+=== Startup after ST-LINK reset ===
+BOOT: Industrial Controller initialized
+PWM: READY channels=4 frequency=20kHz
+CAN: READY mode=LOOPBACK bitrate=500k
+CAN_PROTOCOL: READY
+CAN_TELEMETRY: READY status=100ms analog=500ms diagnostic=1000ms
+CAN_DISPATCHER: READY
+RESET_CAUSE: SOFTWARE_RESET
+STATE: STANDBY
+FAULT: NONE
+
+=== Initial telemetry snapshot ===
+CAN_TELEMETRY: ready=YES tx_status=117/0 tx_analog=23/0 tx_diag=11/0 events=0/0/0 queue=0
+CAN_TELEMETRY_RX: status=117 analog=23 fault=0 diagnostic=11 malformed=0 retries=0
+CAN_HW: ready=YES REC=0 TEC=0 warning=0 passive=0 bus_off=0 observed=0 tx=151 rx=151 busy=0 tx_fail=0 rx_fail=0
+CAN_TELEMETRY_LAST_STATUS: id=0x241 data=10 74 01 00 00 00 09 00
+CAN_TELEMETRY_LAST_ANALOG: id=0x261 data=10 16 78 02 FD 01 00 03
+CAN_TELEMETRY_LAST_DIAGNOSTIC: id=0x2A1 data=10 0A 00 00 00 00 00 03
+CAN_TELEMETRY_LAST_FAULT: UNAVAILABLE
+
+=== Raw loopback diagnostic ===
+CAN_TEST: SENT
+CAN_TEST: PASS duration=2 ms
+
+=== Safe protocol diagnostic after authorized reset ===
+BOOT: Industrial Controller initialized
+PWM: READY channels=4 frequency=20kHz
+CAN: READY mode=LOOPBACK bitrate=500k
+CAN_PROTOCOL: READY
+CAN_TELEMETRY: READY status=100ms analog=500ms diagnostic=1000ms
+CAN_DISPATCHER: READY
+RESET_CAUSE: SOFTWARE_RESET
+STATE: STANDBY
+FAULT: NONE
+CAN_PROTOCOL_TEST: STARTED tests=25
+CAN_PROTOCOL_TEST: PASS tests=25/25 duration=168 ms
+
+=== Safe state immediately after protocol diagnostic ===
+STATE: STANDBY
+FAULT: NONE
+PWM: ready=YES selected=0 channels=4 requested=[0,0,0,0]% applied=[0,0,0,0]%
+TIM8: CNT=2198 ARR=4199 CCR=[0,0,0,0] CEN=1 CCE=[1,1,1,1] MOE=1
+PA8: mode=0 af=0 TIM1_clock=0
+OUTPUT_ENABLE: mode=1 odr=0 software=0
+
+=== Automated cadence snapshots ===
+The two commands were issued by one host operation with a 2000 ms wait and
+250 ms serial collection window around each command.
+
+Snapshot A:
+CAN_TELEMETRY: ready=YES tx_status=1262/0 tx_analog=252/0 tx_diag=125/0 events=2/2/0 queue=0
+CAN_TELEMETRY_RX: status=1262 analog=252 fault=2 diagnostic=125 malformed=0 retries=0
+CAN_HW: ready=YES REC=0 TEC=0 warning=0 passive=0 bus_off=0 observed=0 tx=1691 rx=1691 busy=0 tx_fail=0 rx_fail=0
+
+Snapshot B:
+CAN_TELEMETRY: ready=YES tx_status=1285/0 tx_analog=256/0 tx_diag=127/0 events=2/2/0 queue=0
+CAN_TELEMETRY_RX: status=1285 analog=256 fault=2 diagnostic=127 malformed=0 retries=0
+CAN_HW: ready=YES REC=0 TEC=0 warning=0 passive=0 bus_off=0 observed=0 tx=1720 rx=1720 busy=0 tx_fail=0 rx_fail=0
+
+Observed delta: status=23, analog=4, diagnostic=2, fault=0, malformed=0.
+
+=== Expected prototype analog-input safety observation ===
+STATE: FAULT
+FAULT: ANALOG_UNDERVOLTAGE
+PWM: ready=YES selected=0 channels=4 requested=[0,0,0,0]% applied=[0,0,0,0]%
+TIM8: CNT=774 ARR=4199 CCR=[0,0,0,0] CEN=1 CCE=[1,1,1,1] MOE=1
+CAN_PROTOCOL_TEST: PRECONDITION FAILED
+
+The unconnected PA0 input caused the configured real analog fault. The test did
+not clear it. After the later authorized reset, the non-driving protocol suite
+was started only while the controller reported STANDBY with no active fault.
+
+=== Scope limitation ===
+These results cover MCU-internal CAN loopback only. They do not validate an
+external transceiver, CANH/CANL wiring, termination, multi-node arbitration,
+error injection, EMC, or production functional safety.

@@ -36,13 +36,21 @@ Exit gate: all executable safe tests pass, hardware-only cases are explicitly
 classified, results are recorded, and the feature branch is ready for review.
 No merge to `main` occurs without explicit approval.
 
-### Phase 3: Telemetry
+### Phase 3: Telemetry — Complete on feature branch
 
 - Periodic status
 - Analog telemetry
 - Fault events
-- Diagnostic pages
-- Rate limiting and bus-load budget
+- Diagnostic telemetry and exact query pages
+- Query rate limiting and bus-load budget
+- CAN transport error-state snapshots
+- Internal-loopback observation without violating dispatcher ownership
+
+Status: COMPLETE on `feature/can-telemetry`; requirements, design, protocol
+layouts, implementation, clean build, 655 host assertions, target flash,
+periodic internal-loopback observation, raw loopback, and the 25-case safe
+protocol suite passed. The feature is ready for no-fast-forward integration.
+External CAN electrical behavior remains a separate hardware milestone.
 
 ## Milestone B: External CAN Hardware
 

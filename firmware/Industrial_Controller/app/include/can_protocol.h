@@ -9,8 +9,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "analog_monitor.h"
 #include "can_protocol_definition.h"
 #include "can_service.h"
+#include "fault_manager.h"
+#include "system_state_machine.h"
 
 /**
  * @brief Snapshot of application-level CAN protocol diagnostics.
@@ -65,7 +68,7 @@ bool CanProtocol_HandleFrame(
 );
 
 /**
- * @brief Processes protocol timers, lease supervision, and telemetry.
+ * @brief Processes protocol timers, lease supervision, and queued responses.
  *
  * This function is non-blocking and does not remove frames from the CAN
  * receive FIFO. It shall be called repeatedly from the main application
@@ -79,6 +82,44 @@ void CanProtocol_Process(void);
  * @return true when initialized and available; otherwise false.
  */
 bool CanProtocol_IsReady(void);
+
+/**
+ * @brief Reports whether one or more command responses remain queued.
+ *
+ * Telemetry uses this signal to preserve ACK/NACK transmit priority.
+ *
+ * @return true when a queued response is pending.
+ */
+bool CanProtocol_HasPendingResponses(void);
+
+/**
+ * @brief Encodes an internal controller state as a stable wire value.
+ */
+uint8_t CanProtocol_EncodeSystemState(SystemState state);
+
+/**
+ * @brief Encodes an internal fault identifier as a stable wire value.
+ */
+uint8_t CanProtocol_EncodeFault(FaultId fault);
+
+/**
+ * @brief Encodes an analog snapshot range as a stable wire value.
+ */
+uint8_t CanProtocol_EncodeAnalogRange(
+    const AnalogMonitorSnapshot *snapshot
+);
+
+/**
+ * @brief Encodes analog validity and persistent-range quality flags.
+ */
+uint8_t CanProtocol_EncodeAnalogQuality(
+    const AnalogMonitorSnapshot *snapshot
+);
+
+/**
+ * @brief Builds the complete protocol status flag byte.
+ */
+uint8_t CanProtocol_GetStatusFlags(void);
 
 /**
  * @brief Copies the current protocol diagnostic counters.

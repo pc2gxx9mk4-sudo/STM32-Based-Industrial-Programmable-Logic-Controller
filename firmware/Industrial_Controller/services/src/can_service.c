@@ -5,6 +5,9 @@
 
 #include "can_service.h"
 
+#include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "can.h"
@@ -15,6 +18,102 @@
  * Only this module owns the CAN service readiness state.
  */
 static bool can_service_ready = false;
+
+/**
+ * @brief Transport counters and last observed hardware-error state.
+ */
+static CanServiceDiagnostics can_service_diagnostics;
+
+/**
+ * @brief Increments a historical counter without allowing wraparound.
+ */
+static void CanService_IncrementCounter(
+    uint32_t *counter
+)
+{
+    if ((counter != NULL) &&
+        (*counter < UINT32_MAX))
+    {
+        (*counter)++;
+    }
+}
+
+/**
+ * @brief Updates live bxCAN error state and transition-entry counters.
+ */
+static void CanService_UpdateHardwareDiagnostics(void)
+{
+    uint32_t error_status;
+    bool warning_active;
+    bool passive_active;
+    bool bus_off_active;
+
+    can_service_diagnostics.ready =
+        can_service_ready;
+
+    if (!can_service_ready ||
+        (hcan1.Instance == NULL))
+    {
+        can_service_diagnostics.receive_error_counter = 0U;
+        can_service_diagnostics.transmit_error_counter = 0U;
+        can_service_diagnostics.error_warning_active = false;
+        can_service_diagnostics.error_passive_active = false;
+        can_service_diagnostics.bus_off_active = false;
+        return;
+    }
+
+    error_status = hcan1.Instance->ESR;
+
+    can_service_diagnostics.receive_error_counter =
+        (uint8_t)((error_status >> 24U) & 0xFFU);
+
+    can_service_diagnostics.transmit_error_counter =
+        (uint8_t)((error_status >> 16U) & 0xFFU);
+
+    warning_active =
+        (error_status & CAN_ESR_EWGF) != 0U;
+
+    passive_active =
+        (error_status & CAN_ESR_EPVF) != 0U;
+
+    bus_off_active =
+        (error_status & CAN_ESR_BOFF) != 0U;
+
+    if (warning_active &&
+        !can_service_diagnostics.error_warning_active)
+    {
+        CanService_IncrementCounter(
+            &can_service_diagnostics.error_warning_entries
+        );
+    }
+
+    if (passive_active &&
+        !can_service_diagnostics.error_passive_active)
+    {
+        CanService_IncrementCounter(
+            &can_service_diagnostics.error_passive_entries
+        );
+    }
+
+    if (bus_off_active &&
+        !can_service_diagnostics.bus_off_active)
+    {
+        CanService_IncrementCounter(
+            &can_service_diagnostics.bus_off_entries
+        );
+
+        can_service_diagnostics.bus_off_observed = true;
+    }
+
+    can_service_diagnostics.error_warning_active =
+        warning_active;
+
+    can_service_diagnostics.error_passive_active =
+        passive_active;
+
+    can_service_diagnostics.bus_off_active =
+        bus_off_active;
+}
 
 /**
  * @brief Checks whether an application-level CAN frame is valid.
@@ -57,6 +156,14 @@ bool CanService_Init(void)
 {
     CAN_FilterTypeDef filter = {0};
 
+    can_service_ready = false;
+
+    memset(
+        &can_service_diagnostics,
+        0,
+        sizeof(can_service_diagnostics)
+    );
+
     /*
      * The initial loopback test accepts every standard and extended frame.
      * Product firmware may later replace this with restrictive filters so
@@ -86,6 +193,7 @@ bool CanService_Init(void)
     }
 
     can_service_ready = true;
+    CanService_UpdateHardwareDiagnostics();
     return true;
 }
 
@@ -95,8 +203,14 @@ bool CanService_Send(const CanFrame *frame)
     uint8_t tx_data[CAN_SERVICE_MAX_DATA_LENGTH] = {0};
     uint32_t mailbox = 0U;
 
+    CanService_UpdateHardwareDiagnostics();
+
     if (!can_service_ready || !CanService_IsFrameValid(frame))
     {
+        CanService_IncrementCounter(
+            &can_service_diagnostics.invalid_transmit_requests
+        );
+
         return false;
     }
 
@@ -107,6 +221,11 @@ bool CanService_Send(const CanFrame *frame)
      */
     if (HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0U)
     {
+        CanService_IncrementCounter(
+            &can_service_diagnostics
+                .transmit_mailbox_unavailable
+        );
+
         return false;
     }
 
@@ -135,8 +254,16 @@ bool CanService_Send(const CanFrame *frame)
                              tx_data,
                              &mailbox) != HAL_OK)
     {
+        CanService_IncrementCounter(
+            &can_service_diagnostics.transmit_failures
+        );
+
         return false;
     }
+
+    CanService_IncrementCounter(
+        &can_service_diagnostics.successful_transmissions
+    );
 
     return true;
 }
@@ -145,6 +272,8 @@ bool CanService_TryReceive(CanFrame *frame)
 {
     CAN_RxHeaderTypeDef rx_header = {0};
     uint8_t rx_data[CAN_SERVICE_MAX_DATA_LENGTH] = {0};
+
+    CanService_UpdateHardwareDiagnostics();
 
     if (!can_service_ready || (frame == NULL))
     {
@@ -165,11 +294,19 @@ bool CanService_TryReceive(CanFrame *frame)
                              &rx_header,
                              rx_data) != HAL_OK)
     {
+        CanService_IncrementCounter(
+            &can_service_diagnostics.receive_failures
+        );
+
         return false;
     }
 
     if (rx_header.DLC > CAN_SERVICE_MAX_DATA_LENGTH)
     {
+        CanService_IncrementCounter(
+            &can_service_diagnostics.receive_failures
+        );
+
         return false;
     }
 
@@ -193,10 +330,31 @@ bool CanService_TryReceive(CanFrame *frame)
         memcpy(frame->data, rx_data, frame->data_length);
     }
 
+    CanService_IncrementCounter(
+        &can_service_diagnostics.successful_receptions
+    );
+
     return true;
 }
 
 bool CanService_IsReady(void)
 {
     return can_service_ready;
+}
+
+bool CanService_GetDiagnostics(
+    CanServiceDiagnostics *diagnostics
+)
+{
+    if (diagnostics == NULL)
+    {
+        return false;
+    }
+
+    CanService_UpdateHardwareDiagnostics();
+
+    *diagnostics =
+        can_service_diagnostics;
+
+    return true;
 }

@@ -9,6 +9,7 @@
 #include "can_protocol.h"
 #include "can_protocol_diagnostic.h"
 #include "can_service.h"
+#include "can_telemetry.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -116,6 +117,20 @@ void CanDispatcher_Process(void)
     {
         CanDispatcher_IncrementCounter(
             &dispatcher_diagnostics.diagnostic_frames
+        );
+
+        return;
+    }
+
+    /*
+     * Internal-loopback telemetry returns through the same RX FIFO. The
+     * telemetry observer records it without executing a command.
+     */
+    if (CanTelemetry_HandleFrame(
+            &received_frame))
+    {
+        CanDispatcher_IncrementCounter(
+            &dispatcher_diagnostics.telemetry_frames
         );
 
         return;

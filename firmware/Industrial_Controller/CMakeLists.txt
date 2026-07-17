@@ -57,6 +57,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/can_protocol.c
     app/src/can_protocol_diagnostic.c
     app/src/can_dispatcher.c
+    app/src/can_telemetry.c
 
     services/src/uart_console.c
     services/src/can_service.c
