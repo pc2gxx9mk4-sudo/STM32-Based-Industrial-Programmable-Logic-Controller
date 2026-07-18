@@ -41,3 +41,15 @@
 - An AUTHENTIC result must never be relabeled BOOTABLE before anti-rollback and
   boot-policy acceptance.
 
+## Execution Status — 2026-07-18
+
+| Tests | Status | Evidence |
+|---|---|---|
+| SIV-T001–T021 | PASS | Warning-as-error host build and 29/29 CTest executables; focused SHA-256 and verifier tests; 30 Python signer/bundle/client cases |
+| SIV-T022 | PASS | `git diff --check`, warning-free clean ARM build, 168,544-byte Flash / 11,256-byte RAM |
+| SIV-T023 | PASS | Uniquely identified STM32F446RE flashed/verified; UART showed zero trusted keys, zero verifier reads, FAULT-safe PWM/output state |
+| SIV-T024 | HIL REQUIRED | Instrumented Ed25519 execution-time and stack high-water measurement was not run |
+| SIV-T025 | HIL REQUIRED | No fitted NOR, provisioned test public key, or controlled power-interruption fixture |
+
+Detailed commands and unedited relevant UART fields are recorded in
+`docs/test-results/signed-image-verification-2026-07-18.md`.

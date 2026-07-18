@@ -170,7 +170,7 @@ staging and power-interruption evidence remains HIL REQUIRED.
 
 ## Milestone F: Boot and Recovery
 
-Status: STAGED-IMAGE STORAGE COMPLETE. The transport-independent authorized
+Status: SIGNED-IMAGE VERIFICATION SOFTWARE COMPLETE. The transport-independent authorized
 update coordinator is software-complete and target-verified on
 `feature/firmware-update-transport` and merged with `--no-ff` into
 `integration/io-platform` at `a95ca8f`. The separate CAN application-staging
@@ -178,9 +178,14 @@ wire transport is software-complete and target-verified on
 `feature/can-update-transport` and merged with `--no-ff` into
 `integration/io-platform` at `2353ec5`. The host bundle/downloader is
 software-complete and verified on `feature/can-update-client`, then merged
-with `--no-ff` into `integration/io-platform` at `045d56f`. Cryptographic
-descriptor generation/verification, anti-rollback,
-boot selection, confirmation, and rollback remain.
+with `--no-ff` into `integration/io-platform` at `045d56f`. Signed descriptor
+generation and cooperative target verification are complete on
+`feature/signed-image-verification`: SHA-256, Ed25519, exact canonical bytes,
+fail-closed trust configuration, staged-storage read exclusion, host signing,
+clean build, host regression, flash/verify, and read-only UART validation all
+passed. The feature is ready for no-fast-forward integration. Instrumented
+crypto and fitted-NOR testing remain HIL REQUIRED. Anti-rollback, boot
+selection, confirmation, and rollback remain.
 
 - Flash/RAM budget
 - Signed image format
