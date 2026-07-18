@@ -314,6 +314,46 @@ static void TestTickWraparoundScheduling(void)
     HOST_EXPECT(host_start_call_count == 1U);
 }
 
+static void TestRuntimeChannelConfiguration(void)
+{
+    AnalogInputChannelConfiguration configuration;
+    AnalogMonitorSnapshot snapshot;
+
+    host_tick_ms = 0U;
+    host_start_result = HAL_OK;
+    host_start_call_count = 0U;
+    host_adc_value = 0U;
+    host_interrupts_disabled = false;
+    host_fault_active = false;
+    host_last_fault = FAULT_NONE;
+    host_fault_activation_count = 0U;
+    hadc1.Instance = ADC1;
+
+    HOST_EXPECT(AnalogMonitor_GetDefaultConfiguration(&configuration));
+    HOST_EXPECT(configuration.gain_numerator == 3300U);
+    HOST_EXPECT(configuration.gain_denominator == 4095U);
+    HOST_EXPECT(configuration.normal_min == 500);
+    HOST_EXPECT(configuration.normal_max == 2800);
+    HOST_EXPECT(!AnalogMonitor_GetDefaultConfiguration(NULL));
+
+    configuration.gain_numerator = 3000U;
+    configuration.offset = 100;
+    configuration.normal_min = 100;
+    configuration.normal_max = 2000;
+    configuration.confirmation_ms = 50U;
+    configuration.stale_timeout_ms = 200U;
+    HOST_EXPECT(AnalogMonitor_InitWithConfiguration(&configuration));
+    HostFill(2048U, 16U);
+    snapshot = HostSnapshot();
+    HOST_EXPECT(snapshot.measurement_valid);
+    HOST_EXPECT(snapshot.filtered_raw == 2048U);
+    HOST_EXPECT(snapshot.voltage_mv == 1600U);
+    HOST_EXPECT(snapshot.range_status == ANALOG_RANGE_NORMAL);
+
+    HOST_EXPECT(!AnalogMonitor_InitWithConfiguration(NULL));
+    HOST_EXPECT(!AnalogMonitor_IsReady());
+}
+
 static void RunTest(const char *name, void (*test_function)(void))
 {
     const uint32_t failures_before = host_failure_count;
@@ -336,6 +376,7 @@ int main(void)
     RunTest("stale_recovery", TestStaleRecoveryRequiresFullWindow);
     RunTest("errors_overrun_saturation", TestErrorsOverrunAndCounterSaturation);
     RunTest("tick_wraparound", TestTickWraparoundScheduling);
+    RunTest("runtime_channel_configuration", TestRuntimeChannelConfiguration);
 
     (void)printf(
         "SUMMARY assertions=%lu failures=%lu\n",

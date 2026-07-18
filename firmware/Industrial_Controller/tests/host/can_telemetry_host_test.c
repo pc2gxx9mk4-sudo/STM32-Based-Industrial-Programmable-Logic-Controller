@@ -6,6 +6,7 @@
 #include "can_telemetry.h"
 
 #include "analog_monitor.h"
+#include "can_addressing.h"
 #include "can_control_lease.h"
 #include "can_loopback_diagnostic.h"
 #include "can_protocol.h"
@@ -332,6 +333,7 @@ static void HostResetFakes(
     uint32_t initial_tick_ms
 )
 {
+    HOST_EXPECT(CanAddressing_Init(CAN_PROTOCOL_NODE_ID));
     host_tick_ms = initial_tick_ms;
     host_service_ready = true;
     host_protocol_ready = true;
@@ -867,6 +869,53 @@ static void TestLoopbackObservation(void)
     HOST_EXPECT(snapshot.malformed_frames_received == 2U);
 }
 
+static void TestRuntimeNodeAndConfiguredPeriods(void)
+{
+    const CanTelemetryConfiguration configuration =
+    {
+        .status_period_ms = CAN_TELEMETRY_STATUS_PERIOD_MIN_MS,
+        .analog_period_ms = CAN_TELEMETRY_ANALOG_PERIOD_MIN_MS,
+        .diagnostic_period_ms = CAN_TELEMETRY_DIAGNOSTIC_PERIOD_MIN_MS
+    };
+    CanTelemetryDiagnostics snapshot;
+    CanFrame observed = {0};
+
+    HostResetFakes(0U);
+    HOST_EXPECT(CanAddressing_Init(31U));
+    HOST_EXPECT(CanTelemetry_InitWithConfiguration(&configuration));
+    HOST_EXPECT(CanTelemetry_GetDiagnostics(&snapshot));
+    HOST_EXPECT(snapshot.status_period_ms == 50U);
+    HOST_EXPECT(snapshot.analog_period_ms == 100U);
+    HOST_EXPECT(snapshot.diagnostic_period_ms == 500U);
+
+    host_tick_ms = 49U;
+    CanTelemetry_Process();
+    HOST_EXPECT(host_sent_frame_count == 0U);
+    host_tick_ms = 50U;
+    CanTelemetry_Process();
+    HOST_EXPECT(host_sent_frame_count == 1U);
+    HOST_EXPECT(host_sent_frames[0].id == 0x25FU);
+
+    host_tick_ms = 100U;
+    CanTelemetry_Process();
+    CanTelemetry_Process();
+    HOST_EXPECT(HostFindLastFrame(0x27FU) != NULL);
+
+    host_tick_ms = 500U;
+    CanTelemetry_Process();
+    CanTelemetry_Process();
+    CanTelemetry_Process();
+    HOST_EXPECT(HostFindLastFrame(0x2BFU) != NULL);
+
+    observed.id = 0x29FU;
+    observed.id_type = CAN_ID_STANDARD;
+    observed.data_length = CAN_PROTOCOL_FRAME_LENGTH;
+    observed.data[0] = CAN_PROTOCOL_VERSION;
+    HOST_EXPECT(CanTelemetry_HandleFrame(&observed));
+    observed.id = CAN_PROTOCOL_FAULT_EVENT_ID;
+    HOST_EXPECT(!CanTelemetry_HandleFrame(&observed));
+}
+
 static void RunTest(
     const char *name,
     void (*test_function)(void)
@@ -898,6 +947,10 @@ int main(void)
     RunTest("event_drop_watchdog", TestEventDropAndWatchdog);
     RunTest("timeout_busoff_event", TestTimeoutAndBusOffEvents);
     RunTest("loopback_observation", TestLoopbackObservation);
+    RunTest(
+        "runtime_node_periods",
+        TestRuntimeNodeAndConfiguredPeriods
+    );
 
     (void)printf(
         "SUMMARY assertions=%lu failures=%lu\n",

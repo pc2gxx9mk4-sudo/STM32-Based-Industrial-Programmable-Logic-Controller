@@ -353,6 +353,28 @@ static void HostTestInvalidRangesAndFailures(void)
     ) == MODBUS_REGISTER_READ_SERVER_FAILURE);
 }
 
+static void HostTestRuntimeUnitAddress(void)
+{
+    uint16_t unit_register = 0U;
+
+    HOST_EXPECT(ModbusRegisterMap_ConfigureUnitAddress(1U));
+    HOST_EXPECT(ModbusRegisterMap_GetUnitAddress() == 1U);
+    HOST_EXPECT(ModbusRegisterMap_ConfigureUnitAddress(247U));
+    HOST_EXPECT(ModbusRegisterMap_GetUnitAddress() == 247U);
+    HOST_EXPECT(
+        ModbusRegisterMap_ReadHoldingRegisters(
+            NULL,
+            0x0001U,
+            1U,
+            &unit_register
+        ) == MODBUS_REGISTER_READ_OK
+    );
+    HOST_EXPECT(unit_register == 247U);
+    HOST_EXPECT(!ModbusRegisterMap_ConfigureUnitAddress(0U));
+    HOST_EXPECT(!ModbusRegisterMap_ConfigureUnitAddress(248U));
+    HOST_EXPECT(ModbusRegisterMap_GetUnitAddress() == 247U);
+}
+
 int main(void)
 {
     HostResetState();
@@ -360,6 +382,7 @@ int main(void)
     HostTestLiveRegisters();
     HostTestStableCodes();
     HostTestInvalidRangesAndFailures();
+    HostTestRuntimeUnitAddress();
 
     (void)printf(
         "modbus_register_map_host_test assertions=%lu failures=%lu\n",

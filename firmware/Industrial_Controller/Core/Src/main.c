@@ -32,6 +32,7 @@
 #include "analog_monitor.h"
 #include "application_trial_monitor.h"
 #include "boot_metadata_store.h"
+#include "can_addressing.h"
 #include "can_control_lease.h"
 #include "can_dispatcher.h"
 #include "can_loopback_diagnostic.h"
@@ -51,6 +52,7 @@
 #include "fram_device.h"
 #include "maintenance_authorization.h"
 #include "modbus_application.h"
+#include "modbus_register_map.h"
 #include "nor_flash_device.h"
 #include "output_control.h"
 #include "persistent_configuration.h"
@@ -59,6 +61,7 @@
 #include "persistent_storage_scheduler.h"
 #include "pwm_control.h"
 #include "reset_diagnostics.h"
+#include "runtime_configuration.h"
 #include "safety_input.h"
 #include "signed_image_verifier.h"
 #include "status_indicator.h"
@@ -68,6 +71,9 @@
 #include "system_state_machine.h"
 #include "uart_console.h"
 #include "watchdog_manager.h"
+
+#include <stddef.h>
+#include <stdio.h>
 
 /* USER CODE END Includes */
 
@@ -313,11 +319,15 @@ int main(void)
   bool trial_required_modules_ready = false;
   BootMetadata startup_boot_metadata;
   bool persistent_configuration_ready;
+  bool runtime_configuration_ready = false;
   bool persistent_fault_history_ready;
   bool persistent_operating_counters_ready;
   FramDeviceBus fram_bus = {0};
   NorFlashDeviceBus nor_bus = {0};
   SignedImageVerifierConfiguration signed_image_configuration = {0};
+  RuntimeConfigurationPolicy runtime_configuration_policy = {0};
+  RuntimeConfigurationValues runtime_configuration_values = {0};
+  CanTelemetryConfiguration telemetry_configuration = {0};
   const FirmwareUpdateCoordinatorConfiguration
       firmware_update_configuration =
   {
@@ -337,17 +347,7 @@ int main(void)
     .force_safe_standby = Main_ForceMaintenanceSafeStandby,
     .context = NULL
   };
-  const CanServiceConfiguration can_service_configuration =
-  {
-    .normal_mode_standard_ids =
-    {
-      (uint16_t)CAN_PROTOCOL_REQUEST_ID,
-      (uint16_t)CAN_UPDATE_CONTROL_REQUEST_ID,
-      (uint16_t)CAN_UPDATE_DATA_REQUEST_ID
-    },
-    .recovery_holdoff_ms =
-        CAN_SERVICE_DEFAULT_RECOVERY_HOLDOFF_MS
-  };
+  CanServiceConfiguration can_service_configuration = {0};
 
   /*
    * Capture the reset source before application initialization changes
@@ -420,15 +420,6 @@ int main(void)
         FAULT_SAFETY_INPUT
     );
   }
-  analog_monitor_ready = AnalogMonitor_Init();
-
-  if (!analog_monitor_ready)
-  {
-    (void)FaultManager_Activate(
-        FAULT_ANALOG_MEASUREMENT_INVALID
-    );
-  }
-
   SystemMonitor_Init();
   StatusIndicator_Init();
 
@@ -455,19 +446,6 @@ int main(void)
   {
     (void)UartConsole_Write(
         "DIGITAL_OUTPUTS: INIT FAILED\r\n"
-    );
-  }
-
-  if (analog_monitor_ready)
-  {
-    (void)UartConsole_Write(
-        "ANALOG_INPUTS: READY profile=DEV_PA0 channels=1\r\n"
-    );
-  }
-  else
-  {
-    (void)UartConsole_Write(
-        "ANALOG_INPUTS: INIT FAILED\r\n"
     );
   }
 
@@ -519,6 +497,134 @@ int main(void)
 
   persistent_configuration_ready =
       PersistentConfiguration_Init();
+
+  runtime_configuration_policy.defaults.can_node_id =
+      CAN_PROTOCOL_NODE_ID;
+  runtime_configuration_policy.defaults.modbus_unit_address =
+      MODBUS_REGISTER_MAP_UNIT_ADDRESS;
+  runtime_configuration_policy.defaults.status_telemetry_period_ms =
+      CAN_PROTOCOL_STATUS_PERIOD_MS;
+  runtime_configuration_policy.defaults.analog_telemetry_period_ms =
+      CAN_PROTOCOL_ANALOG_PERIOD_MS;
+  runtime_configuration_policy.defaults.diagnostic_telemetry_period_ms =
+      CAN_PROTOCOL_DIAGNOSTIC_PERIOD_MS;
+  runtime_configuration_policy.defaults.analog_inputs.channel_count = 1U;
+
+  (void)AnalogMonitor_GetDefaultConfiguration(
+      &runtime_configuration_policy.defaults.analog_inputs.channels[0]
+  );
+
+  runtime_configuration_policy.analog_limits[0] =
+      (RuntimeConfigurationAnalogLimits)
+  {
+    .expected_unit = ANALOG_INPUT_UNIT_MILLIVOLTS,
+    .expected_adc_max_raw = 4095U,
+    .gain_numerator_min = 2640U,
+    .gain_numerator_max = 3960U,
+    .gain_denominator_min = 4095U,
+    .gain_denominator_max = 4095U,
+    .offset_min = -330,
+    .offset_max = 330,
+    .normal_min_min = 0,
+    .normal_min_max = 1000,
+    .normal_max_min = 2500,
+    .normal_max_max = 3300,
+    .confirmation_ms_min = 50U,
+    .confirmation_ms_max = 1000U,
+    .stale_timeout_ms_min = 50U,
+    .stale_timeout_ms_max = 1000U
+  };
+
+#if INDUSTRIAL_RELOCATED_APPLICATION
+  runtime_configuration_policy.persistent_required = true;
+#else
+  runtime_configuration_policy.persistent_required = false;
+#endif
+
+  runtime_configuration_ready = RuntimeConfiguration_Init(
+      &runtime_configuration_policy
+  );
+
+  if (!RuntimeConfiguration_GetValues(&runtime_configuration_values))
+  {
+    runtime_configuration_values = runtime_configuration_policy.defaults;
+    runtime_configuration_ready = false;
+  }
+
+  if (!CanAddressing_Init(runtime_configuration_values.can_node_id))
+  {
+    runtime_configuration_ready = false;
+  }
+
+  analog_monitor_ready = AnalogMonitor_InitWithConfiguration(
+      &runtime_configuration_values.analog_inputs.channels[0]
+  );
+
+  if (!analog_monitor_ready)
+  {
+    (void)FaultManager_Activate(
+        FAULT_ANALOG_MEASUREMENT_INVALID
+    );
+  }
+
+  telemetry_configuration.status_period_ms =
+      runtime_configuration_values.status_telemetry_period_ms;
+  telemetry_configuration.analog_period_ms =
+      runtime_configuration_values.analog_telemetry_period_ms;
+  telemetry_configuration.diagnostic_period_ms =
+      runtime_configuration_values.diagnostic_telemetry_period_ms;
+
+  can_service_configuration.normal_mode_standard_ids[0] =
+      CanAddressing_GetRequestId();
+  can_service_configuration.normal_mode_standard_ids[1] =
+      CanAddressing_GetUpdateControlRequestId();
+  can_service_configuration.normal_mode_standard_ids[2] =
+      CanAddressing_GetUpdateDataRequestId();
+  can_service_configuration.recovery_holdoff_ms =
+      CAN_SERVICE_DEFAULT_RECOVERY_HOLDOFF_MS;
+
+  if (analog_monitor_ready)
+  {
+    (void)UartConsole_Write(
+        "ANALOG_INPUTS: READY profile=DEV_PA0 channels=1\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "ANALOG_INPUTS: INIT FAILED\r\n"
+    );
+  }
+
+  {
+    RuntimeConfigurationSnapshot runtime_snapshot;
+    char runtime_line[240];
+
+    if (RuntimeConfiguration_GetSnapshot(&runtime_snapshot))
+    {
+      const int runtime_length = snprintf(
+          runtime_line,
+          sizeof(runtime_line),
+          "RUNTIME_CONFIG: ready=%s required=%s source=%s result=%s "
+          "CAN_node=%u Modbus_unit=%u telemetry=%u/%u/%ums\r\n",
+          runtime_snapshot.ready ? "YES" : "NO",
+          runtime_snapshot.persistent_required ? "YES" : "NO",
+          RuntimeConfiguration_SourceToString(runtime_snapshot.source),
+          RuntimeConfiguration_ResultToString(runtime_snapshot.last_result),
+          (unsigned int)runtime_snapshot.values.can_node_id,
+          (unsigned int)runtime_snapshot.values.modbus_unit_address,
+          (unsigned int)runtime_snapshot.values.status_telemetry_period_ms,
+          (unsigned int)runtime_snapshot.values.analog_telemetry_period_ms,
+          (unsigned int)runtime_snapshot.values.diagnostic_telemetry_period_ms
+      );
+
+      if ((runtime_length > 0) &&
+          ((size_t)runtime_length < sizeof(runtime_line)))
+      {
+        (void)UartConsole_Write(runtime_line);
+      }
+    }
+  }
 
   persistent_fault_history_ready =
       PersistentFaultHistory_Init();
@@ -700,12 +806,14 @@ int main(void)
    * completed initialization. The RS-485 driver remains disabled on failure.
    */
   modbus_application_ready =
-      ModbusApplication_Init();
+      ModbusApplication_InitWithUnitAddress(
+          runtime_configuration_values.modbus_unit_address
+      );
 
   if (modbus_application_ready)
   {
     (void)UartConsole_Write(
-        "MODBUS: READY unit=1 profile=38400-8E1 access=READ_ONLY\r\n"
+        "MODBUS: READY profile=38400-8E1 access=READ_ONLY\r\n"
     );
   }
   else
@@ -783,12 +891,14 @@ int main(void)
     if (can_protocol_ready)
     {
       can_telemetry_ready =
-          CanTelemetry_Init();
+          CanTelemetry_InitWithConfiguration(
+              &telemetry_configuration
+          );
 
       if (can_telemetry_ready)
       {
         (void)UartConsole_Write(
-            "CAN_TELEMETRY: READY status=100ms analog=500ms diagnostic=1000ms\r\n"
+            "CAN_TELEMETRY: READY configured_periods=YES\r\n"
         );
       }
       else
@@ -853,9 +963,18 @@ int main(void)
   /*
    * Complete application startup and enter the normal standby state.
    */
-  (void)SystemStateMachine_HandleEvent(
-      SYSTEM_EVENT_INITIALIZATION_COMPLETE
-  );
+  if (runtime_configuration_ready)
+  {
+    (void)SystemStateMachine_HandleEvent(
+        SYSTEM_EVENT_INITIALIZATION_COMPLETE
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "STARTUP: HELD state=INITIALIZING reason=RUNTIME_CONFIG\r\n"
+    );
+  }
 
   /*
    * Print the captured reset source.
@@ -897,7 +1016,7 @@ int main(void)
   trial_required_modules_ready =
       safety_input_ready && output_control_ready &&
       PwmControl_IsReady() && analog_monitor_ready &&
-      boot_metadata_ready;
+      boot_metadata_ready && runtime_configuration_ready;
 
   trial_monitor_initialized = ApplicationTrialMonitor_Init(
       &trial_configuration,

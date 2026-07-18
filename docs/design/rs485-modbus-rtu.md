@@ -105,8 +105,10 @@ register-read callbacks. No HAL type enters this API.
 
 ## ModbusApplication Bridge
 
-`ModbusApplication_Init()` starts the physical service, configures the frozen
-server callbacks, and shuts the service down if protocol initialization fails.
+`ModbusApplication_InitWithUnitAddress()` applies the validated startup unit,
+starts the physical service, configures the frozen server callbacks, and shuts
+the service down if protocol initialization fails. `ModbusApplication_Init()`
+remains the unit-1 compatibility wrapper used by baseline tests.
 `ModbusApplication_Process()` performs at most one physical ring capacity of
 receive work per main-loop call. It drains all older queued events before
 publishing a latched overflow timestamp, preserving event chronology across

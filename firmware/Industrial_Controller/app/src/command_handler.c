@@ -30,6 +30,7 @@
 #include "persistent_operating_counters.h"
 #include "pwm_control.h"
 #include "rs485_service.h"
+#include "runtime_configuration.h"
 #include "signed_image_verifier.h"
 #include "storage_spi_bus.h"
 #include "staged_image_storage.h"
@@ -230,6 +231,7 @@ static void CommandHandler_PrintStorageStatus(void)
     ApplicationTrialMonitorSnapshot trial_monitor_snapshot;
     MaintenanceAuthorizationSnapshot maintenance_snapshot;
     PersistentConfigurationSnapshot configuration_snapshot;
+    RuntimeConfigurationSnapshot runtime_configuration_snapshot;
     char output_line[512];
     int output_length;
 
@@ -250,7 +252,9 @@ static void CommandHandler_PrintStorageStatus(void)
         !MaintenanceAuthorization_GetSnapshot(
             &maintenance_snapshot) ||
         !PersistentConfiguration_GetSnapshot(
-            &configuration_snapshot))
+            &configuration_snapshot) ||
+        !RuntimeConfiguration_GetSnapshot(
+            &runtime_configuration_snapshot))
     {
         (void)UartConsole_Write(
             "STORAGE: SNAPSHOT UNAVAILABLE\r\n"
@@ -285,6 +289,46 @@ static void CommandHandler_PrintStorageStatus(void)
         (void)UartConsole_Write(
             "STORAGE_SPI: FORMAT ERROR\r\n"
         );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "RUNTIME_CONFIG: initialized=%s ready=%s required=%s degraded=%s "
+        "source=%s result=%s load=%u node=%u unit=%u periods=%u/%u/%u "
+        "analog_channels=%u loads=%lu/%lu recovered=%lu defaults=%lu "
+        "validation=%lu required_fail=%lu policy_fail=%lu\r\n",
+        runtime_configuration_snapshot.initialized ? "YES" : "NO",
+        runtime_configuration_snapshot.ready ? "YES" : "NO",
+        runtime_configuration_snapshot.persistent_required ? "YES" : "NO",
+        runtime_configuration_snapshot.degraded ? "YES" : "NO",
+        RuntimeConfiguration_SourceToString(
+            runtime_configuration_snapshot.source),
+        RuntimeConfiguration_ResultToString(
+            runtime_configuration_snapshot.last_result),
+        (unsigned int)runtime_configuration_snapshot.persistent_load_result,
+        (unsigned int)runtime_configuration_snapshot.values.can_node_id,
+        (unsigned int)runtime_configuration_snapshot.values.modbus_unit_address,
+        (unsigned int)runtime_configuration_snapshot.values.status_telemetry_period_ms,
+        (unsigned int)runtime_configuration_snapshot.values.analog_telemetry_period_ms,
+        (unsigned int)runtime_configuration_snapshot.values.diagnostic_telemetry_period_ms,
+        (unsigned int)runtime_configuration_snapshot.values.analog_inputs.channel_count,
+        (unsigned long)runtime_configuration_snapshot.persistent_loads,
+        (unsigned long)runtime_configuration_snapshot.load_attempts,
+        (unsigned long)runtime_configuration_snapshot.recovered_loads,
+        (unsigned long)runtime_configuration_snapshot.default_fallbacks,
+        (unsigned long)runtime_configuration_snapshot.validation_failures,
+        (unsigned long)runtime_configuration_snapshot.required_failures,
+        (unsigned long)runtime_configuration_snapshot.invalid_policy_failures
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write("RUNTIME_CONFIG: FORMAT ERROR\r\n");
         return;
     }
 

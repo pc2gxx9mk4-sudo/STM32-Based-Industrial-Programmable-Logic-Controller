@@ -5,6 +5,7 @@
 
 #include "can_protocol_diagnostic.h"
 
+#include "can_addressing.h"
 #include "can_control_lease.h"
 #include "can_protocol.h"
 #include "can_protocol_definition.h"
@@ -404,7 +405,7 @@ static void CanProtocolDiagnostic_PrepareBaseRequest(
     );
 
     active_request.id =
-        CAN_PROTOCOL_REQUEST_ID;
+        CanAddressing_GetRequestId();
 
     active_request.id_type =
         CAN_ID_STANDARD;
@@ -1171,7 +1172,7 @@ static bool CanProtocolDiagnostic_ValidateResponse(
     if ((response->id_type !=
          CAN_ID_STANDARD) ||
         (response->id !=
-         CAN_PROTOCOL_RESPONSE_ID) ||
+         CanAddressing_GetResponseId()) ||
         (response->data_length !=
          CAN_PROTOCOL_FRAME_LENGTH))
     {
@@ -1389,7 +1390,7 @@ bool CanProtocolDiagnostic_HandleFrame(
     if ((frame->id_type !=
          CAN_ID_STANDARD) ||
         (frame->id !=
-         CAN_PROTOCOL_RESPONSE_ID))
+         CanAddressing_GetResponseId()))
     {
         return false;
     }

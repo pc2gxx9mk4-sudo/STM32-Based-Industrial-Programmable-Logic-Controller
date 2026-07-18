@@ -15,10 +15,10 @@
 
 static bool modbus_application_initialized;
 
-bool ModbusApplication_Init(void)
+bool ModbusApplication_InitWithUnitAddress(uint8_t unit_address)
 {
     const ModbusRtuServerConfiguration configuration = {
-        .unit_address = MODBUS_REGISTER_MAP_UNIT_ADDRESS,
+        .unit_address = unit_address,
         .inter_character_timeout_us = MODBUS_REGISTER_MAP_T1_5_US,
         .inter_frame_timeout_us = MODBUS_REGISTER_MAP_T3_5_US,
         .read_holding_registers =
@@ -29,6 +29,11 @@ bool ModbusApplication_Init(void)
     };
 
     modbus_application_initialized = false;
+
+    if (!ModbusRegisterMap_ConfigureUnitAddress(unit_address))
+    {
+        return false;
+    }
 
     if (!Rs485Service_Init())
     {
@@ -43,6 +48,13 @@ bool ModbusApplication_Init(void)
 
     modbus_application_initialized = true;
     return true;
+}
+
+bool ModbusApplication_Init(void)
+{
+    return ModbusApplication_InitWithUnitAddress(
+        MODBUS_REGISTER_MAP_UNIT_ADDRESS
+    );
 }
 
 void ModbusApplication_Process(void)

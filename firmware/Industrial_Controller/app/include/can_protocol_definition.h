@@ -16,10 +16,9 @@
 #define CAN_PROTOCOL_VERSION                 0x10U
 
 /**
- * @brief Prototype controller node identifier.
+ * @brief Direct-development default and documentation node identifier.
  *
- * Production firmware shall eventually obtain this value from validated
- * configuration or manufacturing data.
+ * Runtime consumers obtain the immutable startup node from CanAddressing.
  */
 #define CAN_PROTOCOL_NODE_ID                 1U
 

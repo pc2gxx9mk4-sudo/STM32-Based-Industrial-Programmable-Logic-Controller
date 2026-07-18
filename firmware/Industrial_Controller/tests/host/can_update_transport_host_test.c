@@ -1,5 +1,6 @@
 #include "can_update_transport.h"
 
+#include "can_addressing.h"
 #include "firmware_update_coordinator.h"
 
 #include <stdbool.h>
@@ -206,6 +207,7 @@ static void Host_WriteU32(uint8_t *bytes, uint32_t value)
 
 static void Host_Reset(void)
 {
+    HOST_EXPECT(CanAddressing_Init(CAN_PROTOCOL_NODE_ID));
     host_tick_ms = 100U;
     can_ready = true;
     send_succeeds = true;
@@ -850,6 +852,38 @@ static void TestStringsAndCounterSaturation(void)
                        "UNKNOWN") == 0);
 }
 
+static void TestRuntimeNodeRouting(void)
+{
+    CanFrame frame;
+    CanFrame response;
+    const uint8_t payload[4] = {0U, 0U, 0U, 0U};
+
+    Host_Reset();
+    HOST_EXPECT(CanAddressing_Init(31U));
+    HOST_EXPECT(CanUpdateTransport_Init());
+
+    frame = Host_Begin(1U);
+    frame.id = CanAddressing_GetUpdateControlRequestId();
+    response = Host_HandleAndDrain(&frame);
+    HOST_EXPECT(response.id == 0x35FU);
+    HOST_EXPECT(response.data[3] == CAN_UPDATE_RESULT_OK);
+
+    frame = Host_Data(0U, 0U, payload);
+    frame.id = CanAddressing_GetUpdateDataRequestId();
+    response = Host_HandleAndDrain(&frame);
+    HOST_EXPECT(response.id == 0x35FU);
+
+    frame = Host_Control(2U, CAN_UPDATE_OPCODE_GET_STATUS, 7U, 0U);
+    HOST_EXPECT(!CanUpdateTransport_HandleFrame(&frame));
+
+    frame.id = CanAddressing_GetUpdateResponseId();
+    frame.data_length = CAN_UPDATE_FRAME_LENGTH;
+    frame.data[0] = CAN_UPDATE_PROTOCOL_VERSION;
+    HOST_EXPECT(CanUpdateTransport_HandleFrame(&frame));
+    frame.id = CAN_UPDATE_RESPONSE_ID;
+    HOST_EXPECT(!CanUpdateTransport_HandleFrame(&frame));
+}
+
 int main(void)
 {
     TestInitializationAndMalformedFrames();
@@ -862,6 +896,7 @@ int main(void)
     TestActiveAbortAndCoordinatorFailure();
     TestCoordinatorTimeoutAndAuthorizationLoss();
     TestStringsAndCounterSaturation();
+    TestRuntimeNodeRouting();
 
     (void)printf(
         "CAN update transport host tests: PASS assertions=%lu\n",

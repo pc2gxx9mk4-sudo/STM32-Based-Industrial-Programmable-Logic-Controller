@@ -183,19 +183,16 @@ Each industrial controller shall have a configurable node identifier.
 Valid node ID: 1 through 31
 Reserved node ID: 0
 
-The prototype shall initially use:
+The direct development profile defaults to:
 
 Node ID = 1
 
-The node ID shall eventually be configurable through one or more of:
-
-nonvolatile configuration
-hardware address switches
-manufacturing configuration
-authenticated commissioning command
-
-Node ID changes shall not be accepted while the controller is in RUNNING
-state.
+Runtime-configuration schema 1 supplies the node ID from validated F-RAM
+configuration during startup. The direct development image uses the reviewed
+node-1 default when persistence is optional and unavailable. The relocated
+production image requires one valid provisioned record and otherwise remains
+in INITIALIZING with safe outputs. The selected node is immutable until reset;
+there is no live node-change command in protocol 1.0.
 
 7. CAN Identifier Allocation
 
@@ -1319,12 +1316,11 @@ hardware-in-the-loop test fixture
 
 The following items require explicit review before production release:
 
-final node-ID configuration method
 exact firmware-version encoding
 final internal-to-external fault mapping
 whether communication timeout is a latched fault or diagnostic event
 exact automatic bus-off recovery policy
-telemetry periods and allowed jitter
+final product-specific telemetry period defaults
 diagnostic counter saturation behavior
 CAN transceiver and isolation selection
 physical-layer grounding and shielding

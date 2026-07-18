@@ -8,6 +8,7 @@
 
 #include "modbus_rtu_server.h"
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define MODBUS_REGISTER_MAP_VERSION             0x0100U
@@ -15,6 +16,12 @@
 #define MODBUS_REGISTER_MAP_BAUD_RATE           38400U
 #define MODBUS_REGISTER_MAP_T1_5_US             750U
 #define MODBUS_REGISTER_MAP_T3_5_US             1750U
+
+/** @brief Applies and validates the startup Modbus unit address. */
+bool ModbusRegisterMap_ConfigureUnitAddress(uint8_t unit_address);
+
+/** @brief Returns the active startup Modbus unit address. */
+uint8_t ModbusRegisterMap_GetUnitAddress(void);
 
 /**
  * @brief Reads the fixed communication-profile register range.

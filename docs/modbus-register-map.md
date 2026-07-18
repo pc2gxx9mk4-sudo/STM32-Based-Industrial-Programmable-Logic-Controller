@@ -5,7 +5,7 @@
 | Item | Value |
 |---|---|
 | Map version | 1.0 (`0x0100`) |
-| Unit address | 1 |
+| Unit address | Runtime configuration, valid range 1–247; direct default 1 |
 | Serial profile | 38400 baud, 8E1 |
 | Supported functions | 0x03, 0x04 |
 | Write policy | Read-only |
@@ -24,7 +24,7 @@ writable in map version 1.0.
 | Address | Name | Value/encoding |
 |---:|---|---|
 | 0x0000 | Map version | `0x0100` |
-| 0x0001 | Unit address | `1` |
+| 0x0001 | Unit address | Active startup value, 1–247 |
 | 0x0002 | Baud rate | `38400` |
 | 0x0003 | Serial format | `1` = 8E1 |
 | 0x0004 | Control policy | `0` = read-only |

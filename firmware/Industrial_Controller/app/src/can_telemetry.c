@@ -6,6 +6,7 @@
 #include "can_telemetry.h"
 
 #include "analog_monitor.h"
+#include "can_addressing.h"
 #include "can_control_lease.h"
 #include "can_loopback_diagnostic.h"
 #include "can_protocol.h"
@@ -65,6 +66,7 @@ typedef struct
  */
 static bool telemetry_ready = false;
 static CanTelemetryDiagnostics telemetry_diagnostics;
+static CanTelemetryConfiguration telemetry_configuration;
 
 static uint32_t status_schedule_tick_ms = 0U;
 static uint32_t analog_schedule_tick_ms = 0U;
@@ -249,7 +251,7 @@ static bool CanTelemetry_QueueEvent(
     CanFrame frame;
 
     CanTelemetry_CreateFrame(
-        CAN_PROTOCOL_FAULT_EVENT_ID,
+        CanAddressing_GetFaultEventId(),
         &frame
     );
 
@@ -476,7 +478,7 @@ static void CanTelemetry_BuildStatusFrame(
     uint32_t lease_units = 0U;
 
     CanTelemetry_CreateFrame(
-        CAN_PROTOCOL_STATUS_ID,
+        CanAddressing_GetStatusId(),
         frame
     );
 
@@ -532,7 +534,7 @@ static bool CanTelemetry_BuildAnalogFrame(
     }
 
     CanTelemetry_CreateFrame(
-        CAN_PROTOCOL_ANALOG_ID,
+        CanAddressing_GetAnalogId(),
         frame
     );
 
@@ -589,7 +591,7 @@ static bool CanTelemetry_BuildDiagnosticFrame(
     }
 
     CanTelemetry_CreateFrame(
-        CAN_PROTOCOL_DIAGNOSTIC_ID,
+        CanAddressing_GetDiagnosticId(),
         frame
     );
 
@@ -727,7 +729,9 @@ static bool CanTelemetry_IsDiagnosticPending(void)
         CanProtocolDiagnostic_IsPending();
 }
 
-bool CanTelemetry_Init(void)
+bool CanTelemetry_InitWithConfiguration(
+    const CanTelemetryConfiguration *configuration
+)
 {
     CanProtocolDiagnostics protocol_diagnostics;
     CanServiceDiagnostics service_diagnostics;
@@ -756,6 +760,31 @@ bool CanTelemetry_Init(void)
     last_fault_history_sequence = 0U;
     last_communication_timeout_count = 0U;
     last_bus_off_entry_count = 0U;
+
+    if ((configuration == NULL) ||
+        (configuration->status_period_ms <
+            CAN_TELEMETRY_STATUS_PERIOD_MIN_MS) ||
+        (configuration->status_period_ms >
+            CAN_TELEMETRY_STATUS_PERIOD_MAX_MS) ||
+        (configuration->analog_period_ms <
+            CAN_TELEMETRY_ANALOG_PERIOD_MIN_MS) ||
+        (configuration->analog_period_ms >
+            CAN_TELEMETRY_ANALOG_PERIOD_MAX_MS) ||
+        (configuration->diagnostic_period_ms <
+            CAN_TELEMETRY_DIAGNOSTIC_PERIOD_MIN_MS) ||
+        (configuration->diagnostic_period_ms >
+            CAN_TELEMETRY_DIAGNOSTIC_PERIOD_MAX_MS))
+    {
+        return false;
+    }
+
+    telemetry_configuration = *configuration;
+    telemetry_diagnostics.status_period_ms =
+        configuration->status_period_ms;
+    telemetry_diagnostics.analog_period_ms =
+        configuration->analog_period_ms;
+    telemetry_diagnostics.diagnostic_period_ms =
+        configuration->diagnostic_period_ms;
 
     if (!CanService_IsReady() ||
         !CanProtocol_IsReady() ||
@@ -805,6 +834,18 @@ bool CanTelemetry_Init(void)
     return true;
 }
 
+bool CanTelemetry_Init(void)
+{
+    const CanTelemetryConfiguration configuration =
+    {
+        .status_period_ms = CAN_PROTOCOL_STATUS_PERIOD_MS,
+        .analog_period_ms = CAN_PROTOCOL_ANALOG_PERIOD_MS,
+        .diagnostic_period_ms = CAN_PROTOCOL_DIAGNOSTIC_PERIOD_MS
+    };
+
+    return CanTelemetry_InitWithConfiguration(&configuration);
+}
+
 void CanTelemetry_Process(void)
 {
     CanFrame frame;
@@ -843,7 +884,7 @@ void CanTelemetry_Process(void)
     if ((uint32_t)(
             current_tick_ms -
             status_schedule_tick_ms
-        ) >= CAN_PROTOCOL_STATUS_PERIOD_MS)
+        ) >= telemetry_configuration.status_period_ms)
     {
         status_schedule_tick_ms = current_tick_ms;
         CanTelemetry_BuildStatusFrame(&frame);
@@ -869,7 +910,7 @@ void CanTelemetry_Process(void)
     if ((uint32_t)(
             current_tick_ms -
             analog_schedule_tick_ms
-        ) >= CAN_PROTOCOL_ANALOG_PERIOD_MS)
+        ) >= telemetry_configuration.analog_period_ms)
     {
         analog_schedule_tick_ms = current_tick_ms;
 
@@ -895,7 +936,7 @@ void CanTelemetry_Process(void)
     if ((uint32_t)(
             current_tick_ms -
             diagnostic_schedule_tick_ms
-        ) >= CAN_PROTOCOL_DIAGNOSTIC_PERIOD_MS)
+        ) >= telemetry_configuration.diagnostic_period_ms)
     {
         diagnostic_schedule_tick_ms = current_tick_ms;
 
@@ -930,38 +971,33 @@ bool CanTelemetry_HandleFrame(
         return false;
     }
 
-    switch (frame->id)
+    if (frame->id == CanAddressing_GetStatusId())
     {
-        case CAN_PROTOCOL_STATUS_ID:
-            last_frame =
-                &telemetry_diagnostics.last_status_frame;
-            received_counter =
-                &telemetry_diagnostics.status_frames_received;
-            break;
-
-        case CAN_PROTOCOL_ANALOG_ID:
-            last_frame =
-                &telemetry_diagnostics.last_analog_frame;
-            received_counter =
-                &telemetry_diagnostics.analog_frames_received;
-            break;
-
-        case CAN_PROTOCOL_FAULT_EVENT_ID:
-            last_frame =
-                &telemetry_diagnostics.last_fault_event_frame;
-            received_counter =
-                &telemetry_diagnostics.fault_events_received;
-            break;
-
-        case CAN_PROTOCOL_DIAGNOSTIC_ID:
-            last_frame =
-                &telemetry_diagnostics.last_diagnostic_frame;
-            received_counter =
-                &telemetry_diagnostics.diagnostic_frames_received;
-            break;
-
-        default:
-            return false;
+        last_frame = &telemetry_diagnostics.last_status_frame;
+        received_counter =
+            &telemetry_diagnostics.status_frames_received;
+    }
+    else if (frame->id == CanAddressing_GetAnalogId())
+    {
+        last_frame = &telemetry_diagnostics.last_analog_frame;
+        received_counter =
+            &telemetry_diagnostics.analog_frames_received;
+    }
+    else if (frame->id == CanAddressing_GetFaultEventId())
+    {
+        last_frame = &telemetry_diagnostics.last_fault_event_frame;
+        received_counter =
+            &telemetry_diagnostics.fault_events_received;
+    }
+    else if (frame->id == CanAddressing_GetDiagnosticId())
+    {
+        last_frame = &telemetry_diagnostics.last_diagnostic_frame;
+        received_counter =
+            &telemetry_diagnostics.diagnostic_frames_received;
+    }
+    else
+    {
+        return false;
     }
 
     if (!telemetry_ready ||

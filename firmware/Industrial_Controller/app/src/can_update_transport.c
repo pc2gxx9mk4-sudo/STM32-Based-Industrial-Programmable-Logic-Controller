@@ -5,6 +5,7 @@
 
 #include "can_update_transport.h"
 
+#include "can_addressing.h"
 #include "firmware_update_coordinator.h"
 
 #include "stm32f4xx_hal.h"
@@ -146,7 +147,7 @@ static CanFrame CanUpdateTransport_BuildControlResponse(
     const uint16_t detail = CanUpdateTransport_GetStateDetail();
     CanFrame response = {0};
 
-    response.id = CAN_UPDATE_RESPONSE_ID;
+    response.id = CanAddressing_GetUpdateResponseId();
     response.id_type = CAN_ID_STANDARD;
     response.data_length = CAN_UPDATE_FRAME_LENGTH;
     response.data[0] = CAN_UPDATE_PROTOCOL_VERSION;
@@ -169,7 +170,7 @@ static CanFrame CanUpdateTransport_BuildDataResponse(
 {
     CanFrame response = {0};
 
-    response.id = CAN_UPDATE_RESPONSE_ID;
+    response.id = CanAddressing_GetUpdateResponseId();
     response.id_type = CAN_ID_STANDARD;
     response.data_length = CAN_UPDATE_FRAME_LENGTH;
     response.data[0] = CAN_UPDATE_PROTOCOL_VERSION;
@@ -1105,14 +1106,14 @@ bool CanUpdateTransport_HandleFrame(const CanFrame *frame)
     }
 
     if ((frame->id_type != CAN_ID_STANDARD) ||
-        ((frame->id != CAN_UPDATE_CONTROL_REQUEST_ID) &&
-         (frame->id != CAN_UPDATE_DATA_REQUEST_ID) &&
-         (frame->id != CAN_UPDATE_RESPONSE_ID)))
+        ((frame->id != CanAddressing_GetUpdateControlRequestId()) &&
+         (frame->id != CanAddressing_GetUpdateDataRequestId()) &&
+         (frame->id != CanAddressing_GetUpdateResponseId())))
     {
         return false;
     }
 
-    if (frame->id == CAN_UPDATE_RESPONSE_ID)
+    if (frame->id == CanAddressing_GetUpdateResponseId())
     {
         if ((frame->data_length == CAN_UPDATE_FRAME_LENGTH) &&
             (frame->data[0] == CAN_UPDATE_PROTOCOL_VERSION))
@@ -1135,7 +1136,7 @@ bool CanUpdateTransport_HandleFrame(const CanFrame *frame)
         return true;
     }
 
-    if (frame->id == CAN_UPDATE_CONTROL_REQUEST_ID)
+    if (frame->id == CanAddressing_GetUpdateControlRequestId())
     {
         CanUpdateTransport_HandleControl(frame);
     }
