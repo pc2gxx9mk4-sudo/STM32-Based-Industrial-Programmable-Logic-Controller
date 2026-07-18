@@ -14,6 +14,7 @@
 #include "digital_output_bank.h"
 #include "fault_history.h"
 #include "fault_manager.h"
+#include "firmware_update_coordinator.h"
 #include "fram_device.h"
 #include "modbus_application.h"
 #include "modbus_rtu_server.h"
@@ -216,6 +217,7 @@ static void CommandHandler_PrintStorageStatus(void)
     FramDeviceSnapshot device_snapshot;
     NorFlashDeviceSnapshot nor_snapshot;
     StagedImageStorageSnapshot staged_snapshot;
+    FirmwareUpdateCoordinatorSnapshot update_snapshot;
     PersistentConfigurationSnapshot configuration_snapshot;
     char output_line[512];
     int output_length;
@@ -224,6 +226,8 @@ static void CommandHandler_PrintStorageStatus(void)
         !FramDevice_GetSnapshot(&device_snapshot) ||
         !NorFlashDevice_GetSnapshot(&nor_snapshot) ||
         !StagedImageStorage_GetSnapshot(&staged_snapshot) ||
+        !FirmwareUpdateCoordinator_GetSnapshot(
+            &update_snapshot) ||
         !PersistentConfiguration_GetSnapshot(
             &configuration_snapshot))
     {
@@ -259,6 +263,54 @@ static void CommandHandler_PrintStorageStatus(void)
     {
         (void)UartConsole_Write(
             "STORAGE_SPI: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "FIRMWARE_UPDATE: initialized=%s ready=%s authorized=%s "
+        "state=%s result=%s session=%s client=%u token=%u slot=%s "
+        "progress=%lu/%lu timeout_ms=%lu opens=%lu/%lu "
+        "writes=%lu/%lu finalize=%lu/%lu abort=%lu/%lu "
+        "timeouts=%lu auth_lost=%lu storage_fail=%lu internal=%lu\r\n",
+        update_snapshot.initialized ? "YES" : "NO",
+        update_snapshot.ready ? "YES" : "NO",
+        update_snapshot.authorized_now ? "YES" : "NO",
+        FirmwareUpdateCoordinator_StateToString(
+            update_snapshot.state),
+        FirmwareUpdateCoordinator_ResultToString(
+            update_snapshot.last_result),
+        update_snapshot.session_active ? "ACTIVE" : "NONE",
+        (unsigned int)update_snapshot.client_id,
+        (unsigned int)update_snapshot.session_token,
+        StagedImageStorage_SlotToString(
+            update_snapshot.target_slot),
+        (unsigned long)update_snapshot.received_length,
+        (unsigned long)update_snapshot.expected_length,
+        (unsigned long)update_snapshot.inactivity_timeout_ms,
+        (unsigned long)update_snapshot.accepted_opens,
+        (unsigned long)update_snapshot.open_requests,
+        (unsigned long)update_snapshot.accepted_writes,
+        (unsigned long)update_snapshot.write_requests,
+        (unsigned long)update_snapshot.accepted_finalizations,
+        (unsigned long)update_snapshot.finalize_requests,
+        (unsigned long)update_snapshot.accepted_aborts,
+        (unsigned long)update_snapshot.abort_requests,
+        (unsigned long)update_snapshot.timeout_count,
+        (unsigned long)update_snapshot.authorization_loss_count,
+        (unsigned long)update_snapshot.storage_failure_count,
+        (unsigned long)update_snapshot.internal_error_count
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "FIRMWARE_UPDATE: FORMAT ERROR\r\n"
         );
         return;
     }
