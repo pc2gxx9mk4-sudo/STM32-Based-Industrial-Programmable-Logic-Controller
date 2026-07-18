@@ -616,6 +616,7 @@ bool StagedImageStorage_Init(void)
     storage_snapshot.phase = STAGED_IMAGE_PHASE_IDLE;
     storage_snapshot.target_slot = STAGED_IMAGE_SLOT_NONE;
     storage_snapshot.newest_slot = STAGED_IMAGE_SLOT_NONE;
+    storage_snapshot.read_lease_slot = STAGED_IMAGE_SLOT_NONE;
     storage_snapshot.next_generation = 1U;
     StagedImageStorage_Increment(
         &storage_snapshot.initialization_attempts
@@ -683,11 +684,13 @@ bool StagedImageStorage_StartPrepare(
 
     if (StagedImageStorage_HasPendingWork() ||
         (storage_snapshot.phase ==
-         STAGED_IMAGE_PHASE_READY_FOR_DATA))
+         STAGED_IMAGE_PHASE_READY_FOR_DATA) ||
+        storage_snapshot.read_lease_active)
     {
         StagedImageStorage_Increment(
             &storage_snapshot.busy_rejections
         );
+        storage_snapshot.last_result = STAGED_IMAGE_RESULT_BUSY;
         return false;
     }
 
@@ -1018,6 +1021,79 @@ bool StagedImageStorage_HasPendingWork(void)
             STAGED_IMAGE_PHASE_FINALIZE_BODY) ||
            (storage_snapshot.phase ==
             STAGED_IMAGE_PHASE_FINALIZE_COMMIT);
+}
+
+bool StagedImageStorage_AcquireReadLease(StagedImageSlot slot)
+{
+    StagedImageStorage_Increment(
+        &storage_snapshot.read_lease_requests
+    );
+
+    if (!storage_snapshot.ready ||
+        storage_snapshot.read_lease_active ||
+        StagedImageStorage_HasPendingWork() ||
+        (storage_snapshot.phase != STAGED_IMAGE_PHASE_IDLE) ||
+        ((slot != STAGED_IMAGE_SLOT_A) &&
+         (slot != STAGED_IMAGE_SLOT_B)) ||
+        !slot_info[slot].manifest_valid)
+    {
+        StagedImageStorage_Increment(
+            &storage_snapshot.read_lease_rejections
+        );
+        return false;
+    }
+
+    storage_snapshot.read_lease_active = true;
+    storage_snapshot.read_lease_slot = slot;
+    StagedImageStorage_Increment(
+        &storage_snapshot.successful_read_leases
+    );
+    return true;
+}
+
+bool StagedImageStorage_ReleaseReadLease(StagedImageSlot slot)
+{
+    if (!storage_snapshot.read_lease_active ||
+        (storage_snapshot.read_lease_slot != slot))
+    {
+        StagedImageStorage_Increment(
+            &storage_snapshot.read_lease_rejections
+        );
+        return false;
+    }
+
+    storage_snapshot.read_lease_active = false;
+    storage_snapshot.read_lease_slot = STAGED_IMAGE_SLOT_NONE;
+    StagedImageStorage_Increment(
+        &storage_snapshot.read_lease_releases
+    );
+    return true;
+}
+
+bool StagedImageStorage_IsReadLeaseHeld(StagedImageSlot slot)
+{
+    return storage_snapshot.read_lease_active &&
+           (storage_snapshot.read_lease_slot == slot) &&
+           ((slot == STAGED_IMAGE_SLOT_A) ||
+            (slot == STAGED_IMAGE_SLOT_B));
+}
+
+bool StagedImageStorage_GetLeasedImageRange(
+    StagedImageSlot slot,
+    uint32_t *address,
+    uint32_t *length
+)
+{
+    if ((address == NULL) || (length == NULL) ||
+        !StagedImageStorage_IsReadLeaseHeld(slot) ||
+        !slot_info[slot].manifest_valid)
+    {
+        return false;
+    }
+
+    *address = StagedImageStorage_GetImageBase(slot);
+    *length = slot_info[slot].manifest.image_length;
+    return true;
 }
 
 bool StagedImageStorage_GetSlot(

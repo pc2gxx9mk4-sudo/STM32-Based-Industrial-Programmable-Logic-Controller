@@ -14,6 +14,9 @@ BUNDLE_MAGIC = b"ICUP"
 BUNDLE_VERSION = 1
 BUNDLE_HEADER = struct.Struct("<4sBBHII")
 BUNDLE_HEADER_LENGTH = BUNDLE_HEADER.size
+SIGNATURE_ALGORITHM_ED25519 = 1
+SIGNATURE_DOMAIN = b"ICUP-SIGN-V1\x00\x00\x00\x00"
+SIGNED_MESSAGE_LENGTH = 66
 
 
 class BundleError(ValueError):
@@ -100,6 +103,16 @@ class Descriptor:
             "signature_verified": False,
         }
 
+    def canonical_message(self) -> bytes:
+        """Return the exact signed-image policy 1.0 message."""
+
+        if self.signature_algorithm != SIGNATURE_ALGORITHM_ED25519:
+            raise BundleError("descriptor signature algorithm is unsupported")
+        message = SIGNATURE_DOMAIN + self.raw[:50]
+        if len(message) != SIGNED_MESSAGE_LENGTH:
+            raise AssertionError("canonical signed message length is inconsistent")
+        return message
+
 
 @dataclass(frozen=True, slots=True)
 class UpdateBundle:
@@ -177,3 +190,44 @@ class UpdateBundle:
     def to_json(self) -> str:
         return json.dumps(self.as_dict(), indent=2, sort_keys=True)
 
+
+def build_descriptor_prefix(
+    image: bytes,
+    *,
+    firmware_version: int,
+    target_id: int,
+    key_id: int,
+) -> bytes:
+    """Build authenticated descriptor fields before a signature is available."""
+
+    if not 1 <= len(image) <= MAX_IMAGE_LENGTH:
+        raise BundleError(f"image length must be in the range 1..{MAX_IMAGE_LENGTH}")
+    if not 1 <= firmware_version <= 0xFFFF_FFFF:
+        raise BundleError("firmware version must be in the range 1..0xFFFFFFFF")
+    if not 1 <= target_id <= 0xFFFF_FFFF:
+        raise BundleError("target ID must be in the range 1..0xFFFFFFFF")
+    if not 1 <= key_id <= 0xFE:
+        raise BundleError("key ID must be in the range 1..254")
+
+    prefix = bytearray(50)
+    prefix[0] = SIGNATURE_ALGORITHM_ED25519
+    prefix[1] = key_id
+    prefix[2:6] = firmware_version.to_bytes(4, "little")
+    prefix[6:10] = target_id.to_bytes(4, "little")
+    prefix[10:14] = len(image).to_bytes(4, "little")
+    prefix[14:18] = (zlib.crc32(image) & 0xFFFF_FFFF).to_bytes(4, "little")
+    prefix[18:50] = hashlib.sha256(image).digest()
+    return bytes(prefix)
+
+
+def canonical_message_from_prefix(prefix: bytes) -> bytes:
+    """Build the exact policy 1.0 message from 50 descriptor prefix bytes."""
+
+    if len(prefix) != 50:
+        raise BundleError("signed descriptor prefix must contain exactly 50 bytes")
+    if prefix[0] != SIGNATURE_ALGORITHM_ED25519:
+        raise BundleError("descriptor signature algorithm is unsupported")
+    message = SIGNATURE_DOMAIN + prefix
+    if len(message) != SIGNED_MESSAGE_LENGTH:
+        raise AssertionError("canonical signed message length is inconsistent")
+    return message

@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 from typing import Sequence
 
@@ -17,6 +19,8 @@ from industrial_can_update import (
     UpdateBundle,
     UpdateClient,
     UpdateError,
+    build_descriptor_prefix,
+    canonical_message_from_prefix,
 )
 from industrial_can_update.client import ProgressEvent
 from industrial_can_update.protocol import DESCRIPTOR_LENGTH, MAX_IMAGE_LENGTH
@@ -84,6 +88,133 @@ def _bundle_command(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _run_openssl(
+    executable: str,
+    arguments: list[str],
+) -> subprocess.CompletedProcess[bytes]:
+    try:
+        completed = subprocess.run(
+            [executable, *arguments],
+            check=False,
+            capture_output=True,
+        )
+    except FileNotFoundError as error:
+        raise RuntimeError(f"OpenSSL executable was not found: {executable}") from error
+    if completed.returncode != 0:
+        detail = completed.stderr.decode("utf-8", errors="replace").strip()
+        if not detail:
+            detail = f"exit status {completed.returncode}"
+        raise RuntimeError(f"OpenSSL command failed: {detail}")
+    return completed
+
+
+def _sign_descriptor_command(arguments: argparse.Namespace) -> int:
+    if arguments.output.exists() and not arguments.force:
+        raise FileExistsError(f"output already exists: {arguments.output}")
+    image = _bounded_read(arguments.image, MAX_IMAGE_LENGTH, "image")
+    prefix = build_descriptor_prefix(
+        image,
+        firmware_version=arguments.firmware_version,
+        target_id=arguments.target_id,
+        key_id=arguments.key_id,
+    )
+    message = canonical_message_from_prefix(prefix)
+
+    passphrase_arguments: list[str] = []
+    if arguments.passphrase_env is not None:
+        environment_name = arguments.passphrase_env
+        if not environment_name.isidentifier():
+            raise ValueError("passphrase environment-variable name is invalid")
+        if environment_name not in os.environ:
+            raise ValueError(
+                f"passphrase environment variable is not set: {environment_name}"
+            )
+        passphrase_arguments = ["-passin", f"env:{environment_name}"]
+
+    with tempfile.TemporaryDirectory(prefix="industrial-update-sign-") as directory:
+        temporary_directory = Path(directory)
+        message_path = temporary_directory / "message.bin"
+        signature_path = temporary_directory / "signature.bin"
+        public_pem_path = temporary_directory / "public.pem"
+        public_der_path = temporary_directory / "public.der"
+        message_path.write_bytes(message)
+
+        _run_openssl(
+            arguments.openssl,
+            [
+                "pkey",
+                "-in",
+                str(arguments.private_key),
+                "-pubout",
+                "-out",
+                str(public_pem_path),
+                *passphrase_arguments,
+            ],
+        )
+        _run_openssl(
+            arguments.openssl,
+            [
+                "pkey",
+                "-pubin",
+                "-in",
+                str(public_pem_path),
+                "-outform",
+                "DER",
+                "-out",
+                str(public_der_path),
+            ],
+        )
+        public_der = public_der_path.read_bytes()
+        ed25519_der_prefix = bytes.fromhex("302a300506032b6570032100")
+        if len(public_der) != 44 or not public_der.startswith(ed25519_der_prefix):
+            raise ValueError("private key is not an Ed25519 key")
+        public_key = public_der[-32:]
+
+        _run_openssl(
+            arguments.openssl,
+            [
+                "pkeyutl",
+                "-sign",
+                "-rawin",
+                "-inkey",
+                str(arguments.private_key),
+                "-in",
+                str(message_path),
+                "-out",
+                str(signature_path),
+                *passphrase_arguments,
+            ],
+        )
+        signature = signature_path.read_bytes()
+        if len(signature) != 64:
+            raise RuntimeError("OpenSSL returned a non-64-byte Ed25519 signature")
+        _run_openssl(
+            arguments.openssl,
+            [
+                "pkeyutl",
+                "-verify",
+                "-pubin",
+                "-inkey",
+                str(public_pem_path),
+                "-rawin",
+                "-in",
+                str(message_path),
+                "-sigfile",
+                str(signature_path),
+            ],
+        )
+
+    descriptor = prefix + signature
+    UpdateBundle.create(descriptor, image)
+    _atomic_write(arguments.output, descriptor, force=arguments.force)
+    fingerprint = hashlib.sha256(public_key).hexdigest()
+    print(
+        f"Created {arguments.output} with Ed25519 key ID {arguments.key_id}; "
+        f"public-key SHA-256={fingerprint}."
+    )
+    return 0
+
+
 def _inspect_command(arguments: argparse.Namespace) -> int:
     bundle = _load_bundle(arguments.bundle)
     values = bundle.as_dict()
@@ -113,6 +244,15 @@ class _ProgressPrinter:
         if event.total_bytes > 0:
             progress = f" {event.accepted_bytes}/{event.total_bytes}"
         print(f"{event.phase}:{progress}{state} retries={event.retries}")
+
+
+def _parse_integer(value: str) -> int:
+    try:
+        return int(value, 0)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(
+            f"invalid integer value: {value}"
+        ) from error
 
 
 def _transfer_command(arguments: argparse.Namespace) -> int:
@@ -159,6 +299,21 @@ def _parser() -> argparse.ArgumentParser:
         description="Industrial Controller CAN application-staging host tool"
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    sign_descriptor = subparsers.add_parser(
+        "sign-descriptor",
+        help="create a signed descriptor using an external OpenSSL private key",
+    )
+    sign_descriptor.add_argument("--image", type=Path, required=True)
+    sign_descriptor.add_argument("--private-key", type=Path, required=True)
+    sign_descriptor.add_argument("--firmware-version", type=_parse_integer, required=True)
+    sign_descriptor.add_argument("--target-id", type=_parse_integer, required=True)
+    sign_descriptor.add_argument("--key-id", type=_parse_integer, required=True)
+    sign_descriptor.add_argument("--output", type=Path, required=True)
+    sign_descriptor.add_argument("--passphrase-env")
+    sign_descriptor.add_argument("--openssl", default="openssl")
+    sign_descriptor.add_argument("--force", action="store_true")
+    sign_descriptor.set_defaults(function=_sign_descriptor_command)
 
     bundle = subparsers.add_parser(
         "bundle", help="assemble a validated descriptor and image"

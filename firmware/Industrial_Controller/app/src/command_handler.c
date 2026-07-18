@@ -26,6 +26,7 @@
 #include "persistent_operating_counters.h"
 #include "pwm_control.h"
 #include "rs485_service.h"
+#include "signed_image_verifier.h"
 #include "storage_spi_bus.h"
 #include "staged_image_storage.h"
 #include "system_state_machine.h"
@@ -220,6 +221,7 @@ static void CommandHandler_PrintStorageStatus(void)
     StagedImageStorageSnapshot staged_snapshot;
     FirmwareUpdateCoordinatorSnapshot update_snapshot;
     CanUpdateTransportSnapshot can_update_snapshot;
+    SignedImageVerifierSnapshot verifier_snapshot;
     PersistentConfigurationSnapshot configuration_snapshot;
     char output_line[512];
     int output_length;
@@ -232,6 +234,8 @@ static void CommandHandler_PrintStorageStatus(void)
             &update_snapshot) ||
         !CanUpdateTransport_GetSnapshot(
             &can_update_snapshot) ||
+        !SignedImageVerifier_GetSnapshot(
+            &verifier_snapshot) ||
         !PersistentConfiguration_GetSnapshot(
             &configuration_snapshot))
     {
@@ -363,6 +367,55 @@ static void CommandHandler_PrintStorageStatus(void)
     {
         (void)UartConsole_Write(
             "FIRMWARE_UPDATE: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "IMAGE_VERIFY: initialized=%s ready=%s state=%s result=%s "
+        "keys=%u slot=%s generation=%lu version=%lu target=0x%08lX "
+        "algorithm=%u key=%u signature=%s content=%s "
+        "progress=%lu/%lu reads=%lu/%lu bytes=%lu "
+        "authentic=%lu signature_fail=%lu crc_fail=%lu sha_fail=%lu "
+        "media_fail=%lu storage_change=%lu lease=%s\r\n",
+        verifier_snapshot.initialized ? "YES" : "NO",
+        verifier_snapshot.ready ? "YES" : "NO",
+        SignedImageVerifier_StateToString(verifier_snapshot.state),
+        SignedImageVerifier_ResultToString(
+            verifier_snapshot.last_result
+        ),
+        (unsigned int)verifier_snapshot.trusted_key_count,
+        StagedImageStorage_SlotToString(verifier_snapshot.slot),
+        (unsigned long)verifier_snapshot.generation,
+        (unsigned long)verifier_snapshot.firmware_version,
+        (unsigned long)verifier_snapshot.expected_target_id,
+        (unsigned int)verifier_snapshot.algorithm,
+        (unsigned int)verifier_snapshot.key_id,
+        verifier_snapshot.signature_valid ? "VALID" : "NO",
+        verifier_snapshot.content_valid ? "VALID" : "NO",
+        (unsigned long)verifier_snapshot.image_offset,
+        (unsigned long)verifier_snapshot.image_length,
+        (unsigned long)verifier_snapshot.successful_reads,
+        (unsigned long)verifier_snapshot.read_attempts,
+        (unsigned long)verifier_snapshot.bytes_hashed,
+        (unsigned long)verifier_snapshot.authentic_images,
+        (unsigned long)verifier_snapshot.signature_failures,
+        (unsigned long)verifier_snapshot.crc_failures,
+        (unsigned long)verifier_snapshot.sha_failures,
+        (unsigned long)verifier_snapshot.media_failures,
+        (unsigned long)verifier_snapshot.storage_change_failures,
+        verifier_snapshot.read_lease_held ? "HELD" : "NONE"
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "IMAGE_VERIFY: FORMAT ERROR\r\n"
         );
         return;
     }
