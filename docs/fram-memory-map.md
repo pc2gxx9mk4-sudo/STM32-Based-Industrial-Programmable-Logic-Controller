@@ -2,7 +2,7 @@
 
 ## Status
 
-Status: FORMAT VERSION 1 FROZEN
+Status: CONFIGURATION AND FAULT-JOURNAL FORMAT VERSION 1 FROZEN
 
 Device: Infineon `CY15B256Q-SXE`
 
@@ -21,7 +21,7 @@ F-RAM byte offsets, not MCU addresses.
 | `0x0400` | `0x07FF` | 1 KiB | Persistent counters/journal | Reserved |
 | `0x0800` | `0x0EFF` | 1.75 KiB | Reset/storage health metadata | Reserved |
 | `0x0F00` | `0x0FFF` | 256 B | Destructive storage HIL scratch | Reserved for HIL only |
-| `0x1000` | `0x7FFF` | 28 KiB | Persistent fault-history journal | Reserved |
+| `0x1000` | `0x7FFF` | 28 KiB | Persistent fault-history journal | Format v1 frozen for implementation |
 
 Code shall not use a reserved range until its own versioned format,
 requirements, recovery rules, and tests are approved.
@@ -87,3 +87,34 @@ Changing any offset, size, magic, CRC coverage, commit value, ordering rule, or
 meaning of an implemented range requires a reviewed media-format migration.
 Changing application payload fields requires a new nonzero schema version.
 Firmware version and CAN protocol version do not encode this media format.
+
+## Persistent Fault Journal Format
+
+The journal contains 896 circular slots of 32 bytes. Slot zero begins at
+`0x1000`; slot `n` begins at `0x1000 + (n * 32)`. Slot 895 ends at `0x7FFF`.
+
+| Offset | Size | Field | Encoding / required value |
+|---:|---:|---|---|
+| `0x00` | 4 | magic | `0x544C4649` (`49 46 4C 54`, `IFLT`) |
+| `0x04` | 2 | media format version | `0x0001` |
+| `0x06` | 2 | record length | `0x0020` (32 bytes) |
+| `0x08` | 4 | persistent sequence | unsigned modulo-32-bit serial number |
+| `0x0C` | 4 | event-bearing boot session | nonzero unsigned modulo-32-bit identifier |
+| `0x10` | 4 | uptime timestamp | milliseconds from the source boot |
+| `0x14` | 1 | fault code | explicit format-v1 code 1-6 |
+| `0x15` | 1 | event code | 1 activated, 2 cleared |
+| `0x16` | 1 | state code | 1 STANDBY, 3 FAULT |
+| `0x17` | 1 | reserved | zero |
+| `0x18` | 4 | record CRC32 | CRC-32/ISO-HDLC over offsets `0x00-0x17` |
+| `0x1C` | 4 | commit marker | `0xA65AC33C` only after body verification |
+
+The invalid commit marker is `0x00000000`. Every valid-marker byte is nonzero.
+Writers invalidate the target marker, write and verify bytes `0x00-0x1B`, then
+write the valid marker last. Readers require the complete marker, all fixed and
+semantic fields, and the record CRC before accepting a slot.
+
+The sequence number orders records across event-bearing boots. The boot-session
+identifier distinguishes uptime timestamps from different boots but is not a
+complete reset count when a boot records no event. Sequence selection uses the
+same unsigned half-range rule described above; duplicate or ambiguous valid
+sets disable journal writes instead of triggering automatic media repair.

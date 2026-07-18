@@ -132,6 +132,12 @@ absent-media target boot safely remained not ready with zero writes.
 - SPI NOR staged-image storage and metadata
 - Storage error and recovery behavior
 
+The second storage feature is active on `feature/persistent-fault-history`.
+Its frozen scope preserves the existing 16-record RAM history while adding a
+deferred 896-record F-RAM journal with explicit format mapping, CRC,
+commit-last recovery, fixed queueing, and output-first processing. No CubeMX
+change is required because it reuses the integrated SPI2/FRAM stack.
+
 ## Milestone F: Boot and Recovery
 
 - Flash/RAM budget
