@@ -226,3 +226,16 @@ The following items were not run and remain HIL REQUIRED:
 - full target CAN protocol suite with a valid analog stimulus.
 
 No physical-storage claim is made from the host model or absent-device boot.
+
+## Integration Branch Verification
+
+The complete feature history was merged with `--no-ff` into
+`integration/io-platform`:
+
+```text
+9e7ebcf merge: integrate F-RAM persistent configuration
+```
+
+On the merged tree, `git diff --check` passed, the clean ARM build again used
+85,340 bytes Flash and 5,960 bytes RAM without warnings, and CTest again passed
+18/18 executables. `main` was not merged or modified.

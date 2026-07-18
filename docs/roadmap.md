@@ -115,8 +115,8 @@ two-node, termination, protection, and signal-integrity work remains HIL.
 
 ## Milestone E: Persistent Storage
 
-Status: FIRST SOFTWARE FEATURE COMPLETE on
-`feature/fram-persistent-configuration`; physical F-RAM HIL remains open.
+Status: FIRST SOFTWARE FEATURE COMPLETE and merged with `--no-ff` into
+`integration/io-platform`; physical F-RAM HIL remains open.
 
 The first feature covers the shared SPI owner, selected 32 KiB F-RAM,
 exact identity/status gating, dual-slot versioned configuration, CRC32,

@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `feature/fram-persistent-configuration` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/analog-input-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `0eaf5e8 docs: record RS-485 integration verification` |
-| Current milestone | F-RAM persistent-configuration software complete; physical HIL open |
+| Integration tip | `9e7ebcf merge: integrate F-RAM persistent configuration` |
+| Current milestone | F-RAM foundation integrated; persistent fault history is next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -66,6 +66,11 @@ No physical F-RAM exists on the current NUCLEO board, so exact-device electrical
 read/write, power-loss, retention, and signal-integrity evidence remain HIL
 REQUIRED. Detailed evidence is in
 `docs/test-results/fram-persistent-configuration-2026-07-17.md`.
+
+The preserved feature history was merged with `--no-ff` into
+`integration/io-platform` at `9e7ebcf`. The merged tree then passed another
+warning-free clean ARM build at the same resource usage and all 18 host
+executables. `main` remains unchanged.
 
 ## RS-485 / Modbus RTU Status
 
