@@ -23,14 +23,14 @@ MCU-internal loopback are executable. Physical-bus rows remain HIL REQUIRED.
 | Test ID | Requirement | Precondition | Stimulus | Expected result | Execution type | Safety notes | Status |
 |---|---|---|---|---|---|---|---|
 | CAN-PHY-HOST-001 | FR-001 | Service reset | Initialize with null config | Reject; not initialized or ready | host unit | No hardware | PASS |
-| CAN-PHY-HOST-002 | FR-001 | Valid HAL handle | Invalid request ID or holdoff | Reject without filter/start | host unit | No hardware | PASS |
+| CAN-PHY-HOST-002 | FR-001 | Valid HAL handle | Invalid/duplicate request ID or holdoff | Reject without filter/start | host unit | No hardware | PASS |
 | CAN-PHY-HOST-003 | FR-002, FR-005 | Loopback generated config | Initialize | Mode loopback; operational | host unit | No hardware | PASS |
 | CAN-PHY-HOST-004 | FR-004 | Loopback generated config | Capture filter | Zero ID/mask accept-all filter | host unit | No hardware | PASS |
 | CAN-PHY-HOST-005 | FR-002, FR-003 | Normal config with ABOM/retransmission | Initialize | Mode normal; operational | host unit | No hardware | PASS |
 | CAN-PHY-HOST-006 | FR-003 | Normal config ABOM disabled | Initialize | Reject before HAL start | host unit | No hardware | PASS |
 | CAN-PHY-HOST-007 | FR-003 | Normal config retransmission disabled | Initialize | Reject before HAL start | host unit | No hardware | PASS |
 | CAN-PHY-HOST-008 | FR-002 | Silent or silent-loopback config | Initialize | Reject unsupported mode | host unit | No hardware | PASS |
-| CAN-PHY-HOST-009 | FR-004 | Normal valid config | Capture filter fields | Exact standard data request filter | host unit | No hardware | PASS |
+| CAN-PHY-HOST-009 | FR-004 | Normal valid config | Capture filter fields | Exact three-entry standard-data ID list; fourth entry duplicates control; RTR rejected | host unit | No hardware | PASS |
 | CAN-PHY-HOST-010 | Existing behavior | Filter HAL fails | Initialize | Reject, not ready | host unit | No hardware | PASS |
 | CAN-PHY-HOST-011 | Existing behavior | HAL start fails | Initialize | Reject, not ready | host unit | No hardware | PASS |
 | CAN-PHY-HOST-012 | FR-006, SR-003 | Operational | Set ESR bus-off; process | BUS_OFF, ready false, one entry | host unit | No hardware | PASS |

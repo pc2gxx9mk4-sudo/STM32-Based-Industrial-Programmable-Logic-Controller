@@ -13,6 +13,8 @@
 #include <string.h>
 
 #define HOST_REQUEST_ID 0x201U
+#define HOST_UPDATE_CONTROL_ID 0x301U
+#define HOST_UPDATE_DATA_ID 0x321U
 
 static CAN_TypeDef host_can_registers;
 CAN_HandleTypeDef hcan1 =
@@ -158,7 +160,12 @@ static CanServiceConfiguration HostConfiguration(void)
 {
     const CanServiceConfiguration configuration =
     {
-        .normal_mode_standard_id = HOST_REQUEST_ID,
+        .normal_mode_standard_ids =
+        {
+            HOST_REQUEST_ID,
+            HOST_UPDATE_CONTROL_ID,
+            HOST_UPDATE_DATA_ID
+        },
         .recovery_holdoff_ms =
             CAN_SERVICE_DEFAULT_RECOVERY_HOLDOFF_MS
     };
@@ -233,7 +240,14 @@ static void TestInvalidInitialization(void)
     );
 
     HostResetFakes();
-    configuration.normal_mode_standard_id = 0x800U;
+    configuration.normal_mode_standard_ids[0] = 0x800U;
+    HOST_EXPECT(!CanService_Init(&configuration));
+    HOST_EXPECT(host_filter_calls == 0U);
+    HOST_EXPECT(host_start_calls == 0U);
+
+    HostResetFakes();
+    configuration = HostConfiguration();
+    configuration.normal_mode_standard_ids[2] = HOST_REQUEST_ID;
     HOST_EXPECT(!CanService_Init(&configuration));
     HOST_EXPECT(host_filter_calls == 0U);
     HOST_EXPECT(host_start_calls == 0U);
@@ -272,6 +286,8 @@ static void TestLoopbackInitialization(void)
     HOST_EXPECT(host_filter.FilterIdLow == 0U);
     HOST_EXPECT(host_filter.FilterMaskIdHigh == 0U);
     HOST_EXPECT(host_filter.FilterMaskIdLow == 0U);
+    HOST_EXPECT(host_filter.FilterMode == CAN_FILTERMODE_IDMASK);
+    HOST_EXPECT(host_filter.FilterScale == CAN_FILTERSCALE_32BIT);
     HOST_EXPECT(CanService_GetDiagnostics(&diagnostics));
     HOST_EXPECT(diagnostics.initialized);
     HOST_EXPECT(diagnostics.ready);
@@ -294,10 +310,15 @@ static void TestNormalInitialization(void)
     HOST_EXPECT(CanService_Init(&configuration));
     HOST_EXPECT(CanService_IsReady());
     HOST_EXPECT(CanService_GetMode() == CAN_SERVICE_MODE_NORMAL);
+    HOST_EXPECT(host_filter.FilterMode == CAN_FILTERMODE_IDLIST);
+    HOST_EXPECT(host_filter.FilterScale == CAN_FILTERSCALE_16BIT);
     HOST_EXPECT(host_filter.FilterIdHigh == (HOST_REQUEST_ID << 5U));
-    HOST_EXPECT(host_filter.FilterIdLow == 0U);
-    HOST_EXPECT(host_filter.FilterMaskIdHigh == 0xFFE0U);
-    HOST_EXPECT(host_filter.FilterMaskIdLow == 0x0006U);
+    HOST_EXPECT(host_filter.FilterIdLow ==
+                (HOST_UPDATE_CONTROL_ID << 5U));
+    HOST_EXPECT(host_filter.FilterMaskIdHigh ==
+                (HOST_UPDATE_DATA_ID << 5U));
+    HOST_EXPECT(host_filter.FilterMaskIdLow ==
+                (HOST_REQUEST_ID << 5U));
     HOST_EXPECT(host_filter.FilterFIFOAssignment == CAN_RX_FIFO0);
     HOST_EXPECT(host_filter.FilterActivation == ENABLE);
     HOST_EXPECT(CanService_GetDiagnostics(&diagnostics));
@@ -415,6 +436,12 @@ static void TestReceiveCounters(void)
 
     host_receive_result = HAL_OK;
     host_receive_header.DLC = CAN_SERVICE_MAX_DATA_LENGTH + 1U;
+    HOST_EXPECT(!CanService_TryReceive(&frame));
+    HOST_EXPECT(CanService_GetDiagnostics(&diagnostics));
+    HOST_EXPECT(diagnostics.receive_failures == 2U);
+
+    host_receive_header.DLC = CAN_SERVICE_MAX_DATA_LENGTH;
+    host_receive_header.RTR = CAN_RTR_REMOTE;
     HOST_EXPECT(!CanService_TryReceive(&frame));
     HOST_EXPECT(CanService_GetDiagnostics(&diagnostics));
     HOST_EXPECT(diagnostics.receive_failures == 2U);

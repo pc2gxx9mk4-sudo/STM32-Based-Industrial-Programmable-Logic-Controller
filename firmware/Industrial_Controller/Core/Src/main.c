@@ -37,6 +37,7 @@
 #include "can_protocol_diagnostic.h"
 #include "can_service.h"
 #include "can_telemetry.h"
+#include "can_update_transport.h"
 #include "command_handler.h"
 #include "fault_history.h"
 #include "fault_manager.h"
@@ -121,6 +122,7 @@ int main(void)
   bool can_service_ready;
   bool can_protocol_ready = false;
   bool can_telemetry_ready = false;
+  bool can_update_transport_ready = false;
   bool can_dispatcher_ready = false;
   bool safety_input_ready;
   bool output_control_ready;
@@ -145,8 +147,12 @@ int main(void)
   };
   const CanServiceConfiguration can_service_configuration =
   {
-    .normal_mode_standard_id =
-        (uint16_t)CAN_PROTOCOL_REQUEST_ID,
+    .normal_mode_standard_ids =
+    {
+      (uint16_t)CAN_PROTOCOL_REQUEST_ID,
+      (uint16_t)CAN_UPDATE_CONTROL_REQUEST_ID,
+      (uint16_t)CAN_UPDATE_DATA_REQUEST_ID
+    },
     .recovery_holdoff_ms =
         CAN_SERVICE_DEFAULT_RECOVERY_HOLDOFF_MS
   };
@@ -363,7 +369,7 @@ int main(void)
   {
     (void)UartConsole_Write(
         "FIRMWARE_UPDATE: LOCKED authorization=SERVICE_INPUT_REQUIRED "
-        "transport=DISABLED diagnostic=e\r\n"
+        "coordinator=READY diagnostic=e\r\n"
     );
   }
   else
@@ -529,12 +535,30 @@ int main(void)
       }
     }
 
+    can_update_transport_ready =
+        CanUpdateTransport_Init();
+
+    if (can_update_transport_ready)
+    {
+      (void)UartConsole_Write(
+          "CAN_UPDATE: READY protocol=1.0 mode=STOP_AND_WAIT "
+          "authorization=LOCKED diagnostic=e\r\n"
+      );
+    }
+    else
+    {
+      (void)UartConsole_Write(
+          "CAN_UPDATE: INIT FAILED\r\n"
+      );
+    }
+
     /*
      * The dispatcher becomes the sole CAN receive owner only after every
      * registered frame handler completed initialization.
      */
     if (can_protocol_ready &&
         can_telemetry_ready &&
+        can_update_transport_ready &&
         can_loopback_diagnostic_ready &&
         can_protocol_diagnostic_ready)
     {
@@ -640,6 +664,11 @@ int main(void)
      * Process one queued protocol response and future protocol timers.
      */
     CanProtocol_Process();
+
+    /*
+     * Retry at most one queued staging response and observe coordinator state.
+     */
+    CanUpdateTransport_Process();
 
     /*
      * Publish at most one best-effort telemetry frame after command responses.

@@ -66,11 +66,14 @@ typedef struct
 } CAN_RxHeaderTypeDef;
 
 #define CAN_FILTERMODE_IDMASK  0U
-#define CAN_FILTERSCALE_32BIT  0U
+#define CAN_FILTERMODE_IDLIST  1U
+#define CAN_FILTERSCALE_16BIT  0U
+#define CAN_FILTERSCALE_32BIT  1U
 #define CAN_RX_FIFO0           0U
 #define ENABLE                 1U
 #define DISABLE                0U
 #define CAN_RTR_DATA           0U
+#define CAN_RTR_REMOTE         2U
 #define CAN_ID_STD             0U
 #define CAN_ID_EXT             1U
 #define CAN_MODE_NORMAL        0U

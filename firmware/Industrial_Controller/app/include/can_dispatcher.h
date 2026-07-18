@@ -22,6 +22,7 @@ typedef struct
     uint32_t protocol_frames;
     uint32_t diagnostic_frames;
     uint32_t telemetry_frames;
+    uint32_t update_frames;
     uint32_t unhandled_frames;
 } CanDispatcherDiagnostics;
 
