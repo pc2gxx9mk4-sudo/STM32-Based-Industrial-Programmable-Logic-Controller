@@ -215,6 +215,10 @@ approval still requires:
 
 Standard SPI NOR is selected instead of Quad-SPI for the baseline. This avoids
 consuming the TIM8 PC8/PC9 PWM pins and reduces LQFP64 routing pressure.
+The approved software/BOM baseline is the 3.3 V, 16 MiB
+`W25Q128JVSIQ` in SOIC-8, with PC4 chip-select pull-up and the standard-SPI
+WP/IO2 and HOLD-or-RESET/IO3 pins pulled High. Physical schematic and HIL
+approval remain open; see `docs/decisions/spi-nor-selection.md`.
 
 ## Pin-by-Pin Allocation Summary
 
