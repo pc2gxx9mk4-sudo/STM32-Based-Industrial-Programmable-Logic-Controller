@@ -59,6 +59,12 @@ Every module follows this sequence:
 13. Commit documentation, implementation, tests/fixes, and test evidence in
     reviewable layers.
 
+After every CubeMX regeneration, explicitly re-audit the complete generated
+initialization call list. In particular, this project intentionally omits a
+direct `MX_IWDG_Init()` call because `WatchdogManager_Init()` owns delayed
+watchdog startup. Regeneration must not silently create a second or premature
+watchdog initialization path.
+
 ## Required Audit Commands
 
 ```bash

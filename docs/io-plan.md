@@ -13,6 +13,17 @@ PC6–PC9. TIM1 is disabled, PA8 is unassigned, and `OUTPUT_ENABLE` is on PB5.
 The generated result and target register state passed the safe review recorded
 in `docs/test-results/io-pwm-allocation-2026-07-17.md`.
 
+The current profile also contains the user-generated SPI2 storage bus on
+PB13/PB14/PB15, with PA4 `FRAM_CS` and PC4 `NOR_CS` initialized High. The
+generated profile is conflict-free and target-boot verified. No physical
+F-RAM or NOR device is fitted to the NUCLEO board.
+
+CubeMX omitted SPI2 from its `ProjectManager.functionlistsort` metadata even
+though the `.ioc` peripheral/pin records, generated `spi.c/.h`, generated
+`MX_SPI2_Init()` call, and CMake source lists are all present. The stale
+ordering metadata was recorded rather than hand-edited and must be rechecked
+after future generation.
+
 ## Product I/O Scope
 
 ### Inputs
@@ -185,11 +196,11 @@ remains spare but cannot form a complete USB FS pair by itself.
 
 | Function | Peripheral | Pin | Status | Notes |
 |---|---|---:|---|---|
-| Shared storage clock | SPI2_SCK | PB13 | ALLOCATED | FRAM and NOR share bus |
-| Shared storage MISO | SPI2_MISO | PB14 | ALLOCATED | VDDUSB-powered I/O |
-| Shared storage MOSI | SPI2_MOSI | PB15 | ALLOCATED | VDDUSB-powered I/O |
-| FRAM chip select | GPIO output | PA4 | ALLOCATED | Active-low, inactive at startup |
-| NOR chip select | GPIO output | PC4 | ALLOCATED | Active-low, inactive at startup |
+| Shared storage clock | SPI2_SCK | PB13 | CONFIGURED CURRENT / ALLOCATED FUTURE | FRAM and NOR share bus |
+| Shared storage MISO | SPI2_MISO | PB14 | CONFIGURED CURRENT / ALLOCATED FUTURE | VDDUSB-powered I/O |
+| Shared storage MOSI | SPI2_MOSI | PB15 | CONFIGURED CURRENT / ALLOCATED FUTURE | VDDUSB-powered I/O |
+| FRAM chip select | GPIO output | PA4 | CONFIGURED CURRENT / ALLOCATED FUTURE | Active-low, inactive at startup |
+| NOR chip select | GPIO output | PC4 | CONFIGURED CURRENT / ALLOCATED FUTURE | Active-low, inactive at startup |
 
 The shared-SPI decision is approved at the pin-allocation level. Schematic
 approval still requires:

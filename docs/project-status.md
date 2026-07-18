@@ -10,7 +10,7 @@
 | Completed feature branch | `feature/analog-input-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration tip | `0eaf5e8 docs: record RS-485 integration verification` |
-| Current milestone | F-RAM persistent-configuration foundation in development |
+| Current milestone | F-RAM persistent-configuration software complete; physical HIL open |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -28,25 +28,44 @@ galvanic isolation, field protection, reset-safe outputs, and procurement from
 authorized distributors are design gates and shall not be removed merely to
 meet the target. Cost exceptions require an explicit trade-off review.
 
-## Active F-RAM Persistence Module
+## Completed F-RAM Persistence Software Module
 
-The active feature establishes the external nonvolatile-memory foundation
+The feature establishes the external nonvolatile-memory foundation
 without mixing in SPI NOR or bootloader work. The selected baseline is the
 active/preferred Infineon `CY15B256Q-SXE`, a 32 KiB, -40 to +125 degrees
 Celsius SPI F-RAM. Mouser Canada showed 1,595 units at approximately CAD 17.48
 on 2026-07-17; availability and price require recheck before procurement.
 
-The frozen software scope is one shared SPI2 owner, exact F-RAM identity and
+The implemented software scope is one shared SPI2 owner, exact F-RAM identity and
 status gating, explicit little-endian media serialization, two 256-byte
 configuration slots, CRC32, verify-before-commit ordering, generation wrap,
 fault recovery, saturating diagnostics, and host fault injection. Stored
 payloads are not yet applied to CAN, Modbus, analog calibration, outputs, or
 the RAM-only fault history.
 
-CubeMX does not yet configure SPI2, PA4 `FRAM_CS`, or PC4 `NOR_CS`. The user
-must generate that profile before the target adapter can be integrated. No
-physical F-RAM exists on the current NUCLEO board, so identity/read/write,
-power-loss, retention, and signal-integrity evidence remain HIL REQUIRED.
+The user-generated CubeMX profile configures SPI2 mode 0 at 5.25 MHz on
+PB13/PB14/PB15, PA4 `FRAM_CS` initially High, and PC4 `NOR_CS` initially High,
+with no pin conflict. Review also caught and removed CubeMX's reinserted direct
+`MX_IWDG_Init()` call, preserving delayed watchdog ownership.
+
+All 18 host executables passed 4,840 assertions. The warning-free clean target
+build uses 85,340 bytes Flash and 5,960 bytes RAM. OpenOCD identified device ID
+`0x10006421` with 512 KiB Flash, then programmed and verified the image. UART
+reported SPI2 ready and, as expected with no device fitted, F-RAM not ready.
+The cached snapshot showed ID bytes all `FF`, one identity failure, completed
+CS cleanup, and zero successful writes. Raw CAN internal loopback passed in
+1 ms.
+
+The safe CAN protocol suite correctly refused to start after the unconnected
+PA0 entered a real `ANALOG_UNDERVOLTAGE` fault. The firmware did not clear the
+fault or bypass its STANDBY precondition; digital and PWM outputs remained
+zero and Modbus remained read-only/RX-safe. Full protocol target regression
+therefore remains blocked until the analog input has a valid test stimulus.
+
+No physical F-RAM exists on the current NUCLEO board, so exact-device electrical
+read/write, power-loss, retention, and signal-integrity evidence remain HIL
+REQUIRED. Detailed evidence is in
+`docs/test-results/fram-persistent-configuration-2026-07-17.md`.
 
 ## RS-485 / Modbus RTU Status
 

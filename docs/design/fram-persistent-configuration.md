@@ -2,7 +2,7 @@
 
 ## Status and Scope
 
-Status: FROZEN FOR IMPLEMENTATION
+Status: IMPLEMENTED; SOFTWARE VERIFIED; PHYSICAL HIL OPEN
 
 This design adds a bounded shared SPI owner, an exact-device F-RAM driver, and
 a dual-slot persistent configuration store. It does not apply stored data to
@@ -80,7 +80,8 @@ both outputs High before changing them to output mode.
 ```c
 typedef enum
 {
-    STORAGE_SPI_DEVICE_FRAM = 0,
+    STORAGE_SPI_DEVICE_NONE = 0,
+    STORAGE_SPI_DEVICE_FRAM,
     STORAGE_SPI_DEVICE_NOR
 } StorageSpiDevice;
 
@@ -94,10 +95,12 @@ void StorageSpiBus_End(void);
 bool StorageSpiBus_GetSnapshot(StorageSpiBusSnapshot *snapshot);
 ```
 
-`Begin()` first drives both CS High, checks readiness/ownership, then drives one
-selected CS Low. `Transfer()` maps transmit-only, receive-only, or full-duplex
-buffers to the corresponding HAL SPI polling call with a two-millisecond
-timeout. `End()` always drives both CS High and clears ownership.
+With no active transaction, `Begin()` validates readiness and the device,
+drives both CS High, then drives one selected CS Low. A nested begin is
+rejected while the original selection remains unchanged. `Transfer()` maps
+transmit-only, receive-only, or full-duplex buffers to the corresponding HAL
+SPI polling call with a two-millisecond timeout. `End()` always drives both CS
+High and clears ownership.
 
 The initial code uses no retry. A failed transaction returns control promptly
 and is retried only by a future explicit higher-level policy.
@@ -262,6 +265,17 @@ WatchdogManager_Init
 An absent current-board F-RAM is nonfatal for this foundation because no
 existing runtime feature consumes stored values. Diagnostics report not ready.
 
+The verified target follows this order. With no physical F-RAM connected, the
+read-only RDID probe returned nine `0xFF` bytes, exact identity gating kept the
+device and configuration not ready, and the successful write count remained
+zero. UART command `e` only copies cached snapshots and starts no new SPI
+transfer.
+
+CubeMX regeneration reinserted a direct `MX_IWDG_Init()` startup call. The
+integration review removed that call and retained the established delayed
+`WatchdogManager_Init()` ownership so the watchdog starts only after bounded
+application startup completes.
+
 ## Main-Loop Order
 
 No periodic storage process is required. Load occurs during reviewed startup
@@ -294,7 +308,8 @@ ordering is unchanged.
 
 | Error | Response |
 |---|---|
-| Bus not ready/nested | Reject, CS High |
+| Bus not ready or invalid idle request | Reject, both CS High |
+| Nested begin | Reject and preserve the original active selection |
 | HAL busy/error/timeout | End transaction, count, return failure |
 | RDID mismatch | Device not ready, never write |
 | Protection/status mismatch | Device not ready, do not modify status |

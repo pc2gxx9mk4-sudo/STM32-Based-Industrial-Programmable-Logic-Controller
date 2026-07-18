@@ -115,12 +115,16 @@ two-node, termination, protection, and signal-integrity work remains HIL.
 
 ## Milestone E: Persistent Storage
 
-Status: ACTIVE on `feature/fram-persistent-configuration`.
+Status: FIRST SOFTWARE FEATURE COMPLETE on
+`feature/fram-persistent-configuration`; physical F-RAM HIL remains open.
 
-The first frozen feature covers the shared SPI owner, selected 32 KiB F-RAM,
+The first feature covers the shared SPI owner, selected 32 KiB F-RAM,
 exact identity/status gating, dual-slot versioned configuration, CRC32,
 verify-before-commit power-loss recovery, and diagnostics. It deliberately
 does not apply configuration to live modules or combine NOR/bootloader work.
+The user-generated SPI2/CS profile passed conflict review; 18 host executables
+passed 4,840 assertions, the clean target build and flash/verify passed, and an
+absent-media target boot safely remained not ready with zero writes.
 
 - FRAM abstraction
 - Versioned configuration and CRC
