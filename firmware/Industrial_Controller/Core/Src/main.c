@@ -139,6 +139,8 @@ int main(void)
   MX_CAN1_Init();
   MX_ADC1_Init();
   MX_TIM8_Init();
+  MX_TIM2_Init();
+  MX_USART3_UART_Init();
 
   /*
    * MX_IWDG_Init() is intentionally not called here.
