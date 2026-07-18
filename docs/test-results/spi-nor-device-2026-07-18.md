@@ -216,3 +216,14 @@ signal integrity. Do not use a future staged image or recovery bank as scratch.
 
 This evidence does not validate a bootloader, signed image, external CAN bus,
 physical F-RAM, EMC, environmental limits, or functional-safety certification.
+
+## Integration Merge Verification
+
+- Feature tip: `582dc84`
+- No-fast-forward integration merge: `82b504e`
+- Integration branch: `integration/io-platform`
+- Post-merge `git diff --check`: PASS
+- Post-merge clean Arm GCC build: PASS, 102,204 B Flash and 8,800 B RAM
+- Post-merge host regression: PASS, 23/23 executables
+- `main`: unchanged at `1b5656f`
+- `AGENTS.md`: remained untracked and was not committed

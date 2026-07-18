@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `feature/spi-nor-device` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/persistent-operating-counters` |
+| Completed feature branch | `feature/spi-nor-device` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `27ed7b6 integration: record counter merge verification` |
-| Current milestone | SPI NOR device foundation software complete; physical HIL pending |
+| Integration tip | `82b504e merge: integrate SPI NOR device foundation` |
+| Current milestone | SPI NOR foundation integrated; staged-image metadata is next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -30,7 +30,7 @@ meet the target. Cost exceptions require an explicit trade-off review.
 
 ## SPI NOR Device Foundation
 
-The active feature selects the Winbond `W25Q128JVSIQ` as the standard-SPI NOR
+The integrated feature selects the Winbond `W25Q128JVSIQ` as the standard-SPI NOR
 baseline: 16 MiB, 3.3 V, SOIC-8, industrial temperature, JEDEC `EF 40 18`,
 256-byte pages, and 4 KiB sectors. It reuses the user-generated SPI2 profile on
 PB13/PB14/PB15 and the reset-High PC4 chip select. No CubeMX change was needed
@@ -58,6 +58,11 @@ retention, temperature/voltage, and PCB signal-integrity evidence remain HIL
 REQUIRED. Staged-image metadata, download transport, authenticity,
 anti-rollback, and bootloader behavior are separate future modules. Detailed
 evidence is in `docs/test-results/spi-nor-device-2026-07-18.md`.
+
+The four-layer feature history was merged with `--no-ff` into
+`integration/io-platform` at `82b504e`. The merged tree passed another
+warning-free clean ARM build at the same resource usage, `git diff --check`,
+and all 23 host executables. `main` remains unchanged.
 
 ## Completed F-RAM Persistence Software Module
 
