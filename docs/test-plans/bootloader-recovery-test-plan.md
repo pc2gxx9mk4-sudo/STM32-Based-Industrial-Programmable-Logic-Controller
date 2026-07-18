@@ -45,3 +45,16 @@
   send only read-only commands.
 - BLR-T025–T028 remain HIL/RELEASE REQUIRED until the custom hardware and key
   process exist.
+
+## Execution Status — 2026-07-18
+
+| Tests | Status | Evidence |
+|---|---|---|
+| BLR-T001–T023 | PASS | Three clean target profiles, ELF layout gate, source review, and 38/38 host tests |
+| BLR-T024 | PASS | Unique STM32F446 direct artifact verify/reset plus read-only UART `e,p,v,o`; all outputs zero |
+| BLR-T025–T027 | HIL REQUIRED / NOT RUN | Fitted F-RAM/NOR, provisioned public key, isolated outputs, and programmable supply are unavailable |
+| BLR-T028 | RELEASE APPROVAL REQUIRED / NOT RUN | Option-byte/write-protection operation is intentionally excluded from NUCLEO testing |
+
+Detailed commands, hashes, actual UART output, limitations, and tool versions
+are recorded in
+`docs/test-results/bootloader-recovery-2026-07-18.md`.
