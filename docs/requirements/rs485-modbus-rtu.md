@@ -2,7 +2,7 @@
 
 ## Document Status
 
-Status: FROZEN BEFORE IMPLEMENTATION
+Status: IMPLEMENTED; EXTERNAL RS-485 HIL PENDING
 
 Target: STM32F446RET6 cooperative main loop
 

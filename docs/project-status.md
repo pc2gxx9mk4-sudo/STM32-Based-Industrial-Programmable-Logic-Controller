@@ -28,6 +28,25 @@ galvanic isolation, field protection, reset-safe outputs, and procurement from
 authorized distributors are design gates and shall not be removed merely to
 meet the target. Cost exceptions require an explicit trade-off review.
 
+## RS-485 / Modbus RTU Status
+
+The current branch implements a read-only Modbus RTU server on USART3 at
+38400-8E1. CubeMX configures PC10/PC11 AF7, PC12 as reset-Low direction, and
+TIM2 as a 1 MHz 32-bit time base. The application supports FC03 and FC04 only;
+it cannot request RUN, clear faults, or command outputs.
+
+The software passed 15 host executables and 3,137 assertions. A clean target
+build uses 75,808 bytes Flash and 5,504 bytes RAM. The identified
+STM32F446RE was programmed and verified. UART reported the Modbus application,
+server, and service ready in `RECEIVE_ACTIVE` / `RX_SAFE`, with zero transport
+errors. Raw CAN loopback passed in 2 ms and the safe protocol suite passed
+25/25 in 169 ms. The system remained STANDBY with no fault and every digital
+and PWM request/applied value at zero.
+
+External A/B signaling, DE timing at the transceiver, termination, bias,
+protection, two-node interoperability, and noise/error recovery remain HIL
+work because the current board has no RS-485 transceiver.
+
 ## Completed Digital Output Bank Module
 
 The current feature starts from `integration/io-platform` at `51d02a6`. It

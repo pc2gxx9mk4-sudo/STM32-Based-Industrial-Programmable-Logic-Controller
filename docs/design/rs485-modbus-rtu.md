@@ -2,7 +2,7 @@
 
 ## Status and Scope
 
-Status: FROZEN BEFORE IMPLEMENTATION
+Status: IMPLEMENTED; EXTERNAL RS-485 HIL PENDING
 
 This design implements a read-only Modbus RTU server. It deliberately excludes
 remote actuation until CAN and Modbus can share one explicit control authority.
