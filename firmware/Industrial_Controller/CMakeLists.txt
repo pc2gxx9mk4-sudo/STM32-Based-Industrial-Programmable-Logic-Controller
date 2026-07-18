@@ -61,6 +61,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/persistent_fault_history.c
     app/src/persistent_operating_counters.c
     app/src/persistent_storage_scheduler.c
+    app/src/boot_policy.c
+    app/src/boot_metadata_store.c
     app/src/staged_image_storage.c
     app/src/firmware_update_coordinator.c
     app/src/firmware_trust_store.c

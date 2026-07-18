@@ -30,6 +30,7 @@
 | BPR-T024 | 020,021 | Correct NUCLEO, no F-RAM | Flash/reset/UART `e` | Store not ready, zero writes, outputs safe | Target/manual | Read-only |
 | BPR-T025 | 024,027 | Fitted F-RAM/NOR and bootloader | Power interruption at each real transition | Prior/new state recovered; safe recovery | HIL REQUIRED | Outputs isolated |
 | BPR-T026 | 012–017,027 | Relocated signed images | Install/crash/three trials/confirm/rollback/tamper | Exact state/action and recovery | HIL REQUIRED | Bootloader required |
+| BPR-T027 | 009,018,033 | Existing valid record | Try arbitrary factory/lower/skipped/altered successor | Store rejects; cache/media authority unchanged | Host unit | Anti-rollback boundary |
 
 ## Execution Rules
 

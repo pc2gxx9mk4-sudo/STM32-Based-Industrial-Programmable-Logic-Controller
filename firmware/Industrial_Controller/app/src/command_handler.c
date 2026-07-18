@@ -6,6 +6,8 @@
 #include "command_handler.h"
 
 #include "analog_monitor.h"
+#include "boot_metadata_store.h"
+#include "boot_policy.h"
 #include "can_loopback_diagnostic.h"
 #include "can_protocol_diagnostic.h"
 #include "can_service.h"
@@ -222,6 +224,7 @@ static void CommandHandler_PrintStorageStatus(void)
     FirmwareUpdateCoordinatorSnapshot update_snapshot;
     CanUpdateTransportSnapshot can_update_snapshot;
     SignedImageVerifierSnapshot verifier_snapshot;
+    BootMetadataStoreSnapshot boot_metadata_snapshot;
     PersistentConfigurationSnapshot configuration_snapshot;
     char output_line[512];
     int output_length;
@@ -236,6 +239,8 @@ static void CommandHandler_PrintStorageStatus(void)
             &can_update_snapshot) ||
         !SignedImageVerifier_GetSnapshot(
             &verifier_snapshot) ||
+        !BootMetadataStore_GetSnapshot(
+            &boot_metadata_snapshot) ||
         !PersistentConfiguration_GetSnapshot(
             &configuration_snapshot))
     {
@@ -271,6 +276,55 @@ static void CommandHandler_PrintStorageStatus(void)
     {
         (void)UartConsole_Write(
             "STORAGE_SPI: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "BOOT_METADATA: initialized=%s ready=%s record=%s "
+        "recovered=%s conflict=%s state=%s result=%s "
+        "index=%u generation=%lu loads=%lu/%lu stores=%lu/%lu "
+        "io=%lu/%lu bytes=%lu/%lu valid=%lu empty=%lu "
+        "uncommitted=%lu format=%lu semantic=%lu crc=%lu "
+        "io_fail=%lu verify_fail=%lu\r\n",
+        boot_metadata_snapshot.initialized ? "YES" : "NO",
+        boot_metadata_snapshot.ready ? "YES" : "NO",
+        boot_metadata_snapshot.has_record ? "YES" : "NO",
+        boot_metadata_snapshot.recovered ? "YES" : "NO",
+        boot_metadata_snapshot.generation_conflict ? "YES" : "NO",
+        BootPolicy_StateToString(boot_metadata_snapshot.active_state),
+        BootMetadataStore_ResultToString(
+            boot_metadata_snapshot.last_result
+        ),
+        (unsigned int)boot_metadata_snapshot.active_record_index,
+        (unsigned long)boot_metadata_snapshot.active_generation,
+        (unsigned long)boot_metadata_snapshot.successful_loads,
+        (unsigned long)boot_metadata_snapshot.load_attempts,
+        (unsigned long)boot_metadata_snapshot.successful_stores,
+        (unsigned long)boot_metadata_snapshot.store_attempts,
+        (unsigned long)boot_metadata_snapshot.read_operations,
+        (unsigned long)boot_metadata_snapshot.write_operations,
+        (unsigned long)boot_metadata_snapshot.bytes_read,
+        (unsigned long)boot_metadata_snapshot.bytes_written,
+        (unsigned long)boot_metadata_snapshot.valid_records,
+        (unsigned long)boot_metadata_snapshot.empty_records,
+        (unsigned long)boot_metadata_snapshot.uncommitted_records,
+        (unsigned long)boot_metadata_snapshot.format_failures,
+        (unsigned long)boot_metadata_snapshot.semantic_failures,
+        (unsigned long)boot_metadata_snapshot.crc_failures,
+        (unsigned long)boot_metadata_snapshot.io_failures,
+        (unsigned long)boot_metadata_snapshot.verification_failures
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "BOOT_METADATA: FORMAT ERROR\r\n"
         );
         return;
     }

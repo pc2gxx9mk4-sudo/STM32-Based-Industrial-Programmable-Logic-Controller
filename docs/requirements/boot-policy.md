@@ -80,10 +80,11 @@ Out of scope:
 | BPR-030 | One store shall use bounded transfers totaling at most 260 F-RAM bytes: invalidate commit, write/read body, write/read commit. |
 | BPR-031 | No heap, recursive call, ISR business logic, or runtime delay shall be used. |
 | BPR-032 | The current target build shall remain within 512 KiB Flash and 128 KiB SRAM; planned boot/application partition limits are separate build gates. |
+| BPR-033 | The store shall accept only an initial CONFIRMED record, an exact policy-approved successor of the cached record, or an identical redundancy copy; a semantically valid arbitrary replacement shall be rejected. |
 
 ## Interfaces
 
-- `FramDevice_IsReady()`, `FramDevice_Read()`, and `FramDevice_Write()`;
+- `FramDevice_GetSnapshot()`, `FramDevice_Read()`, and `FramDevice_Write()`;
 - `BootMetadataStore_Init/Load/Store/GetSnapshot()`;
 - `BootPolicy_CreateFactoryConfirmed()`;
 - `BootPolicy_RequestInstall()`;

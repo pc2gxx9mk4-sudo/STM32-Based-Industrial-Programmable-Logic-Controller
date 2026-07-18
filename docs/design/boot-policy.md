@@ -42,6 +42,7 @@ after an interrupted application erase/program operation.
 
 ```text
 app/include/boot_image_identity.h
+app/include/boot_metadata.h
 app/include/boot_metadata_store.h
 app/include/boot_policy.h
 app/src/boot_metadata_store.c
@@ -51,6 +52,12 @@ app/src/boot_policy.c
 `BootImageIdentity` is a value type. `BootPolicy` validates and transforms
 metadata without I/O or global state. `BootMetadataStore` is the only module
 that owns F-RAM `0x0800–0x0BFF` and the serialized record format.
+
+Before writing, the store calls `BootPolicy_IsAllowedSuccessor()`. Empty media
+accepts only an initial CONFIRMED record. Existing media accepts an exact
+policy transition or an identical redundancy copy; it rejects an otherwise
+self-consistent factory record, skipped state, altered identity, attempt jump,
+or lower confirmed floor.
 
 ## Persistent Recovery
 
