@@ -134,6 +134,11 @@ READ/WRITE send one opcode plus a two-byte big-endian memory address. Stored
 record values remain explicitly little-endian; SPI address bit order does not
 change media endianness.
 
+If WREN succeeds but a later status, begin, transfer, or verification step
+fails, the driver sends best-effort WRDI before returning. This prevents a
+transient host-side failure from intentionally leaving the device write-enable
+latch set.
+
 ## PersistentConfiguration Public API
 
 ```c

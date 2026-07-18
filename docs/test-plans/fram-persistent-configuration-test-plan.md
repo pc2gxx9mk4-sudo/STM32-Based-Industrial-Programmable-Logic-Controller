@@ -31,7 +31,7 @@ integrity. Those rows remain HIL REQUIRED until hardware exists.
 | FRAM-DEV-005 | FR-004 | Ready device | Read known range | Exact opcode/address/data and CS boundaries | host unit | Fake data | NOT RUN |
 | FRAM-DEV-006 | FR-004/006 | Ready device | Write known range | WREN, WEL check, WRITE, WEL-clear check exact | host unit | Fake data | NOT RUN |
 | FRAM-DEV-007 | FR-005 | Ready device | Null/zero/out-of-range/wrap ranges | Rejected before bus activity | host unit | None | NOT RUN |
-| FRAM-DEV-008 | SR-003 | Inject failure at each transaction/transfer | Read/write | Both CS-equivalent end callback and ownership release | host unit | Fake bus | NOT RUN |
+| FRAM-DEV-008 | SR-003/FR-006 | Inject failure at each transaction/transfer | Read/write | CS cleanup and best-effort WRDI after possible WEL set | host unit | Fake bus | NOT RUN |
 | FRAM-DEV-009 | FR-006 | WEL never sets/remains set | Write | Failure; data WRITE suppressed or rejected | host unit | Fake bus | NOT RUN |
 | FRAM-DEV-010 | FR-016 | Low test counter max | Repeat reads/writes/errors | Every counter saturates | host unit/static | None | NOT RUN |
 

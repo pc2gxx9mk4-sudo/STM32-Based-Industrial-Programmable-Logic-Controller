@@ -108,8 +108,8 @@ not ready; firmware shall not silently clear protection.
 
 ### FRAM-FR-004 — Supported commands
 
-The device layer shall use the manufacturer opcodes WREN `0x06`, RDSR `0x05`,
-READ `0x03`, WRITE `0x02`, and RDID `0x9F`. It shall use a two-byte,
+The device layer shall use the manufacturer opcodes WREN `0x06`, WRDI `0x04`,
+RDSR `0x05`, READ `0x03`, WRITE `0x02`, and RDID `0x9F`. It shall use a two-byte,
 most-significant-byte-first F-RAM address with bit 15 zero.
 
 ### FRAM-FR-005 — Bounds
@@ -122,7 +122,8 @@ activity.
 
 Each memory write shall use a separate WREN transaction, verify WEL set through
 RDSR, perform one bounded WRITE transaction, and verify WEL cleared after CS
-rises. A failed check shall report failure.
+rises. A failed check shall report failure. Any path that may leave WEL set
+shall issue a best-effort WRDI before returning.
 
 ### FRAM-FR-007 — Fixed media layout
 
