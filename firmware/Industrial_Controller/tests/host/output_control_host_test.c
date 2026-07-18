@@ -201,6 +201,14 @@ static void TestImmediateSafeOff(void)
         DIGITAL_OUTPUT_SAFE_OFF_STOP_REQUEST
     );
 
+    HOST_EXPECT(OutputControl_ForceSafeOff(
+        OUTPUT_CONTROL_SAFE_OFF_MAINTENANCE));
+    snapshot = HostSnapshot();
+    HOST_EXPECT(
+        snapshot.last_safe_off_reason ==
+        DIGITAL_OUTPUT_SAFE_OFF_MAINTENANCE
+    );
+
     host_system_state = SYSTEM_STATE_STANDBY;
     OutputControl_Process();
     HOST_EXPECT(host_output_level == GPIO_PIN_RESET);

@@ -32,6 +32,7 @@
 #include "analog_monitor.h"
 #include "application_trial_monitor.h"
 #include "boot_metadata_store.h"
+#include "can_control_lease.h"
 #include "can_dispatcher.h"
 #include "can_loopback_diagnostic.h"
 #include "can_protocol.h"
@@ -48,6 +49,7 @@
 #include "firmware_update_coordinator.h"
 #include "firmware_version.h"
 #include "fram_device.h"
+#include "maintenance_authorization.h"
 #include "modbus_application.h"
 #include "nor_flash_device.h"
 #include "output_control.h"
@@ -100,16 +102,121 @@ void SystemClock_Config(void);
 /* USER CODE BEGIN 0 */
 
 /**
- * @brief Denies firmware modification until a reviewed service input exists.
+ * @brief Reports current physical maintenance authority to the coordinator.
  *
- * The current NUCLEO profile has no approved physical maintenance input.
- * A future CubeMX-generated hardware profile shall replace this adapter only
- * after its pin allocation and safe-state policy pass review.
+ * The current NUCLEO profile initializes the authority manager with no input,
+ * so this remains false until a reviewed custom-PCB adapter is generated.
  */
 static bool Main_FirmwareUpdateIsAuthorized(void *context)
 {
   (void)context;
-  return false;
+  return MaintenanceAuthorization_IsAuthorized();
+}
+
+static bool Main_ArePwmOutputsSafe(void)
+{
+  PwmControlDiagnosticSnapshot snapshot;
+
+  if (!PwmControl_GetDiagnosticSnapshot(&snapshot))
+  {
+    return false;
+  }
+
+  for (uint8_t channel = 0U;
+       channel < snapshot.channel_count;
+       channel++)
+  {
+    if ((snapshot.requested_percent[channel] != 0U) ||
+        (snapshot.applied_percent[channel] != 0U))
+    {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+static bool Main_AreDigitalOutputsSafe(void)
+{
+  DigitalOutputBankSnapshot snapshot;
+
+  if (!DigitalOutputBank_GetSnapshot(&snapshot) ||
+      snapshot.driver_enabled)
+  {
+    return false;
+  }
+
+  for (uint8_t channel = 0U;
+       channel < snapshot.channel_count;
+       channel++)
+  {
+    if (snapshot.requested[channel] || snapshot.applied[channel])
+    {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+static bool Main_ForceMaintenanceSafeStandby(void *context)
+{
+  (void)context;
+
+  PwmControl_ForceSafeOff();
+  (void)OutputControl_ForceSafeOff(
+      OUTPUT_CONTROL_SAFE_OFF_MAINTENANCE
+  );
+
+  if (SystemStateMachine_GetState() == SYSTEM_STATE_RUNNING)
+  {
+    (void)SystemStateMachine_HandleEvent(
+        SYSTEM_EVENT_STOP_REQUEST
+    );
+  }
+
+  PwmControl_ForceSafeOff();
+  const bool outputs_safe = OutputControl_ForceSafeOff(
+      OUTPUT_CONTROL_SAFE_OFF_MAINTENANCE
+  );
+
+  return
+      outputs_safe &&
+      (SystemStateMachine_GetState() != SYSTEM_STATE_RUNNING) &&
+      Main_ArePwmOutputsSafe() &&
+      Main_AreDigitalOutputsSafe();
+}
+
+static void Main_ProcessMaintenanceAuthorization(
+    bool update_stack_ready
+)
+{
+  MaintenanceAuthorizationSample sample = {0};
+  CanControlLeaseSnapshot lease_snapshot;
+  FirmwareUpdateCoordinatorSnapshot update_snapshot;
+
+  /*
+   * The current NUCLEO profile deliberately has no service-button adapter.
+   * Keep this raw request inactive until the reviewed custom-PCB CubeMX
+   * profile provides the PC13 input symbol and generated GPIO ownership.
+   */
+  sample.raw_service_request = false;
+  sample.standby =
+      SystemStateMachine_GetState() == SYSTEM_STATE_STANDBY;
+  sample.no_active_fault = !FaultManager_IsActive();
+  sample.pwm_safe = Main_ArePwmOutputsSafe();
+  sample.digital_outputs_safe = Main_AreDigitalOutputsSafe();
+  sample.control_lease_inactive =
+      CanControlLease_GetSnapshot(&lease_snapshot) &&
+      !lease_snapshot.active;
+  sample.update_stack_ready = update_stack_ready;
+  sample.update_session_active =
+      FirmwareUpdateCoordinator_GetSnapshot(&update_snapshot) &&
+      update_snapshot.session_active;
+  sample.watchdog_refresh_enabled =
+      WatchdogManager_IsRefreshEnabled();
+
+  MaintenanceAuthorization_Process(HAL_GetTick(), &sample);
 }
 
 static bool Main_StoreConfirmedTrial(
@@ -201,6 +308,7 @@ int main(void)
   bool staged_image_storage_ready = false;
   bool firmware_update_coordinator_initialized = false;
   bool signed_image_verifier_initialized = false;
+  bool maintenance_authorization_initialized = false;
   bool trial_monitor_initialized = false;
   bool trial_required_modules_ready = false;
   BootMetadata startup_boot_metadata;
@@ -216,6 +324,18 @@ int main(void)
     .authorization_function = Main_FirmwareUpdateIsAuthorized,
     .authorization_context = NULL,
     .inactivity_timeout_ms = FIRMWARE_UPDATE_DEFAULT_TIMEOUT_MS
+  };
+  const MaintenanceAuthorizationConfiguration
+      maintenance_authorization_configuration =
+  {
+    .input_available = false,
+    .debounce_ms = MAINTENANCE_AUTHORIZATION_DEFAULT_DEBOUNCE_MS,
+    .qualification_ms =
+        MAINTENANCE_AUTHORIZATION_DEFAULT_QUALIFICATION_MS,
+    .authorization_window_ms =
+        MAINTENANCE_AUTHORIZATION_DEFAULT_WINDOW_MS,
+    .force_safe_standby = Main_ForceMaintenanceSafeStandby,
+    .context = NULL
   };
   const CanServiceConfiguration can_service_configuration =
   {
@@ -368,6 +488,11 @@ int main(void)
     );
   }
 
+  maintenance_authorization_initialized =
+      MaintenanceAuthorization_Init(
+          &maintenance_authorization_configuration
+      );
+
   /*
    * Initialize exclusive SPI2 ownership before probing optional external
    * storage. Initialization is read-only: no media write is performed.
@@ -481,6 +606,20 @@ int main(void)
   {
     (void)UartConsole_Write(
         "FIRMWARE_UPDATE: INIT FAILED\r\n"
+    );
+  }
+
+  if (maintenance_authorization_initialized)
+  {
+    (void)UartConsole_Write(
+        "MAINTENANCE: READY input=UNAVAILABLE authorization=LOCKED "
+        "diagnostic=e\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "MAINTENANCE: INIT FAILED authorization=LOCKED\r\n"
     );
   }
 
@@ -793,6 +932,16 @@ int main(void)
     SystemMonitor_Process();
     SafetyInput_Process();
     AnalogMonitor_Process();
+
+    /*
+     * Observe physical maintenance intent before any remote or local command
+     * path can request RUNNING.
+     */
+    Main_ProcessMaintenanceAuthorization(
+        firmware_update_coordinator_initialized &&
+        FirmwareUpdateCoordinator_IsReady() &&
+        SignedImageVerifier_IsReady()
+    );
 
     /*
      * Process bounded RS-485 transport and read-only Modbus RTU work.

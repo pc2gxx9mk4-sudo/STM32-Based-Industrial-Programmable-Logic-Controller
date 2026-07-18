@@ -31,6 +31,31 @@ target_compile_options(pwm_control_host_test PRIVATE
 enable_testing()
 add_test(NAME pwm_control_host_test COMMAND pwm_control_host_test)
 
+add_executable(maintenance_authorization_host_test
+    maintenance_authorization_host_test.c
+    ${FIRMWARE_ROOT}/app/src/maintenance_authorization.c
+)
+
+target_include_directories(maintenance_authorization_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(maintenance_authorization_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(maintenance_authorization_host_test PRIVATE
+    MAINTENANCE_AUTHORIZATION_TEST_COUNTER_MAX=2U
+)
+
+add_test(
+    NAME maintenance_authorization_host_test
+    COMMAND maintenance_authorization_host_test
+)
+
 add_executable(digital_input_bank_host_test
     digital_input_bank_host_test.c
     ${FIRMWARE_ROOT}/app/src/digital_input_bank.c

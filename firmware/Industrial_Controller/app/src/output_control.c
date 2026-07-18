@@ -148,6 +148,11 @@ bool OutputControl_ForceSafeOff(
                 DIGITAL_OUTPUT_SAFE_OFF_CRITICAL_FAULT;
             break;
 
+        case OUTPUT_CONTROL_SAFE_OFF_MAINTENANCE:
+            bank_reason =
+                DIGITAL_OUTPUT_SAFE_OFF_MAINTENANCE;
+            break;
+
         case OUTPUT_CONTROL_SAFE_OFF_EXPLICIT:
         default:
             bank_reason =

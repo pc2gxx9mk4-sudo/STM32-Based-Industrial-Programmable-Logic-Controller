@@ -531,6 +531,9 @@ const char *DigitalOutputBank_SafeOffReasonToString(
         case DIGITAL_OUTPUT_SAFE_OFF_CRITICAL_FAULT:
             return "CRITICAL_FAULT";
 
+        case DIGITAL_OUTPUT_SAFE_OFF_MAINTENANCE:
+            return "MAINTENANCE";
+
         case DIGITAL_OUTPUT_SAFE_OFF_DRIVER_FAULT:
             return "DRIVER_FAULT";
 

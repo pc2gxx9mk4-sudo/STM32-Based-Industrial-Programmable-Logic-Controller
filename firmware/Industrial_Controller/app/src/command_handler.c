@@ -20,6 +20,7 @@
 #include "fault_manager.h"
 #include "firmware_update_coordinator.h"
 #include "fram_device.h"
+#include "maintenance_authorization.h"
 #include "modbus_application.h"
 #include "modbus_rtu_server.h"
 #include "nor_flash_device.h"
@@ -227,6 +228,7 @@ static void CommandHandler_PrintStorageStatus(void)
     SignedImageVerifierSnapshot verifier_snapshot;
     BootMetadataStoreSnapshot boot_metadata_snapshot;
     ApplicationTrialMonitorSnapshot trial_monitor_snapshot;
+    MaintenanceAuthorizationSnapshot maintenance_snapshot;
     PersistentConfigurationSnapshot configuration_snapshot;
     char output_line[512];
     int output_length;
@@ -245,6 +247,8 @@ static void CommandHandler_PrintStorageStatus(void)
             &boot_metadata_snapshot) ||
         !ApplicationTrialMonitor_GetSnapshot(
             &trial_monitor_snapshot) ||
+        !MaintenanceAuthorization_GetSnapshot(
+            &maintenance_snapshot) ||
         !PersistentConfiguration_GetSnapshot(
             &configuration_snapshot))
     {
@@ -280,6 +284,48 @@ static void CommandHandler_PrintStorageStatus(void)
     {
         (void)UartConsole_Write(
             "STORAGE_SPI: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "MAINTENANCE: initialized=%s input=%s raw=%s debounced=%s "
+        "inhibit=%s authorized=%s state=%s result=%s "
+        "elapsed_ms=%lu/%lu/%lu requests=%lu safe_stop=%lu/%lu "
+        "authorizations=%lu revocations=%lu timeouts=%lu sessions=%lu "
+        "invalid=%lu\r\n",
+        maintenance_snapshot.initialized ? "YES" : "NO",
+        maintenance_snapshot.input_available ? "AVAILABLE" : "UNAVAILABLE",
+        maintenance_snapshot.raw_service_request ? "ASSERTED" : "INACTIVE",
+        maintenance_snapshot.debounced_service_request ? "YES" : "NO",
+        maintenance_snapshot.run_inhibited ? "YES" : "NO",
+        maintenance_snapshot.authorized ? "YES" : "NO",
+        MaintenanceAuthorization_StateToString(
+            maintenance_snapshot.state),
+        MaintenanceAuthorization_ResultToString(
+            maintenance_snapshot.last_result),
+        (unsigned long)maintenance_snapshot.debounce_elapsed_ms,
+        (unsigned long)maintenance_snapshot.qualification_elapsed_ms,
+        (unsigned long)maintenance_snapshot.authorization_elapsed_ms,
+        (unsigned long)maintenance_snapshot.assertion_count,
+        (unsigned long)maintenance_snapshot.safe_stop_request_count,
+        (unsigned long)maintenance_snapshot.safe_stop_failure_count,
+        (unsigned long)maintenance_snapshot.authorization_count,
+        (unsigned long)maintenance_snapshot.revocation_count,
+        (unsigned long)maintenance_snapshot.timeout_count,
+        (unsigned long)maintenance_snapshot.session_completion_count,
+        (unsigned long)maintenance_snapshot.invalid_sample_count
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "MAINTENANCE: FORMAT ERROR\r\n"
         );
         return;
     }
@@ -818,6 +864,16 @@ static void CommandHandler_RequestTransition(
     SystemEvent event
 )
 {
+    if ((event == SYSTEM_EVENT_RUN_REQUEST) &&
+        MaintenanceAuthorization_IsRunInhibited())
+    {
+        (void)UartConsole_Write(
+            "RESULT: state transition rejected maintenance=RUN_INHIBITED\r\n"
+        );
+        CommandHandler_PrintState();
+        return;
+    }
+
     const bool transition_accepted =
         SystemStateMachine_HandleEvent(event);
 

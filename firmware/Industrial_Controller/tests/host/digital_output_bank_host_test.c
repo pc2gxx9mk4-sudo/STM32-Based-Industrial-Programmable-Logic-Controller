@@ -720,6 +720,10 @@ static void TestSnapshotStringsAndIdempotence(void)
         "STOP_REQUEST") == 0);
     HOST_EXPECT(strcmp(
         DigitalOutputBank_SafeOffReasonToString(
+            DIGITAL_OUTPUT_SAFE_OFF_MAINTENANCE),
+        "MAINTENANCE") == 0);
+    HOST_EXPECT(strcmp(
+        DigitalOutputBank_SafeOffReasonToString(
             (DigitalOutputSafeOffReason)99),
         "UNKNOWN") == 0);
 }

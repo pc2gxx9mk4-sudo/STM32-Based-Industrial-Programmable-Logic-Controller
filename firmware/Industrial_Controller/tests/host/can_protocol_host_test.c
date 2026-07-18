@@ -40,6 +40,7 @@ static uint8_t host_pwm_requested;
 static uint8_t host_pwm_applied;
 static uint32_t host_safe_off_calls;
 static uint32_t host_stop_event_calls;
+static bool host_maintenance_run_inhibited;
 
 static AnalogMonitorSnapshot host_analog_snapshot;
 static ResetCause host_reset_cause;
@@ -240,6 +241,11 @@ bool SafetyInput_IsActive(void)
     return host_safety_active;
 }
 
+bool MaintenanceAuthorization_IsRunInhibited(void)
+{
+    return host_maintenance_run_inhibited;
+}
+
 SystemState SystemStateMachine_GetState(void)
 {
     return host_system_state;
@@ -379,6 +385,7 @@ static void HostResetFakes(
     host_pwm_applied = 0U;
     host_safe_off_calls = 0U;
     host_stop_event_calls = 0U;
+    host_maintenance_run_inhibited = false;
 
     memset(&host_analog_snapshot, 0, sizeof(host_analog_snapshot));
     host_analog_snapshot.voltage_mv = 2500U;
@@ -654,6 +661,38 @@ static void TestBusOffSafePath(void)
     HOST_EXPECT(host_system_state == SYSTEM_STATE_STANDBY);
 }
 
+static void TestMaintenanceRunInhibit(void)
+{
+    CanFrame request;
+    const CanFrame *response;
+
+    HostResetFakes(0U);
+    HOST_EXPECT(CanProtocol_Init());
+
+    request = HostCreateRequest(
+        1U,
+        CAN_PROTOCOL_COMMAND_ACQUIRE_CONTROL
+    );
+    request.data[5] = 0xE8U;
+    request.data[6] = 0x03U;
+    response = HostSubmitRequest(&request);
+    HOST_EXPECT(response->data[3] == CAN_PROTOCOL_RESULT_OK);
+    HOST_EXPECT(response->data[5] == 1U);
+
+    host_maintenance_run_inhibited = true;
+    request = HostCreateRequest(2U, CAN_PROTOCOL_COMMAND_RUN);
+    request.data[4] = 1U;
+    response = HostSubmitRequest(&request);
+    HOST_EXPECT(response->data[3] == CAN_PROTOCOL_RESULT_INVALID_STATE);
+    HOST_EXPECT(host_system_state == SYSTEM_STATE_STANDBY);
+
+    host_maintenance_run_inhibited = false;
+    request.data[1] = 3U;
+    response = HostSubmitRequest(&request);
+    HOST_EXPECT(response->data[3] == CAN_PROTOCOL_RESULT_OK);
+    HOST_EXPECT(host_system_state == SYSTEM_STATE_RUNNING);
+}
+
 static void RunTest(
     const char *name,
     void (*test_function)(void)
@@ -678,6 +717,7 @@ int main(void)
     RunTest("diagnostic_pages", TestDiagnosticPages);
     RunTest("encoding_helpers", TestEncodingHelpers);
     RunTest("bus_off_safe_path", TestBusOffSafePath);
+    RunTest("maintenance_run_inhibit", TestMaintenanceRunInhibit);
 
     (void)printf(
         "SUMMARY assertions=%lu failures=%lu\n",

@@ -9,6 +9,7 @@
 #include "can_control_lease.h"
 #include "fault_manager.h"
 #include "firmware_version.h"
+#include "maintenance_authorization.h"
 #include "output_control.h"
 #include "pwm_control.h"
 #include "reset_diagnostics.h"
@@ -1089,6 +1090,12 @@ static CanProtocolResult CanProtocol_HandleRun(
         CAN_PROTOCOL_RESULT_OK)
     {
         return ownership_result;
+    }
+
+    if (MaintenanceAuthorization_IsRunInhibited())
+    {
+        return
+            CAN_PROTOCOL_RESULT_INVALID_STATE;
     }
 
     if (FaultManager_IsActive())
