@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `feature/persistent-fault-history` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/analog-input-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `9e7ebcf merge: integrate F-RAM persistent configuration` |
-| Current milestone | Persistent fault history software complete; physical HIL open |
+| Integration tip | `bb2716e merge: integrate persistent fault history` |
+| Current milestone | Persistent storage counters/journal is the next software module |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -192,6 +192,11 @@ protocol suite correctly remained blocked by the real fault.
 Physical F-RAM scan, append waveform, power-cut, retention, wrap, and final-PCB
 signal/power evidence remain HIL REQUIRED. Detailed evidence is in
 `docs/test-results/persistent-fault-history-2026-07-17.md`.
+
+The preserved feature history was merged with `--no-ff` into
+`integration/io-platform` at `bb2716e`. The merged tree then passed another
+warning-free clean ARM build and all 20 host executables. `main` remains
+unchanged.
 
 The module freezes:
 
