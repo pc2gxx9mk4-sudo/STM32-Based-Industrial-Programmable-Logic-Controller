@@ -18,6 +18,7 @@ GPIO_TypeDef host_gpio_c;
 static TIM_TypeDef host_tim2_instance;
 TIM_HandleTypeDef htim2;
 UART_HandleTypeDef huart3;
+static UART_HandleTypeDef host_foreign_uart;
 
 static HAL_StatusTypeDef host_timer_start_result;
 static HAL_StatusTypeDef host_receive_arm_result;
@@ -193,7 +194,7 @@ static void HostDeliverByte(uint8_t byte, uint32_t timestamp_us)
     HOST_EXPECT(host_receive_length == 1U);
     *host_receive_destination = byte;
     host_tim2_instance.CNT = timestamp_us;
-    Rs485Service_HandleReceiveComplete();
+    HAL_UART_RxCpltCallback(&huart3);
 }
 
 static void HostTestInitialization(void)
@@ -239,6 +240,9 @@ static void HostTestReceiveRing(void)
     uint8_t index;
 
     HostInitializeService();
+
+    HAL_UART_RxCpltCallback(&host_foreign_uart);
+    HOST_EXPECT(host_receive_arm_count == 1U);
 
     for (index = 0U; index < RS485_SERVICE_RX_EVENT_CAPACITY; index++)
     {
@@ -303,7 +307,9 @@ static void HostTestTransmitTimingAndCompletion(void)
     HOST_EXPECT(host_transmitted_data[0] == 0x01U);
     HOST_EXPECT(host_direction_state == GPIO_PIN_SET);
 
-    Rs485Service_HandleTransmitComplete();
+    HAL_UART_TxCpltCallback(&host_foreign_uart);
+    HOST_EXPECT(host_direction_state == GPIO_PIN_SET);
+    HAL_UART_TxCpltCallback(&huart3);
     HOST_EXPECT(host_direction_state == GPIO_PIN_RESET);
     HOST_EXPECT(!Rs485Service_IsReady());
     Rs485Service_Process();
@@ -350,7 +356,9 @@ static void HostTestSafeFailures(void)
     HOST_EXPECT(diagnostics.transmit_start_failure_count == 1U);
     HOST_EXPECT(diagnostics.direction_safe_recovery_count == 1U);
 
-    Rs485Service_HandleUartError();
+    HAL_UART_ErrorCallback(&host_foreign_uart);
+    HOST_EXPECT(Rs485Service_IsReady());
+    HAL_UART_ErrorCallback(&huart3);
     HOST_EXPECT(host_direction_state == GPIO_PIN_RESET);
     HOST_EXPECT(!Rs485Service_IsReady());
     Rs485Service_Process();

@@ -24,4 +24,8 @@ HAL_StatusTypeDef HAL_UART_Transmit_IT(
 
 HAL_StatusTypeDef HAL_UART_AbortReceive(UART_HandleTypeDef *uart);
 
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *uart);
+void HAL_UART_TxCpltCallback(UART_HandleTypeDef *uart);
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *uart);
+
 #endif /* HOST_TEST_RS485_FAKE_USART_H */
