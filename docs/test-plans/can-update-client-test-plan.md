@@ -38,3 +38,12 @@
   and storage hardware exists. They must not be marked PASS from loopback.
 - This host-only module does not require flashing the unchanged target image.
 
+## Execution Status — 2026-07-18
+
+- CUC-T001 through CUC-T023: **PASS** on `feature/can-update-client` at
+  `05991a6`; see `docs/test-results/can-update-client-2026-07-18.md`.
+- CUC-T024: **HIL REQUIRED** — no external CAN interface, fitted NOR, or
+  authorized target is available.
+- CUC-T025: **HIL REQUIRED** — physical fault injection requires the same
+  controlled two-node setup.
+
