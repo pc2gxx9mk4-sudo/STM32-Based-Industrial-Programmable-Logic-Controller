@@ -13,7 +13,7 @@
 /**
  * @brief Observes counters and services at most one persistence owner.
  *
- * Fault-journal work has priority over operating-counter checkpoints.
+ * Priority is fault journal, active NOR operation, then operating counters.
  *
  * @param current_state Current controller operating state.
  * @param now_ms Current monotonic millisecond tick.

@@ -302,6 +302,47 @@ bool StorageSpiBus_GetFramBus(FramDeviceBus *bus)
     return true;
 }
 
+static bool StorageSpiBus_NorBegin(void *context)
+{
+    (void)context;
+    return StorageSpiBus_Begin(STORAGE_SPI_DEVICE_NOR);
+}
+
+static bool StorageSpiBus_NorTransfer(
+    const uint8_t *transmit_data,
+    uint8_t *receive_data,
+    size_t length,
+    void *context
+)
+{
+    (void)context;
+    return StorageSpiBus_Transfer(
+        transmit_data,
+        receive_data,
+        length
+    );
+}
+
+static void StorageSpiBus_NorEnd(void *context)
+{
+    (void)context;
+    StorageSpiBus_End();
+}
+
+bool StorageSpiBus_GetNorBus(NorFlashDeviceBus *bus)
+{
+    if (bus == NULL)
+    {
+        return false;
+    }
+
+    bus->begin_transaction = StorageSpiBus_NorBegin;
+    bus->transfer = StorageSpiBus_NorTransfer;
+    bus->end_transaction = StorageSpiBus_NorEnd;
+    bus->context = NULL;
+    return true;
+}
+
 bool StorageSpiBus_GetSnapshot(StorageSpiBusSnapshot *snapshot)
 {
     if (snapshot == NULL)
