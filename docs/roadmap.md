@@ -170,8 +170,11 @@ staging and power-interruption evidence remains HIL REQUIRED.
 
 ## Milestone F: Boot and Recovery
 
-Status: STAGED-IMAGE STORAGE COMPLETE; update transport, cryptographic image
-verification, anti-rollback, boot selection, confirmation, and rollback remain.
+Status: STAGED-IMAGE STORAGE COMPLETE. The transport-independent authorized
+update coordinator is software-complete and target-verified on
+`feature/firmware-update-transport`; integration is pending. Wire transport,
+cryptographic image verification, anti-rollback, boot selection, confirmation,
+and rollback remain.
 
 - Flash/RAM budget
 - Signed image format
