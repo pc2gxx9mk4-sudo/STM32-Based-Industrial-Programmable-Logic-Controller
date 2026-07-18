@@ -23,6 +23,12 @@ set(CMAKE_PROJECT_NAME Industrial_Controller)
 # Enable compile commands to support tools such as clangd.
 set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 
+option(
+    INDUSTRIAL_RELOCATED_APPLICATION
+    "Link and configure the production application at 0x08010000"
+    OFF
+)
+
 # Core project settings
 project(${CMAKE_PROJECT_NAME})
 
@@ -63,6 +69,12 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/persistent_storage_scheduler.c
     app/src/boot_policy.c
     app/src/boot_metadata_store.c
+    app/src/boot_image_authenticator.c
+    app/src/boot_jump.c
+    app/src/internal_flash_programmer.c
+    app/src/recovery_image_storage.c
+    app/src/bootloader_executor.c
+    app/src/application_trial_monitor.c
     app/src/staged_image_storage.c
     app/src/firmware_update_coordinator.c
     app/src/firmware_trust_store.c
@@ -102,7 +114,28 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Add project-wide compile definitions.
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+    INDUSTRIAL_RELOCATED_APPLICATION=$<BOOL:${INDUSTRIAL_RELOCATED_APPLICATION}>
 )
+
+if(INDUSTRIAL_RELOCATED_APPLICATION)
+    if(NOT STM32_FLASH_ORIGIN STREQUAL "0x08010000" OR
+       NOT STM32_FLASH_LENGTH STREQUAL "0x00070000")
+        message(FATAL_ERROR
+            "Relocated application requires STM32_FLASH_ORIGIN=0x08010000 "
+            "and STM32_FLASH_LENGTH=0x00070000")
+    endif()
+    target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
+        USER_VECT_TAB_ADDRESS
+        VECT_TAB_OFFSET=0x00010000U
+    )
+else()
+    if(NOT STM32_FLASH_ORIGIN STREQUAL "0x08000000" OR
+       NOT STM32_FLASH_LENGTH STREQUAL "0x00080000")
+        message(FATAL_ERROR
+            "Direct application requires STM32_FLASH_ORIGIN=0x08000000 "
+            "and STM32_FLASH_LENGTH=0x00080000")
+    endif()
+endif()
 
 # Remove the incorrect libob.a dependency when C++ sources are present.
 list(REMOVE_ITEM CMAKE_C_IMPLICIT_LINK_LIBRARIES ob)

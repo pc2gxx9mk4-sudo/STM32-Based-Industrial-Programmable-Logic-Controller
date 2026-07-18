@@ -74,13 +74,13 @@ Out of scope:
 
 | ID | Requirement |
 |---|---|
-| BLR-031 | Safe outputs shall be established before clock/peripheral initialization and remain safe throughout boot, install, rollback, and recovery hold. |
+| BLR-031 | The external output-enable circuit shall default inactive in hardware throughout reset. Firmware shall command the generated safe GPIO levels immediately after the minimum clock setup and before storage, Flash work, or actuator-peripheral initialization; those levels shall remain safe throughout boot, install, rollback, and recovery hold. |
 | BLR-032 | No diagnostic or host test shall enter RUNNING, clear a real fault, set nonzero PWM, or program target internal Flash outside a controlled bootloader HIL fixture. |
 | BLR-033 | The bootloader shall never mass erase, erase sectors 0–3, write option bytes/OTP, or expose an unauthenticated arbitrary write/jump command. |
 | BLR-034 | Signed metadata and executable bytes shall be bound by exact identity; a boolean authenticity flag, release counter alone, or CRC alone is insufficient. |
 | BLR-035 | Metadata/recovery CRC protects accidental corruption only. Production anti-rollback against a physical attacker requires a separately approved protected monotonic anchor or threat-model acceptance. |
 | BLR-036 | A power loss before recovery commit shall leave the internal confirmed image authoritative; a loss after INSTALLING shall leave a committed authenticated recovery path. |
-| BLR-037 | Any target Flash operation requires measured VDDA within the STM32 x32-programming range and must service or deliberately keep the independent watchdog disabled until policy is reviewed. |
+| BLR-037 | Any target Flash operation requires the STM32 PVD level-7 lower-bound interlock to report supply-safe before unlock/erase/program. The board supply shall constrain VDD to the x32-programming range, and the bootloader shall deliberately keep the independent watchdog disabled until its measured HIL policy is reviewed. |
 
 ## Timing and Resource Requirements
 
