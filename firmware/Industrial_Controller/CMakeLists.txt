@@ -75,6 +75,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/recovery_image_storage.c
     app/src/bootloader_executor.c
     app/src/application_trial_monitor.c
+    app/src/maintenance_authorization.c
     app/src/staged_image_storage.c
     app/src/firmware_update_coordinator.c
     app/src/firmware_trust_store.c
