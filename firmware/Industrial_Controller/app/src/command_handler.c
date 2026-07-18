@@ -25,6 +25,7 @@
 #include "pwm_control.h"
 #include "rs485_service.h"
 #include "storage_spi_bus.h"
+#include "staged_image_storage.h"
 #include "system_state_machine.h"
 #include "tim.h"
 #include "uart_console.h"
@@ -214,13 +215,15 @@ static void CommandHandler_PrintStorageStatus(void)
     StorageSpiBusSnapshot bus_snapshot;
     FramDeviceSnapshot device_snapshot;
     NorFlashDeviceSnapshot nor_snapshot;
+    StagedImageStorageSnapshot staged_snapshot;
     PersistentConfigurationSnapshot configuration_snapshot;
-    char output_line[360];
+    char output_line[512];
     int output_length;
 
     if (!StorageSpiBus_GetSnapshot(&bus_snapshot) ||
         !FramDevice_GetSnapshot(&device_snapshot) ||
         !NorFlashDevice_GetSnapshot(&nor_snapshot) ||
+        !StagedImageStorage_GetSnapshot(&staged_snapshot) ||
         !PersistentConfiguration_GetSnapshot(
             &configuration_snapshot))
     {
@@ -256,6 +259,53 @@ static void CommandHandler_PrintStorageStatus(void)
     {
         (void)UartConsole_Write(
             "STORAGE_SPI: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "STAGED_IMAGE: initialized=%s ready=%s conflict=%u "
+        "phase=%s result=%s target=%s newest=%s generation=%lu/%lu "
+        "progress=%lu/%lu erase=0x%06lX..0x%06lX "
+        "valid=%lu empty=%lu uncommitted=%lu format=%lu semantic=%lu "
+        "metadata_crc=%lu media_fail=%lu\r\n",
+        staged_snapshot.initialized ? "YES" : "NO",
+        staged_snapshot.ready ? "YES" : "NO",
+        staged_snapshot.recovery_conflict ? 1U : 0U,
+        StagedImageStorage_PhaseToString(staged_snapshot.phase),
+        StagedImageStorage_ResultToString(
+            staged_snapshot.last_result
+        ),
+        StagedImageStorage_SlotToString(
+            staged_snapshot.target_slot
+        ),
+        StagedImageStorage_SlotToString(
+            staged_snapshot.newest_slot
+        ),
+        (unsigned long)staged_snapshot.newest_generation,
+        (unsigned long)staged_snapshot.next_generation,
+        (unsigned long)staged_snapshot.received_length,
+        (unsigned long)staged_snapshot.expected_length,
+        (unsigned long)staged_snapshot.next_erase_address,
+        (unsigned long)staged_snapshot.erase_end_address,
+        (unsigned long)staged_snapshot.valid_manifest_count,
+        (unsigned long)staged_snapshot.empty_manifest_count,
+        (unsigned long)staged_snapshot.uncommitted_manifest_count,
+        (unsigned long)staged_snapshot.format_failures,
+        (unsigned long)staged_snapshot.semantic_failures,
+        (unsigned long)staged_snapshot.metadata_crc_failures,
+        (unsigned long)staged_snapshot.media_failures
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "STAGED_IMAGE: FORMAT ERROR\r\n"
         );
         return;
     }

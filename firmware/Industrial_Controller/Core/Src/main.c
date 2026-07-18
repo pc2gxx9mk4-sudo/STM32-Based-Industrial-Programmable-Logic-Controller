@@ -52,6 +52,7 @@
 #include "reset_diagnostics.h"
 #include "safety_input.h"
 #include "status_indicator.h"
+#include "staged_image_storage.h"
 #include "storage_spi_bus.h"
 #include "system_monitor.h"
 #include "system_state_machine.h"
@@ -114,6 +115,7 @@ int main(void)
   bool storage_spi_ready;
   bool fram_device_ready = false;
   bool nor_flash_ready = false;
+  bool staged_image_storage_ready = false;
   bool persistent_configuration_ready;
   bool persistent_fault_history_ready;
   bool persistent_operating_counters_ready;
@@ -297,6 +299,9 @@ int main(void)
     nor_flash_ready = NorFlashDevice_Init(&nor_bus);
   }
 
+  staged_image_storage_ready =
+      StagedImageStorage_Init();
+
   if (storage_spi_ready)
   {
     (void)UartConsole_Write(
@@ -308,6 +313,21 @@ int main(void)
   {
     (void)UartConsole_Write(
         "STORAGE_SPI: INIT FAILED devices=DISABLED\r\n"
+    );
+  }
+
+  if (staged_image_storage_ready)
+  {
+    (void)UartConsole_Write(
+        "STAGED_IMAGE: READY slots=2 slot_size=512KiB "
+        "writes=MAINTENANCE_ONLY diagnostic=e\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "STAGED_IMAGE: NOT READY valid_slots=0 "
+        "modifying_commands=0 diagnostic=e\r\n"
     );
   }
 
@@ -598,7 +618,8 @@ int main(void)
     /*
      * Observe counters in RAM every loop, then grant at most one high-level
      * storage operation after outputs have been enforced. Priority is fault
-     * journal, active NOR operation, then operating-counter checkpoint.
+     * journal, staged-image work, independent NOR operation, then operating
+     * counter checkpoint.
      */
     const uint32_t persistence_tick_ms = HAL_GetTick();
     PersistentStorageScheduler_Process(
