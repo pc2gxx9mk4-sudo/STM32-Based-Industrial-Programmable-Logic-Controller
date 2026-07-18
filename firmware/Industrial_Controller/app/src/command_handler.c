@@ -97,6 +97,49 @@ static uint16_t pwm_value_accumulator = 0U;
 static PwmControlChannel selected_pwm_channel = 0U;
 
 /**
+ * @brief Formats an unsigned 64-bit value without long-long printf support.
+ */
+static bool CommandHandler_FormatU64(
+    uint64_t value,
+    char *output,
+    size_t output_capacity
+)
+{
+    char reverse_digits[20];
+    size_t digit_count = 0U;
+
+    if ((output == NULL) || (output_capacity == 0U))
+    {
+        return false;
+    }
+
+    do
+    {
+        reverse_digits[digit_count] =
+            (char)('0' + (char)(value % 10ULL));
+        digit_count++;
+        value /= 10ULL;
+    }
+    while ((value != 0U) &&
+           (digit_count < sizeof(reverse_digits)));
+
+    if ((value != 0U) ||
+        ((digit_count + 1U) > output_capacity))
+    {
+        output[0] = '\0';
+        return false;
+    }
+
+    for (size_t index = 0U; index < digit_count; index++)
+    {
+        output[index] = reverse_digits[digit_count - index - 1U];
+    }
+
+    output[digit_count] = '\0';
+    return true;
+}
+
+/**
  * @brief Prints the controller's current operating state.
  */
 static void CommandHandler_PrintState(void)
@@ -721,6 +764,7 @@ static void CommandHandler_PrintPersistentOperatingCounters(void)
 {
     PersistentOperatingCountersSnapshot snapshot;
     char output_line[480];
+    char run_time_text[21];
     int output_length;
 
     if (!PersistentOperatingCounters_GetSnapshot(&snapshot))
@@ -764,17 +808,28 @@ static void CommandHandler_PrintPersistentOperatingCounters(void)
 
     (void)UartConsole_Write(output_line);
 
+    if (!CommandHandler_FormatU64(
+            snapshot.total_run_time_ms,
+            run_time_text,
+            sizeof(run_time_text)))
+    {
+        (void)UartConsole_Write(
+            "OPERATING_COUNTER_VALUES: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
     output_length = snprintf(
         output_line,
         sizeof(output_line),
         "OPERATING_COUNTER_VALUES: boots=%lu last_reset=%s "
-        "run_ms=%llu run_entries=%lu run_exits=%lu interrupted=%lu "
+        "run_ms=%s run_entries=%lu run_exits=%lu interrupted=%lu "
         "running=%u committed_running=%u resets_unknown=%lu "
         "resets_power=%lu resets_pin=%lu resets_software=%lu "
         "resets_iwdg=%lu resets_multiple=%lu\r\n",
         (unsigned long)snapshot.boot_count,
         ResetDiagnostics_CauseToString(snapshot.last_reset_cause),
-        (unsigned long long)snapshot.total_run_time_ms,
+        run_time_text,
         (unsigned long)snapshot.run_entry_count,
         (unsigned long)snapshot.run_exit_count,
         (unsigned long)snapshot.interrupted_run_count,
