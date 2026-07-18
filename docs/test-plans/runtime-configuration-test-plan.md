@@ -37,3 +37,18 @@
   provisioning, bootloader, and controlled HIL exist.
 - No GPIO, ADC rank, CAN mode, USART, timer, or CubeMX-generated file changes in
   this feature.
+
+## Execution Status — 2026-07-18
+
+| Test IDs | Status | Evidence |
+|---|---|---|
+| RCF-T001–RCF-T011 | PASS | `runtime_configuration_host_test`: 604 assertions, zero failures; exact 84-byte vector, load policy, malformed/boundary matrix, saturation, and addressing getters. |
+| RCF-T012–RCF-T016 | PASS | CAN protocol, telemetry, update transport, Modbus application/register map, and analog-monitor host integration tests passed in the clean 40-test CTest run. |
+| RCF-T017 | PASS (BUILD/REVIEW) | Relocated Release image built with required-persistence policy and passed the `0x08010000–0x0807FFFF` ELF gate. It was intentionally not flashed. |
+| RCF-T018 | PASS (REVIEW) | Production search found the only application call in `app/src/can_dispatcher.c`; service unit tests call the API directly by design. |
+| RCF-T019 | PASS | `git diff --check`, 40/40 clean CTest, direct/relocated/bootloader clean builds, and all three ELF gates passed. |
+| RCF-T020 | PASS | Unique NUCLEO-F446RE direct flash/verify, read-only UART, zero-output inspection, and safe 25/25 internal-loopback suite passed. |
+| RCF-T021–RCF-T023 | HIL REQUIRED | Fitted F-RAM, corrupt-media fixture, and custom two-channel analog hardware are unavailable. No PASS claim is made. |
+
+Detailed commands and raw target output are recorded in
+`docs/test-results/runtime-configuration-2026-07-18.md` and its evidence file.
