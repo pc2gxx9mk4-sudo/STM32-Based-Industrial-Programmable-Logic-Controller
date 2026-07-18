@@ -177,8 +177,9 @@ update coordinator is software-complete and target-verified on
 wire transport is software-complete and target-verified on
 `feature/can-update-transport` and merged with `--no-ff` into
 `integration/io-platform` at `2353ec5`. The host bundle/downloader is
-software-complete and verified on `feature/can-update-client`; integration is
-pending. Cryptographic descriptor generation/verification, anti-rollback,
+software-complete and verified on `feature/can-update-client`, then merged
+with `--no-ff` into `integration/io-platform` at `045d56f`. Cryptographic
+descriptor generation/verification, anti-rollback,
 boot selection, confirmation, and rollback remain.
 
 - Flash/RAM budget

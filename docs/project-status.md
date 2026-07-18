@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `feature/can-update-client` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/can-update-client` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `7afb7ca docs: record CAN update transport integration` |
-| Current milestone | CAN update host client verified; integration pending |
+| Integration tip | `045d56f merge: integrate CAN update host client` |
+| Current milestone | Host update client integrated; signed-image verification is next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -47,6 +47,10 @@ feature. External transfer remains HIL REQUIRED. Details are in
 
 No CubeMX change was needed. Cryptographic descriptor generation/verification,
 anti-rollback, boot metadata, and bootloader/recovery remain separate modules.
+
+The preserved feature history was merged with `--no-ff` into
+`integration/io-platform` at `045d56f`. The merged tree passed all 27 CTest
+executables and required no target rebuild work. `main` remains unchanged.
 
 ## Cost Target
 
