@@ -5,11 +5,11 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `feature/signed-image-verification` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/signed-image-verification` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `bf93a27 docs: record CAN update client integration` |
+| Integration tip | `0dfe753 merge: integrate signed image verification` |
 | Current milestone | Signed-image verification complete; boot metadata and rollback policy next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
@@ -51,7 +51,10 @@ REQUIRED. Details are in
 
 No CubeMX change was required. Authentication does not imply bootability;
 anti-rollback, persistent boot metadata, confirmation, rollback, and the
-bootloader remain separate modules. `main` remains unchanged.
+bootloader remain separate modules. The preserved feature history was merged
+with `--no-ff` into `integration/io-platform` at `0dfe753`; the merged tree
+passed 29/29 CTest executables and rebuilt warning-free with identical section
+usage. `main` remains unchanged.
 
 ## CAN Update Host Client
 

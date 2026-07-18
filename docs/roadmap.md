@@ -183,9 +183,11 @@ generation and cooperative target verification are complete on
 `feature/signed-image-verification`: SHA-256, Ed25519, exact canonical bytes,
 fail-closed trust configuration, staged-storage read exclusion, host signing,
 clean build, host regression, flash/verify, and read-only UART validation all
-passed. The feature is ready for no-fast-forward integration. Instrumented
-crypto and fitted-NOR testing remain HIL REQUIRED. Anti-rollback, boot
-selection, confirmation, and rollback remain.
+passed. The preserved feature history was merged with `--no-ff` into
+`integration/io-platform` at `0dfe753`; the merged tree passed 29/29 CTest
+executables and rebuilt warning-free. Instrumented crypto and fitted-NOR
+testing remain HIL REQUIRED. Anti-rollback, boot selection, confirmation, and
+rollback remain.
 
 - Flash/RAM budget
 - Signed image format
