@@ -32,7 +32,8 @@ critical fault-transition path.
 ## Out of Scope
 
 - Applying configuration values to runtime modules.
-- Persistent operating/run counters in `0x0400-0x0FFF`.
+- Persistent operating counters in `0x0400-0x07FF` and reserved
+  reset/storage-health metadata in `0x0800-0x0EFF`.
 - SPI NOR, staged firmware, bootloader, or recovery images.
 - Absolute wall-clock timestamps or RTC integration.
 - Automatic CAN or Modbus replay of historical records after boot.

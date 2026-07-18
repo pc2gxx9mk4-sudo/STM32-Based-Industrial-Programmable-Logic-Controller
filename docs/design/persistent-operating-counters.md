@@ -3,9 +3,11 @@
 ## Architecture Position and Ownership
 
 `PersistentOperatingCounters` is an application-layer observer and F-RAM
-format owner. It receives already interpreted reset cause, state, and tick
-values; it does not own RCC flags, the system state machine, SPI2, GPIO, or
-output control.
+format owner. `PersistentStorageScheduler` is the small main-loop arbitration
+layer that always performs counter observation, then grants persistence work
+to the fault journal before the counters. The counter module receives already
+interpreted reset cause, state, and tick values; it does not own RCC flags, the
+system state machine, SPI2, GPIO, or output control.
 
 ```text
 ResetDiagnostics + SystemStateMachine + HAL_GetTick
@@ -20,7 +22,7 @@ ResetDiagnostics + SystemStateMachine + HAL_GetTick
                  StorageSpiBus / SPI2
 ```
 
-The main loop calls the module only after safe outputs have been enforced.
+The main loop calls the scheduler only after safe outputs have been enforced.
 Pending fault-journal work has priority, limiting persistence scheduling to one
 high-level F-RAM operation per loop.
 
@@ -33,10 +35,12 @@ bool PersistentOperatingCounters_Init(
     uint32_t now_ms
 );
 
-void PersistentOperatingCounters_Process(
+void PersistentOperatingCounters_Observe(
     SystemState current_state,
     uint32_t now_ms
 );
+
+void PersistentOperatingCounters_Process(uint32_t now_ms);
 
 bool PersistentOperatingCounters_HasPendingWork(void);
 
@@ -46,8 +50,9 @@ bool PersistentOperatingCounters_GetSnapshot(
 ```
 
 `Init()` performs only reads, reconstructs state, applies the current boot in
-RAM, and marks a boot checkpoint pending. `Process()` observes state and
-advances at most one write phase. `GetSnapshot()` copies RAM only.
+RAM, and marks a boot checkpoint pending. `Observe()` updates only RAM and
+pending flags. `Process()` advances at most one write phase. `GetSnapshot()`
+copies RAM only.
 
 ## Frozen Media Format
 
@@ -179,10 +184,12 @@ Normal loop:
 safety / measurements / communications / commands
 OutputControl_Process
 PwmControl_Process
-if fault-journal work pending:
-    PersistentFaultHistory_Process
-else:
-    PersistentOperatingCounters_Process
+PersistentStorageScheduler_Process
+    PersistentOperatingCounters_Observe
+    if fault-journal work pending:
+        PersistentFaultHistory_Process
+    else if counter work pending:
+        PersistentOperatingCounters_Process
 status indication
 watchdog refresh
 ```
