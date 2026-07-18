@@ -489,6 +489,33 @@ add_test(
     COMMAND firmware_update_coordinator_host_test
 )
 
+add_executable(can_update_transport_host_test
+    can_update_transport_host_test.c
+    ${FIRMWARE_ROOT}/app/src/can_update_transport.c
+)
+
+target_include_directories(can_update_transport_host_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fakes
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(can_update_transport_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(can_update_transport_host_test PRIVATE
+    CAN_UPDATE_COUNTER_MAX=100U
+)
+
+add_test(
+    NAME can_update_transport_host_test
+    COMMAND can_update_transport_host_test
+)
+
 add_executable(fault_history_host_test
     fault_history_host_test.c
     ${FIRMWARE_ROOT}/app/src/fault_history.c
