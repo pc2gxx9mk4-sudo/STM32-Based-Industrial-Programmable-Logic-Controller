@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/firmware-update-transport` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/staged-image-storage` |
+| Completed feature branch | `feature/firmware-update-transport` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration tip | `bea0503 merge: integrate staged image storage` |
-| Current milestone | Staged-image storage integrated; firmware update transport is next |
+| Current milestone | Update coordinator verified; integration pending |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -27,6 +27,37 @@ enclosure, cables, development tools, and test equipment. Reliability,
 galvanic isolation, field protection, reset-safe outputs, and procurement from
 authorized distributors are design gates and shall not be removed merely to
 meet the target. Cost exceptions require an explicit trade-off review.
+
+## Firmware Update Coordinator
+
+The feature adds the transport-independent policy layer between future
+CAN/UART download framing and `StagedImageStorage`. It owns one authorized
+client/token session, a 1–60 s configurable inactivity timeout, keepalive,
+sequential writes, explicit abort, authorization-loss handling, and the
+one-way finalize boundary. It never accesses SPI/NOR or advances storage;
+`PersistentStorageScheduler` retains that ownership after safe outputs run.
+
+The session token is explicitly coordination state, not authentication. The
+coordinator does not claim that a structurally committed candidate is signed,
+bootable, or rollback-approved. Normal CAN 1.0 and the bootloader-reserved
+`0x600–0x67F` range are unchanged.
+
+All 25 host executables passed. The focused test passed 2,343 assertions,
+including authorization loss, exclusive ownership, tick wrap, token wrap,
+abort, finalize immunity to later timeout, failure mapping, and saturation.
+The warning-free target build uses 110,316 bytes Flash and 9,952 bytes RAM.
+
+The uniquely identified STM32F446RE was programmed and verified. With no NOR
+or approved service input, UART reported `authorized=NO`, no active session,
+and zero open/write/finalize/abort requests. A real analog-measurement fault
+was preserved, PWM/digital outputs remained zero, and raw CAN loopback passed
+in 1 ms. Details are in
+`docs/test-results/firmware-update-coordinator-2026-07-18.md`.
+
+No CubeMX change was made. The future service/boot input requires a separate
+pin-allocation and CubeMX step performed by the user. Wire transport,
+cryptographic verification, boot selection, confirmation, and rollback remain
+separate modules.
 
 ## Staged Image Storage
 

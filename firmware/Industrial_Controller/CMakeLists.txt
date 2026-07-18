@@ -62,6 +62,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/persistent_operating_counters.c
     app/src/persistent_storage_scheduler.c
     app/src/staged_image_storage.c
+    app/src/firmware_update_coordinator.c
 
     app/src/can_control_lease.c
     app/src/can_loopback_diagnostic.c

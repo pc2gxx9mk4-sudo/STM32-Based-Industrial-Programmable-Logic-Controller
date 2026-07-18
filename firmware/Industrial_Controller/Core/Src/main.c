@@ -40,6 +40,7 @@
 #include "command_handler.h"
 #include "fault_history.h"
 #include "fault_manager.h"
+#include "firmware_update_coordinator.h"
 #include "fram_device.h"
 #include "modbus_application.h"
 #include "nor_flash_device.h"
@@ -91,6 +92,19 @@ void SystemClock_Config(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
+/**
+ * @brief Denies firmware modification until a reviewed service input exists.
+ *
+ * The current NUCLEO profile has no approved physical maintenance input.
+ * A future CubeMX-generated hardware profile shall replace this adapter only
+ * after its pin allocation and safe-state policy pass review.
+ */
+static bool Main_FirmwareUpdateIsAuthorized(void *context)
+{
+  (void)context;
+  return false;
+}
+
 /* USER CODE END 0 */
 
 /**
@@ -116,11 +130,19 @@ int main(void)
   bool fram_device_ready = false;
   bool nor_flash_ready = false;
   bool staged_image_storage_ready = false;
+  bool firmware_update_coordinator_initialized = false;
   bool persistent_configuration_ready;
   bool persistent_fault_history_ready;
   bool persistent_operating_counters_ready;
   FramDeviceBus fram_bus = {0};
   NorFlashDeviceBus nor_bus = {0};
+  const FirmwareUpdateCoordinatorConfiguration
+      firmware_update_configuration =
+  {
+    .authorization_function = Main_FirmwareUpdateIsAuthorized,
+    .authorization_context = NULL,
+    .inactivity_timeout_ms = FIRMWARE_UPDATE_DEFAULT_TIMEOUT_MS
+  };
   const CanServiceConfiguration can_service_configuration =
   {
     .normal_mode_standard_id =
@@ -302,6 +324,11 @@ int main(void)
   staged_image_storage_ready =
       StagedImageStorage_Init();
 
+  firmware_update_coordinator_initialized =
+      FirmwareUpdateCoordinator_Init(
+          &firmware_update_configuration
+      );
+
   if (storage_spi_ready)
   {
     (void)UartConsole_Write(
@@ -323,11 +350,26 @@ int main(void)
         "writes=MAINTENANCE_ONLY diagnostic=e\r\n"
     );
   }
+
   else
   {
     (void)UartConsole_Write(
         "STAGED_IMAGE: NOT READY valid_slots=0 "
         "modifying_commands=0 diagnostic=e\r\n"
+    );
+  }
+
+  if (firmware_update_coordinator_initialized)
+  {
+    (void)UartConsole_Write(
+        "FIRMWARE_UPDATE: LOCKED authorization=SERVICE_INPUT_REQUIRED "
+        "transport=DISABLED diagnostic=e\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "FIRMWARE_UPDATE: INIT FAILED\r\n"
     );
   }
 
@@ -622,6 +664,9 @@ int main(void)
      * counter checkpoint.
      */
     const uint32_t persistence_tick_ms = HAL_GetTick();
+    FirmwareUpdateCoordinator_Process(
+        persistence_tick_ms
+    );
     PersistentStorageScheduler_Process(
         SystemStateMachine_GetState(),
         persistence_tick_ms
