@@ -14,8 +14,11 @@
 #include "digital_output_bank.h"
 #include "fault_history.h"
 #include "fault_manager.h"
+#include "modbus_application.h"
+#include "modbus_rtu_server.h"
 #include "output_control.h"
 #include "pwm_control.h"
+#include "rs485_service.h"
 #include "system_state_machine.h"
 #include "tim.h"
 #include "uart_console.h"
@@ -141,6 +144,7 @@ static void CommandHandler_PrintHelp(void)
         "g=CAN protocol integration test, "
         "a=analog measurement, "
         "t=CAN telemetry status, "
+        "m=RS-485/Modbus status, "
         "i=digital inputs, "
         "o=digital outputs\r\n"
         "n=select next PWM channel, "
@@ -148,6 +152,118 @@ static void CommandHandler_PrintHelp(void)
         "u0..u100+Enter=arbitrary PWM duty, "
         "v=PWM status\r\n"
     );
+}
+
+/**
+ * @brief Prints read-only RS-485 and Modbus diagnostics.
+ */
+static void CommandHandler_PrintModbusStatus(void)
+{
+    Rs485ServiceDiagnostics service_diagnostics;
+    ModbusRtuServerSnapshot server_snapshot;
+    char output_line[320];
+    int output_length;
+
+    if (!Rs485Service_GetDiagnostics(
+            &service_diagnostics) ||
+        !ModbusRtuServer_GetSnapshot(
+            &server_snapshot))
+    {
+        (void)UartConsole_Write(
+            "MODBUS: SNAPSHOT UNAVAILABLE\r\n"
+        );
+        return;
+    }
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "MODBUS: app=%s server=%s service=%s state=%s "
+        "direction=%s rx_depth=%u tx_length=%u "
+        "profile=38400-8E1 access=READ_ONLY\r\n",
+        ModbusApplication_IsInitialized() ? "READY" : "NOT_READY",
+        server_snapshot.ready ? "READY" : "NOT_READY",
+        service_diagnostics.ready ? "READY" : "NOT_READY",
+        Rs485Service_StateToString(service_diagnostics.state),
+        service_diagnostics.direction_asserted ? "TX" : "RX_SAFE",
+        (unsigned int)service_diagnostics.receive_depth,
+        (unsigned int)service_diagnostics.transmit_length
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "MODBUS: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "RS485_COUNTERS: rx=%lu delivered=%lu overflow=%lu "
+        "rx_arm_fail=%lu invalid_tx=%lu busy_tx=%lu "
+        "tx_start_fail=%lu tx_complete=%lu uart_error=%lu "
+        "safe_recovery=%lu\r\n",
+        (unsigned long)service_diagnostics.received_byte_count,
+        (unsigned long)service_diagnostics.delivered_byte_count,
+        (unsigned long)service_diagnostics.receive_overflow_count,
+        (unsigned long)service_diagnostics.receive_arm_failure_count,
+        (unsigned long)service_diagnostics.invalid_transmit_request_count,
+        (unsigned long)service_diagnostics.busy_transmit_request_count,
+        (unsigned long)service_diagnostics.transmit_start_failure_count,
+        (unsigned long)service_diagnostics.successful_transmit_count,
+        (unsigned long)service_diagnostics.uart_error_count,
+        (unsigned long)service_diagnostics.direction_safe_recovery_count
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "MODBUS: COUNTER FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "MODBUS_COUNTERS: bytes=%lu frames=%lu addressed=%lu "
+        "foreign=%lu broadcast=%lu crc=%lu length=%lu value=%lu "
+        "gap=%lu overflow=%lu busy=%lu exceptions=%lu "
+        "responses=%lu map_fail=%lu\r\n",
+        (unsigned long)server_snapshot.received_byte_count,
+        (unsigned long)server_snapshot.completed_frame_count,
+        (unsigned long)server_snapshot.addressed_frame_count,
+        (unsigned long)server_snapshot.foreign_frame_count,
+        (unsigned long)server_snapshot.broadcast_frame_count,
+        (unsigned long)server_snapshot.crc_error_count,
+        (unsigned long)server_snapshot.length_error_count,
+        (unsigned long)server_snapshot.invalid_value_count,
+        (unsigned long)server_snapshot.gap_error_count,
+        (unsigned long)server_snapshot.overflow_count,
+        (unsigned long)server_snapshot.busy_drop_count,
+        (unsigned long)server_snapshot.exception_response_count,
+        (unsigned long)server_snapshot.response_count,
+        (unsigned long)server_snapshot.register_failure_count
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "MODBUS: CORE FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
 }
 
 /**
@@ -1502,6 +1618,11 @@ void CommandHandler_Process(void)
         case 't':
         case 'T':
             CommandHandler_PrintCanTelemetry();
+            break;
+
+        case 'm':
+        case 'M':
+            CommandHandler_PrintModbusStatus();
             break;
 
         case 'i':

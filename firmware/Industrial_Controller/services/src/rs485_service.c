@@ -476,3 +476,27 @@ const char *Rs485Service_StateToString(Rs485ServiceState state)
             return "UNKNOWN";
     }
 }
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *uart)
+{
+    if (uart == &huart3)
+    {
+        Rs485Service_HandleReceiveComplete();
+    }
+}
+
+void HAL_UART_TxCpltCallback(UART_HandleTypeDef *uart)
+{
+    if (uart == &huart3)
+    {
+        Rs485Service_HandleTransmitComplete();
+    }
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *uart)
+{
+    if (uart == &huart3)
+    {
+        Rs485Service_HandleUartError();
+    }
+}
