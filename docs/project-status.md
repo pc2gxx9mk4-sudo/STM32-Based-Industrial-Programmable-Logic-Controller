@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/persistent-fault-history` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/analog-input-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration tip | `9e7ebcf merge: integrate F-RAM persistent configuration` |
-| Current milestone | F-RAM foundation integrated; persistent fault history is next |
+| Current milestone | Persistent fault history software complete; physical HIL open |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -165,6 +165,33 @@ The external CAN feature was merged with `--no-ff` into
 `integration/io-platform` at `bd5ca1f`. The preserved
 `feature/external-can-interface` branch records the verified feature history.
 `main` remains unchanged.
+
+## Persistent Fault History Module
+
+The active feature preserves the existing 16-record per-boot RAM history and
+adds a deferred 896-record F-RAM circular journal in `0x1000-0x7FFF`. Accepted
+fault transitions perform only the existing tick/RAM work plus a fixed queue
+copy; SPI phases run later, after digital and PWM output processing. The
+version-1 32-byte record uses explicit mappings, little-endian fields, CRC32,
+and a marker-last five-phase append state machine.
+
+All 20 host executables passed 37,386 assertions. The journal tests include
+30,000+ assertions across the complete 28 KiB scan, corrupt fixed/semantic/CRC
+fields, sequence and half-range conflicts, slot and identifier wrap, queue
+overflow, every append phase, ambiguous final reads, and every byte prefix of
+body/commit power interruption. The warning-free clean build uses 91,404
+bytes Flash and 6,720 bytes RAM.
+
+OpenOCD identified device ID `0x10006421`, programmed, and verified the target.
+With no F-RAM fitted, boot performed no journal read/write and UART `j` reported
+not ready. A later real analog-undervoltage transition produced RAM history
+record `#1`; the unavailable persistence counter incremented while digital and
+PWM outputs stayed zero. Raw CAN loopback passed in 1 ms. The full safe CAN
+protocol suite correctly remained blocked by the real fault.
+
+Physical F-RAM scan, append waveform, power-cut, retention, wrap, and final-PCB
+signal/power evidence remain HIL REQUIRED. Detailed evidence is in
+`docs/test-results/persistent-fault-history-2026-07-17.md`.
 
 The module freezes:
 

@@ -58,6 +58,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/modbus_register_map.c
     app/src/modbus_application.c
     app/src/persistent_configuration.c
+    app/src/persistent_fault_history.c
 
     app/src/can_control_lease.c
     app/src/can_loopback_diagnostic.c
