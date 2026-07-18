@@ -226,6 +226,11 @@ bootloader protocol.
 The application firmware shall not process bootloader identifiers as normal
 control commands.
 
+Application-side candidate staging uses a separate, maintenance-authorized
+protocol on node-specific IDs `0x300`, `0x320`, and `0x340`. Its layouts are
+defined in `docs/protocols/can-firmware-update.md`. It does not add opcodes to
+this control protocol and does not consume the bootloader-reserved range.
+
 8. Protocol Version Encoding
 
 Byte 0 of every application frame contains the protocol version.
