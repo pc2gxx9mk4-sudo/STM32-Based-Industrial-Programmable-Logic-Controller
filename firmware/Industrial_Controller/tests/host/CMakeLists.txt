@@ -737,3 +737,164 @@ add_test(
     NAME boot_metadata_store_counter_host_test
     COMMAND boot_metadata_store_counter_host_test
 )
+
+add_executable(application_trial_monitor_host_test
+    application_trial_monitor_host_test.c
+    ${FIRMWARE_ROOT}/app/src/application_trial_monitor.c
+    ${FIRMWARE_ROOT}/app/src/boot_policy.c
+)
+
+target_include_directories(application_trial_monitor_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(application_trial_monitor_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME application_trial_monitor_host_test
+    COMMAND application_trial_monitor_host_test
+)
+
+add_executable(internal_flash_programmer_host_test
+    internal_flash_programmer_host_test.c
+    ${FIRMWARE_ROOT}/app/src/internal_flash_programmer.c
+    ${FIRMWARE_ROOT}/app/src/boot_jump.c
+)
+
+target_include_directories(internal_flash_programmer_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(internal_flash_programmer_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME internal_flash_programmer_host_test
+    COMMAND internal_flash_programmer_host_test
+)
+
+add_executable(boot_image_authenticator_host_test
+    boot_image_authenticator_host_test.c
+    ${FIRMWARE_ROOT}/app/src/boot_image_authenticator.c
+    ${FIRMWARE_ROOT}/app/src/boot_policy.c
+    ${FIRMWARE_ROOT}/security/src/sha256.c
+    ${FIRMWARE_ROOT}/security/third_party/monocypher-4.0.3/monocypher.c
+    ${FIRMWARE_ROOT}/security/third_party/monocypher-4.0.3/monocypher-ed25519.c
+)
+
+target_include_directories(boot_image_authenticator_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+    ${FIRMWARE_ROOT}/security/include
+    ${FIRMWARE_ROOT}/security/third_party/monocypher-4.0.3
+)
+
+target_compile_options(boot_image_authenticator_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME boot_image_authenticator_host_test
+    COMMAND boot_image_authenticator_host_test
+)
+
+add_executable(recovery_image_storage_host_test
+    recovery_image_storage_host_test.c
+    ${FIRMWARE_ROOT}/app/src/recovery_image_storage.c
+    ${FIRMWARE_ROOT}/app/src/boot_policy.c
+    ${FIRMWARE_ROOT}/security/src/sha256.c
+)
+
+target_include_directories(recovery_image_storage_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+    ${FIRMWARE_ROOT}/security/include
+)
+
+target_compile_options(recovery_image_storage_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME recovery_image_storage_host_test
+    COMMAND recovery_image_storage_host_test
+)
+
+add_executable(bootloader_executor_host_test
+    bootloader_executor_host_test.c
+    ${FIRMWARE_ROOT}/app/src/bootloader_executor.c
+    ${FIRMWARE_ROOT}/app/src/boot_jump.c
+    ${FIRMWARE_ROOT}/app/src/boot_policy.c
+)
+
+target_include_directories(bootloader_executor_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(bootloader_executor_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME bootloader_executor_host_test
+    COMMAND bootloader_executor_host_test
+)
+
+add_executable(boot_recovery_counter_host_test
+    boot_recovery_counter_host_test.c
+    ${FIRMWARE_ROOT}/app/src/application_trial_monitor.c
+    ${FIRMWARE_ROOT}/app/src/boot_image_authenticator.c
+    ${FIRMWARE_ROOT}/app/src/bootloader_executor.c
+    ${FIRMWARE_ROOT}/app/src/boot_jump.c
+    ${FIRMWARE_ROOT}/app/src/internal_flash_programmer.c
+    ${FIRMWARE_ROOT}/app/src/recovery_image_storage.c
+    ${FIRMWARE_ROOT}/app/src/boot_policy.c
+    ${FIRMWARE_ROOT}/security/src/sha256.c
+    ${FIRMWARE_ROOT}/security/third_party/monocypher-4.0.3/monocypher.c
+    ${FIRMWARE_ROOT}/security/third_party/monocypher-4.0.3/monocypher-ed25519.c
+)
+
+target_include_directories(boot_recovery_counter_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+    ${FIRMWARE_ROOT}/security/include
+    ${FIRMWARE_ROOT}/security/third_party/monocypher-4.0.3
+)
+
+target_compile_options(boot_recovery_counter_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(boot_recovery_counter_host_test PRIVATE
+    APPLICATION_TRIAL_MONITOR_COUNTER_MAX=2U
+    BOOT_IMAGE_AUTHENTICATOR_COUNTER_MAX=2U
+    BOOTLOADER_EXECUTOR_COUNTER_MAX=2U
+    INTERNAL_FLASH_PROGRAMMER_COUNTER_MAX=2U
+    RECOVERY_IMAGE_STORAGE_COUNTER_MAX=2U
+)
+
+add_test(
+    NAME boot_recovery_counter_host_test
+    COMMAND boot_recovery_counter_host_test
+)
