@@ -1030,6 +1030,12 @@ void PersistentFaultHistory_Process(void)
     }
 }
 
+bool PersistentFaultHistory_HasPendingWork(void)
+{
+    return journal_snapshot.ready &&
+           ((queue_count > 0U) || journal_snapshot.append_active);
+}
+
 bool PersistentFaultHistory_GetSnapshot(
     PersistentFaultHistorySnapshot *snapshot
 )

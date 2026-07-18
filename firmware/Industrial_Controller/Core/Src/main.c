@@ -45,6 +45,8 @@
 #include "output_control.h"
 #include "persistent_configuration.h"
 #include "persistent_fault_history.h"
+#include "persistent_operating_counters.h"
+#include "persistent_storage_scheduler.h"
 #include "pwm_control.h"
 #include "reset_diagnostics.h"
 #include "safety_input.h"
@@ -112,6 +114,7 @@ int main(void)
   bool fram_device_ready = false;
   bool persistent_configuration_ready;
   bool persistent_fault_history_ready;
+  bool persistent_operating_counters_ready;
   FramDeviceBus fram_bus = {0};
   const CanServiceConfiguration can_service_configuration =
   {
@@ -278,6 +281,13 @@ int main(void)
   persistent_fault_history_ready =
       PersistentFaultHistory_Init();
 
+  persistent_operating_counters_ready =
+      PersistentOperatingCounters_Init(
+          ResetDiagnostics_GetCause(),
+          SystemStateMachine_GetState(),
+          HAL_GetTick()
+      );
+
   if (storage_spi_ready)
   {
     (void)UartConsole_Write(
@@ -307,13 +317,24 @@ int main(void)
     );
 
     (void)UartConsole_Write(
-        persistent_fault_history_ready ? "READY\r\n" : "NOT_READY\r\n"
+        persistent_fault_history_ready ? "READY" : "NOT_READY"
+    );
+
+    (void)UartConsole_Write(
+        " operating_counters="
+    );
+
+    (void)UartConsole_Write(
+        persistent_operating_counters_ready ?
+            "READY\r\n" :
+            "NOT_READY\r\n"
     );
   }
   else
   {
     (void)UartConsole_Write(
         "FRAM: NOT READY configuration=DISABLED fault_journal=DISABLED "
+        "operating_counters=RAM_ONLY "
         "diagnostic=e\r\n"
     );
   }
@@ -551,10 +572,15 @@ int main(void)
     PwmControl_Process();
 
     /*
-     * Persist at most one fault-journal phase only after outputs have been
-     * enforced for this loop iteration.
+     * Observe counters in RAM every loop, then grant at most one high-level
+     * F-RAM operation after outputs have been enforced. Fault events have
+     * persistence priority over coalesced operating-counter checkpoints.
      */
-    PersistentFaultHistory_Process();
+    const uint32_t persistence_tick_ms = HAL_GetTick();
+    PersistentStorageScheduler_Process(
+        SystemStateMachine_GetState(),
+        persistence_tick_ms
+    );
 
     /*
      * Update status indication and refresh the watchdog after one complete

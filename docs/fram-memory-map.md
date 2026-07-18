@@ -2,7 +2,7 @@
 
 ## Status
 
-Status: CONFIGURATION AND FAULT-JOURNAL FORMAT VERSION 1 FROZEN
+Status: CONFIGURATION, OPERATING-COUNTER, AND FAULT-JOURNAL FORMAT VERSION 1 FROZEN
 
 Device: Infineon `CY15B256Q-SXE`
 
@@ -18,7 +18,7 @@ F-RAM byte offsets, not MCU addresses.
 | `0x0000` | `0x00FF` | 256 B | Configuration slot A | Implemented in this feature |
 | `0x0100` | `0x01FF` | 256 B | Configuration slot B | Implemented in this feature |
 | `0x0200` | `0x03FF` | 512 B | Configuration format expansion | Reserved |
-| `0x0400` | `0x07FF` | 1 KiB | Persistent counters/journal | Reserved |
+| `0x0400` | `0x07FF` | 1 KiB | Persistent operating counters | Format v1 frozen for implementation |
 | `0x0800` | `0x0EFF` | 1.75 KiB | Reset/storage health metadata | Reserved |
 | `0x0F00` | `0x0FFF` | 256 B | Destructive storage HIL scratch | Reserved for HIL only |
 | `0x1000` | `0x7FFF` | 28 KiB | Persistent fault-history journal | Format v1 frozen for implementation |
@@ -87,6 +87,41 @@ Changing any offset, size, magic, CRC coverage, commit value, ordering rule, or
 meaning of an implemented range requires a reviewed media-format migration.
 Changing application payload fields requires a new nonzero schema version.
 Firmware version and CAN protocol version do not encode this media format.
+
+## Persistent Operating Counter Format
+
+The operating-counter area contains eight circular slots of 128 bytes. Slot
+zero begins at `0x0400`; slot `n` begins at `0x0400 + (n * 128)`. Slot seven
+ends at `0x07FF`.
+
+| Offset | Size | Field | Encoding / required value |
+|---:|---:|---|---|
+| `0x00` | 4 | magic | `0x544E4349` (`49 43 4E 54`, `ICNT`) |
+| `0x04` | 2 | media format version | `0x0001` |
+| `0x06` | 2 | record length | `0x0080` (128 bytes) |
+| `0x08` | 4 | generation | unsigned modulo-32-bit serial number |
+| `0x0C` | 4 | boot count | saturating |
+| `0x10` | 8 | accumulated RUN time | milliseconds, saturating |
+| `0x18` | 4 | RUN entry count | saturating |
+| `0x1C` | 4 | RUN exit count | saturating |
+| `0x20` | 4 | interrupted RUN count | saturating |
+| `0x24` | 4 | unknown reset count | saturating |
+| `0x28` | 4 | power/brownout reset count | saturating |
+| `0x2C` | 4 | pin reset count | saturating |
+| `0x30` | 4 | software reset count | saturating |
+| `0x34` | 4 | independent-watchdog reset count | saturating |
+| `0x38` | 4 | multiple reset count | saturating |
+| `0x3C` | 1 | last reset cause | explicit format-v1 code 0-5 |
+| `0x3D` | 1 | RUNNING at commit | 0 or 1 |
+| `0x3E` | 2 | reserved | zero |
+| `0x40` | 56 | expansion | zero |
+| `0x78` | 4 | record CRC32 | CRC-32/ISO-HDLC over offsets `0x00-0x77` |
+| `0x7C` | 4 | commit marker | `0xA75BC43D` only after body verification |
+
+The same unsigned half-range generation rule used by configuration applies.
+Equal generations must have byte-identical record bodies; otherwise recovery
+is a conflict. Writers rotate to the slot after the newest valid record,
+invalidate the target marker, write and verify the body, and commit last.
 
 ## Persistent Fault Journal Format
 

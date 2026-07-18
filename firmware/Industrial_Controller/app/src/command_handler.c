@@ -20,6 +20,7 @@
 #include "output_control.h"
 #include "persistent_configuration.h"
 #include "persistent_fault_history.h"
+#include "persistent_operating_counters.h"
 #include "pwm_control.h"
 #include "rs485_service.h"
 #include "storage_spi_bus.h"
@@ -96,6 +97,49 @@ static uint16_t pwm_value_accumulator = 0U;
 static PwmControlChannel selected_pwm_channel = 0U;
 
 /**
+ * @brief Formats an unsigned 64-bit value without long-long printf support.
+ */
+static bool CommandHandler_FormatU64(
+    uint64_t value,
+    char *output,
+    size_t output_capacity
+)
+{
+    char reverse_digits[20];
+    size_t digit_count = 0U;
+
+    if ((output == NULL) || (output_capacity == 0U))
+    {
+        return false;
+    }
+
+    do
+    {
+        reverse_digits[digit_count] =
+            (char)('0' + (char)(value % 10ULL));
+        digit_count++;
+        value /= 10ULL;
+    }
+    while ((value != 0U) &&
+           (digit_count < sizeof(reverse_digits)));
+
+    if ((value != 0U) ||
+        ((digit_count + 1U) > output_capacity))
+    {
+        output[0] = '\0';
+        return false;
+    }
+
+    for (size_t index = 0U; index < digit_count; index++)
+    {
+        output[index] = reverse_digits[digit_count - index - 1U];
+    }
+
+    output[digit_count] = '\0';
+    return true;
+}
+
+/**
  * @brief Prints the controller's current operating state.
  */
 static void CommandHandler_PrintState(void)
@@ -143,6 +187,7 @@ static void CommandHandler_PrintHelp(void)
         "?=help\r\n"
         "h=history, "
         "j=persistent fault journal, "
+        "q=operating counters, "
         "x=clear history, "
         "w=watchdog reset, "
         "k=CAN raw loopback test, "
@@ -705,6 +750,141 @@ static void CommandHandler_PrintPersistentFaultHistory(void)
     {
         (void)UartConsole_Write(
             "FAULT_JOURNAL_NEWEST: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+}
+
+/**
+ * @brief Prints cached persistent operating counters without media access.
+ */
+static void CommandHandler_PrintPersistentOperatingCounters(void)
+{
+    PersistentOperatingCountersSnapshot snapshot;
+    char output_line[480];
+    char run_time_text[21];
+    int output_length;
+
+    if (!PersistentOperatingCounters_GetSnapshot(&snapshot))
+    {
+        (void)UartConsole_Write(
+            "OPERATING_COUNTERS: SNAPSHOT UNAVAILABLE\r\n"
+        );
+        return;
+    }
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "OPERATING_COUNTERS: initialized=%s ready=%s conflict=%u "
+        "disabled=%u phase=%s pending=%u active=%u retry=%u "
+        "records=%u newest_slot=%u generation=%lu next_slot=%u "
+        "next_generation=%lu\r\n",
+        snapshot.initialized ? "YES" : "NO",
+        snapshot.ready ? "YES" : "NO",
+        snapshot.recovery_conflict ? 1U : 0U,
+        snapshot.writes_disabled ? 1U : 0U,
+        PersistentOperatingCounters_PhaseToString(snapshot.phase),
+        snapshot.checkpoint_pending ? 1U : 0U,
+        snapshot.write_active ? 1U : 0U,
+        snapshot.retry_waiting ? 1U : 0U,
+        (unsigned int)snapshot.valid_record_count,
+        (unsigned int)snapshot.newest_slot_index,
+        (unsigned long)snapshot.newest_generation,
+        (unsigned int)snapshot.next_slot_index,
+        (unsigned long)snapshot.next_generation
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "OPERATING_COUNTERS: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    if (!CommandHandler_FormatU64(
+            snapshot.total_run_time_ms,
+            run_time_text,
+            sizeof(run_time_text)))
+    {
+        (void)UartConsole_Write(
+            "OPERATING_COUNTER_VALUES: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "OPERATING_COUNTER_VALUES: boots=%lu last_reset=%s "
+        "run_ms=%s run_entries=%lu run_exits=%lu interrupted=%lu "
+        "running=%u committed_running=%u resets_unknown=%lu "
+        "resets_power=%lu resets_pin=%lu resets_software=%lu "
+        "resets_iwdg=%lu resets_multiple=%lu\r\n",
+        (unsigned long)snapshot.boot_count,
+        ResetDiagnostics_CauseToString(snapshot.last_reset_cause),
+        run_time_text,
+        (unsigned long)snapshot.run_entry_count,
+        (unsigned long)snapshot.run_exit_count,
+        (unsigned long)snapshot.interrupted_run_count,
+        snapshot.running ? 1U : 0U,
+        snapshot.newest_record_running ? 1U : 0U,
+        (unsigned long)snapshot.reset_cause_counts[RESET_CAUSE_UNKNOWN],
+        (unsigned long)snapshot.reset_cause_counts[
+            RESET_CAUSE_POWER_ON_OR_BROWNOUT],
+        (unsigned long)snapshot.reset_cause_counts[RESET_CAUSE_PIN],
+        (unsigned long)snapshot.reset_cause_counts[RESET_CAUSE_SOFTWARE],
+        (unsigned long)snapshot.reset_cause_counts[
+            RESET_CAUSE_INDEPENDENT_WATCHDOG],
+        (unsigned long)snapshot.reset_cause_counts[RESET_CAUSE_MULTIPLE]
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "OPERATING_COUNTER_VALUES: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "OPERATING_COUNTER_DIAGNOSTICS: scan=%lu valid=%lu "
+        "empty=%lu format=%lu crc=%lu recovery_io=%lu "
+        "requests=%lu coalesced=%lu writes=%lu/%lu failed=%lu "
+        "write_io=%lu verify=%lu retries=%lu consecutive=%u\r\n",
+        (unsigned long)snapshot.scan_reads,
+        (unsigned long)snapshot.scanned_valid_records,
+        (unsigned long)snapshot.scanned_uncommitted_records,
+        (unsigned long)snapshot.scan_format_failures,
+        (unsigned long)snapshot.scan_crc_failures,
+        (unsigned long)snapshot.recovery_io_failures,
+        (unsigned long)snapshot.checkpoint_requests,
+        (unsigned long)snapshot.coalesced_checkpoint_requests,
+        (unsigned long)snapshot.successful_writes,
+        (unsigned long)snapshot.write_attempts,
+        (unsigned long)snapshot.failed_writes,
+        (unsigned long)snapshot.write_io_failures,
+        (unsigned long)snapshot.verification_failures,
+        (unsigned long)snapshot.retry_count,
+        (unsigned int)snapshot.consecutive_write_failures
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "OPERATING_COUNTER_DIAGNOSTICS: FORMAT ERROR\r\n"
         );
         return;
     }
@@ -1853,6 +2033,11 @@ void CommandHandler_Process(void)
         case 'j':
         case 'J':
             CommandHandler_PrintPersistentFaultHistory();
+            break;
+
+        case 'q':
+        case 'Q':
+            CommandHandler_PrintPersistentOperatingCounters();
             break;
 
         case 'x':

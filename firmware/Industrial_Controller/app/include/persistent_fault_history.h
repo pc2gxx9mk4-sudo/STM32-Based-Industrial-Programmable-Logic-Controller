@@ -103,6 +103,14 @@ bool PersistentFaultHistory_QueueRecord(
 void PersistentFaultHistory_Process(void);
 
 /**
+ * @brief Reports whether the journal needs main-loop persistence service.
+ *
+ * @return true when a record is queued or an append is active; otherwise
+ * false.
+ */
+bool PersistentFaultHistory_HasPendingWork(void);
+
+/**
  * @brief Copies cached journal state and counters.
  *
  * @param snapshot Destination snapshot.

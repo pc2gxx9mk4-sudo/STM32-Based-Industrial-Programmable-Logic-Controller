@@ -497,6 +497,7 @@ static void TestBackfillQueueAndAppend(void)
     HOST_EXPECT(snapshot.queue_depth == 2U);
     HOST_EXPECT(snapshot.backfilled_records == 2U);
     HOST_EXPECT(snapshot.queued_records == 2U);
+    HOST_EXPECT(PersistentFaultHistory_HasPendingWork());
 
     const uint32_t read_count_before_append = host_read_count;
     PersistentFaultHistory_Process();
