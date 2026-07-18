@@ -459,3 +459,46 @@ add_test(
     NAME persistent_fault_history_host_test
     COMMAND persistent_fault_history_host_test
 )
+
+add_executable(persistent_operating_counters_host_test
+    persistent_operating_counters_host_test.c
+    ${FIRMWARE_ROOT}/app/src/persistent_operating_counters.c
+)
+
+target_include_directories(persistent_operating_counters_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(persistent_operating_counters_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME persistent_operating_counters_host_test
+    COMMAND persistent_operating_counters_host_test
+)
+
+add_executable(persistent_storage_scheduler_host_test
+    persistent_storage_scheduler_host_test.c
+    ${FIRMWARE_ROOT}/app/src/persistent_storage_scheduler.c
+)
+
+target_include_directories(persistent_storage_scheduler_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(persistent_storage_scheduler_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME persistent_storage_scheduler_host_test
+    COMMAND persistent_storage_scheduler_host_test
+)
