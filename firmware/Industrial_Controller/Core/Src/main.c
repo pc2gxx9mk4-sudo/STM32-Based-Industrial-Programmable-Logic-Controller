@@ -369,7 +369,7 @@ int main(void)
   {
     (void)UartConsole_Write(
         "FIRMWARE_UPDATE: LOCKED authorization=SERVICE_INPUT_REQUIRED "
-        "transport=DISABLED diagnostic=e\r\n"
+        "coordinator=READY diagnostic=e\r\n"
     );
   }
   else
