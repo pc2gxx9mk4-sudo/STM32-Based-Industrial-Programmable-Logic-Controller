@@ -7,6 +7,7 @@
 #define STORAGE_SPI_BUS_H
 
 #include "fram_device.h"
+#include "nor_flash_device.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -86,6 +87,14 @@ void StorageSpiBus_End(void);
  * @return true for a non-null destination; otherwise false.
  */
 bool StorageSpiBus_GetFramBus(FramDeviceBus *bus);
+
+/**
+ * @brief Provides callbacks that bind NorFlashDevice to this bus owner.
+ *
+ * @param bus Destination callback structure.
+ * @return true for a non-null destination; otherwise false.
+ */
+bool StorageSpiBus_GetNorBus(NorFlashDeviceBus *bus);
 
 /**
  * @brief Copies shared-bus diagnostics.

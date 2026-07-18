@@ -42,6 +42,7 @@
 #include "fault_manager.h"
 #include "fram_device.h"
 #include "modbus_application.h"
+#include "nor_flash_device.h"
 #include "output_control.h"
 #include "persistent_configuration.h"
 #include "persistent_fault_history.h"
@@ -112,10 +113,12 @@ int main(void)
   bool modbus_application_ready;
   bool storage_spi_ready;
   bool fram_device_ready = false;
+  bool nor_flash_ready = false;
   bool persistent_configuration_ready;
   bool persistent_fault_history_ready;
   bool persistent_operating_counters_ready;
   FramDeviceBus fram_bus = {0};
+  NorFlashDeviceBus nor_bus = {0};
   const CanServiceConfiguration can_service_configuration =
   {
     .normal_mode_standard_id =
@@ -288,6 +291,12 @@ int main(void)
           HAL_GetTick()
       );
 
+  if (storage_spi_ready &&
+      StorageSpiBus_GetNorBus(&nor_bus))
+  {
+    nor_flash_ready = NorFlashDevice_Init(&nor_bus);
+  }
+
   if (storage_spi_ready)
   {
     (void)UartConsole_Write(
@@ -299,6 +308,21 @@ int main(void)
   {
     (void)UartConsole_Write(
         "STORAGE_SPI: INIT FAILED devices=DISABLED\r\n"
+    );
+  }
+
+  if (nor_flash_ready)
+  {
+    (void)UartConsole_Write(
+        "SPI_NOR: READY device=W25Q128JV capacity=16MiB "
+        "writes=COOPERATIVE_ONLY diagnostic=e\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "SPI_NOR: NOT READY staged_storage=DISABLED "
+        "program_commands=0 erase_commands=0 diagnostic=e\r\n"
     );
   }
 
@@ -573,8 +597,8 @@ int main(void)
 
     /*
      * Observe counters in RAM every loop, then grant at most one high-level
-     * F-RAM operation after outputs have been enforced. Fault events have
-     * persistence priority over coalesced operating-counter checkpoints.
+     * storage operation after outputs have been enforced. Priority is fault
+     * journal, active NOR operation, then operating-counter checkpoint.
      */
     const uint32_t persistence_tick_ms = HAL_GetTick();
     PersistentStorageScheduler_Process(

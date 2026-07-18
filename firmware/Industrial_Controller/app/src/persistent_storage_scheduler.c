@@ -7,6 +7,7 @@
 
 #include "persistent_fault_history.h"
 #include "persistent_operating_counters.h"
+#include "nor_flash_device.h"
 
 void PersistentStorageScheduler_Process(
     SystemState current_state,
@@ -18,6 +19,10 @@ void PersistentStorageScheduler_Process(
     if (PersistentFaultHistory_HasPendingWork())
     {
         PersistentFaultHistory_Process();
+    }
+    else if (NorFlashDevice_IsBusy())
+    {
+        NorFlashDevice_Process(now_ms);
     }
     else if (PersistentOperatingCounters_HasPendingWork())
     {

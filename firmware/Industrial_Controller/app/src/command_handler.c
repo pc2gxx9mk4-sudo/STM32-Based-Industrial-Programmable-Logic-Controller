@@ -17,6 +17,7 @@
 #include "fram_device.h"
 #include "modbus_application.h"
 #include "modbus_rtu_server.h"
+#include "nor_flash_device.h"
 #include "output_control.h"
 #include "persistent_configuration.h"
 #include "persistent_fault_history.h"
@@ -212,12 +213,14 @@ static void CommandHandler_PrintStorageStatus(void)
 {
     StorageSpiBusSnapshot bus_snapshot;
     FramDeviceSnapshot device_snapshot;
+    NorFlashDeviceSnapshot nor_snapshot;
     PersistentConfigurationSnapshot configuration_snapshot;
     char output_line[360];
     int output_length;
 
     if (!StorageSpiBus_GetSnapshot(&bus_snapshot) ||
         !FramDevice_GetSnapshot(&device_snapshot) ||
+        !NorFlashDevice_GetSnapshot(&nor_snapshot) ||
         !PersistentConfiguration_GetSnapshot(
             &configuration_snapshot))
     {
@@ -253,6 +256,54 @@ static void CommandHandler_PrintStorageStatus(void)
     {
         (void)UartConsole_Write(
             "STORAGE_SPI: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "SPI_NOR: initialized=%s ready=%s id=%02X-%02X-%02X "
+        "status1=0x%02X status2=0x%02X operation=%s phase=%s "
+        "result=%s address=0x%06lX length=%u "
+        "requests=%lu/%lu commands=%lu/%lu/%lu "
+        "success=%lu/%lu timeout=%lu verify_fail=%lu "
+        "transport_fail=%lu\r\n",
+        nor_snapshot.initialized ? "YES" : "NO",
+        nor_snapshot.ready ? "YES" : "NO",
+        (unsigned int)nor_snapshot.device_id[0],
+        (unsigned int)nor_snapshot.device_id[1],
+        (unsigned int)nor_snapshot.device_id[2],
+        (unsigned int)nor_snapshot.status_register_1,
+        (unsigned int)nor_snapshot.status_register_2,
+        NorFlashDevice_OperationToString(
+            nor_snapshot.operation
+        ),
+        NorFlashDevice_PhaseToString(nor_snapshot.phase),
+        NorFlashDevice_ResultToString(
+            nor_snapshot.last_result
+        ),
+        (unsigned long)nor_snapshot.operation_address,
+        (unsigned int)nor_snapshot.operation_length,
+        (unsigned long)nor_snapshot.page_program_requests,
+        (unsigned long)nor_snapshot.sector_erase_requests,
+        (unsigned long)nor_snapshot.write_enable_command_count,
+        (unsigned long)nor_snapshot.page_program_command_count,
+        (unsigned long)nor_snapshot.sector_erase_command_count,
+        (unsigned long)nor_snapshot.successful_page_programs,
+        (unsigned long)nor_snapshot.successful_sector_erases,
+        (unsigned long)nor_snapshot.timeout_failures,
+        (unsigned long)nor_snapshot.verification_failures,
+        (unsigned long)nor_snapshot.transport_failures
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "SPI_NOR: FORMAT ERROR\r\n"
         );
         return;
     }
