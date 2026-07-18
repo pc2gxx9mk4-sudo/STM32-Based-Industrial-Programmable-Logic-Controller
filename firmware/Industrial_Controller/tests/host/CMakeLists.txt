@@ -668,3 +668,72 @@ add_test(
     NAME signed_image_verifier_host_test
     COMMAND signed_image_verifier_host_test
 )
+
+add_executable(boot_policy_host_test
+    boot_policy_host_test.c
+    ${FIRMWARE_ROOT}/app/src/boot_policy.c
+)
+
+target_include_directories(boot_policy_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(boot_policy_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(NAME boot_policy_host_test COMMAND boot_policy_host_test)
+
+add_executable(boot_metadata_store_host_test
+    boot_metadata_store_host_test.c
+    ${FIRMWARE_ROOT}/app/src/boot_metadata_store.c
+    ${FIRMWARE_ROOT}/app/src/boot_policy.c
+)
+
+target_include_directories(boot_metadata_store_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(boot_metadata_store_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME boot_metadata_store_host_test
+    COMMAND boot_metadata_store_host_test
+)
+
+add_executable(boot_metadata_store_counter_host_test
+    boot_metadata_store_counter_host_test.c
+    ${FIRMWARE_ROOT}/app/src/boot_metadata_store.c
+    ${FIRMWARE_ROOT}/app/src/boot_policy.c
+)
+
+target_include_directories(boot_metadata_store_counter_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(boot_metadata_store_counter_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(
+    boot_metadata_store_counter_host_test PRIVATE
+    BOOT_METADATA_STORE_COUNTER_MAX=2U
+)
+
+add_test(
+    NAME boot_metadata_store_counter_host_test
+    COMMAND boot_metadata_store_counter_host_test
+)
