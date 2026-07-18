@@ -281,7 +281,9 @@ USART3 IRQ / HAL callbacks
 
 ## Assumptions and Open Questions
 
-- Initial unit address 1 and 38400 8E1 become configurable only after FRAM.
+- Runtime-configuration schema 1 supplies a startup-only unit address in the
+  range 1–247. The direct profile defaults to 1 when F-RAM is unavailable.
+  The 38400 8E1 serial profile remains fixed by the reviewed CubeMX setup.
 - A/B naming shall be verified against connector polarity at schematic review;
   vendor A/B conventions are not inferred from signal names alone.
 - Shield/chassis termination and field reference grounding require enclosure
