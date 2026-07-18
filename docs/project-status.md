@@ -5,11 +5,11 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `feature/boot-policy` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/boot-policy` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `5b8d197 docs: record signed image integration` |
+| Integration tip | `64f7974 merge: integrate boot rollback policy` |
 | Current milestone | Boot metadata/rollback policy complete; immutable bootloader executor next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
@@ -46,7 +46,10 @@ The provisional final internal layout remains a 64 KiB immutable bootloader at
 `0x08000000–0x0800FFFF` and a 448 KiB application at
 `0x08010000–0x0807FFFF`; it is not approved until the next module proves the
 separate bootloader link budget, internal-Flash transaction safety, recovery
-copy, vector jump, and health-confirmation path. `main` remains unchanged.
+copy, vector jump, and health-confirmation path. The preserved feature history
+was merged with `--no-ff` into `integration/io-platform` at `64f7974`; the
+merged tree passed 32/32 CTest executables and rebuilt warning-free with
+identical Flash/RAM section usage. `main` remains unchanged.
 
 ## Signed Image Verification
 
