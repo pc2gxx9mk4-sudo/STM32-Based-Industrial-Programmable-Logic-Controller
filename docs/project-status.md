@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/staged-image-storage` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/spi-nor-device` |
+| Completed feature branch | `feature/staged-image-storage` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `82b504e merge: integrate SPI NOR device foundation` |
-| Current milestone | SPI NOR foundation integrated; staged-image metadata is next |
+| Integration tip | `8a10cbd docs: record SPI NOR integration verification` |
+| Current milestone | Staged-image storage verified; integration pending |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -27,6 +27,41 @@ enclosure, cables, development tools, and test equipment. Reliability,
 galvanic isolation, field protection, reset-safe outputs, and procurement from
 authorized distributors are design gates and shall not be removed merely to
 meet the target. Cost exceptions require an explicit trade-off review.
+
+## Staged Image Storage
+
+The feature freezes two 512 KiB candidate slots in the first 1 MiB of the
+16 MiB NOR, with a 4 KiB manifest sector followed by up to 520,192 image
+bytes per slot. A fixed 256-byte little-endian manifest uses explicit format
+and target identifiers, image length/CRC32, opaque SHA-256/signature fields,
+a metadata CRC32, and a separately programmed `CMIT` marker. Structural
+validity is intentionally not treated as cryptographic authenticity or boot
+eligibility.
+
+The cooperative state machine preserves the newest committed candidate,
+erases only the alternate target's required sectors, accepts copied
+page-bounded sequential chunks, verifies the streaming CRC, and writes the
+manifest body before its commit marker. Abort is cooperative and never starts
+another modifying operation or writes a commit marker. Equal or half-range
+generation comparisons fail closed.
+
+All 24 host executables passed. Focused coverage includes 1,915 staged-image
+assertions and 31 scheduler assertions, including every manifest body/commit
+byte prefix, erase/program failures, generation wrap/conflict, and abort while
+low-level NOR work is active. The warning-free target build uses 107,044 bytes
+of Flash and 9,828 bytes of RAM by section totals.
+
+The uniquely identified STM32F446RE was programmed and verified. With no NOR
+fitted, the firmware reported zero staged-image modifying commands and all
+outputs remained zero during a real analog-undervoltage fault. Raw CAN
+loopback passed in 2 ms; the complete protocol suite was correctly safety
+gated. Physical NOR staging and power-interruption tests remain HIL REQUIRED.
+Evidence is in
+`docs/test-results/staged-image-storage-2026-07-18.md`.
+
+No CubeMX change was required. Firmware transport, cryptographic verification,
+anti-rollback, boot selection, confirmation, and rollback remain separate
+modules.
 
 ## SPI NOR Device Foundation
 

@@ -13,7 +13,8 @@
 /**
  * @brief Observes counters and services at most one persistence owner.
  *
- * Priority is fault journal, active NOR operation, then operating counters.
+ * Priority is fault journal, staged-image work, an independent NOR operation,
+ * then operating counters.
  *
  * @param current_state Current controller operating state.
  * @param now_ms Current monotonic millisecond tick.

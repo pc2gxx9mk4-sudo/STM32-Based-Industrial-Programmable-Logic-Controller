@@ -119,7 +119,8 @@ Status: F-RAM configuration, persistent fault history, and persistent
 operating-counter software are merged with `--no-ff` into
 `integration/io-platform`. The SPI NOR device foundation is also
 software-complete and merged with `--no-ff`; physical F-RAM and NOR HIL remain
-open.
+open. Staged-image storage is software-complete and target-verified on
+`feature/staged-image-storage`; integration is pending.
 
 The first feature covers the shared SPI owner, selected 32 KiB F-RAM,
 exact identity/status gating, dual-slot versioned configuration, CRC32,
@@ -160,7 +161,17 @@ diagnostics, and raw CAN loopback passed. The full protocol target suite was
 safety-gated by a real analog fault. Physical NOR HIL remains open; staged-image
 metadata is the next storage feature and is not part of this driver.
 
+The fifth storage feature freezes two 512 KiB candidate slots, an exact
+256-byte commit-last manifest, cooperative bounded erase/program/finalize and
+abort behavior, newest-candidate preservation, and scheduler ownership. All
+24 host executables, the clean target build, flash/verify, absent-device
+zero-write diagnostics, safe outputs, and raw CAN loopback passed. Physical
+staging and power-interruption evidence remains HIL REQUIRED.
+
 ## Milestone F: Boot and Recovery
+
+Status: STAGED-IMAGE STORAGE COMPLETE; update transport, cryptographic image
+verification, anti-rollback, boot selection, confirmation, and rollback remain.
 
 - Flash/RAM budget
 - Signed image format
