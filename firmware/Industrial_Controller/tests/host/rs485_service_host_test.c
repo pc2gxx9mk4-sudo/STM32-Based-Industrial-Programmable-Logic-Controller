@@ -249,6 +249,11 @@ static void HostTestReceiveRing(void)
     HOST_EXPECT(diagnostics.receive_depth ==
                 RS485_SERVICE_RX_EVENT_CAPACITY);
     HostDeliverByte(0xFFU, 2000U);
+
+    HOST_EXPECT(Rs485Service_TryReceive(&event));
+    HOST_EXPECT(event.byte == 0U);
+    HostDeliverByte(0xFEU, 2001U);
+
     HOST_EXPECT(Rs485Service_TakeReceiveOverflow(
         &overflow_timestamp_us
     ));
@@ -257,7 +262,7 @@ static void HostTestReceiveRing(void)
         &overflow_timestamp_us
     ));
 
-    for (index = 0U; index < RS485_SERVICE_RX_EVENT_CAPACITY; index++)
+    for (index = 1U; index < RS485_SERVICE_RX_EVENT_CAPACITY; index++)
     {
         HOST_EXPECT(Rs485Service_TryReceive(&event));
         HOST_EXPECT(event.byte == index);
@@ -265,11 +270,15 @@ static void HostTestReceiveRing(void)
     }
 
     HOST_EXPECT(!Rs485Service_TryReceive(&event));
+    HostDeliverByte(0xFDU, 2002U);
+    HOST_EXPECT(Rs485Service_TryReceive(&event));
+    HOST_EXPECT(event.byte == 0xFDU);
+    HOST_EXPECT(event.timestamp_us == 2002U);
     HOST_EXPECT(!Rs485Service_TryReceive(NULL));
     HOST_EXPECT(Rs485Service_GetDiagnostics(&diagnostics));
     HOST_EXPECT(diagnostics.received_byte_count == 2U);
     HOST_EXPECT(diagnostics.delivered_byte_count == 2U);
-    HOST_EXPECT(diagnostics.receive_overflow_count == 1U);
+    HOST_EXPECT(diagnostics.receive_overflow_count == 2U);
 }
 
 static void HostTestTransmitTimingAndCompletion(void)

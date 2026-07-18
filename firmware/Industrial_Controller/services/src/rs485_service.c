@@ -351,7 +351,11 @@ void Rs485Service_HandleReceiveComplete(void)
 
     Rs485Service_IncrementCounter(&received_byte_count);
 
-    if ((uint8_t)(head - receive_tail) >=
+    if (receive_overflow_pending)
+    {
+        Rs485Service_IncrementCounter(&receive_overflow_count);
+    }
+    else if ((uint8_t)(head - receive_tail) >=
         RS485_SERVICE_RX_EVENT_CAPACITY)
     {
         receive_overflow_pending = true;
