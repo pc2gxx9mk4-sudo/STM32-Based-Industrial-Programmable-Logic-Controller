@@ -7,16 +7,40 @@
 | Date | 2026-07-18 |
 | Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/bootloader-recovery` |
+| Completed feature branch | `feature/maintenance-authorization` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `89e1d10 merge: integrate immutable boot recovery` |
-| Current milestone | Boot/recovery software complete; final production-integration audit next |
+| Integration tip | `44e9529 merge: integrate maintenance authorization` |
+| Current milestone | Physical maintenance authorization complete; runtime configuration next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
 | Cost target | CAD 150–200 for the controller electronics BOM; provisional accounting basis |
+
+## Physical Maintenance Authorization
+
+The integrated manager now owns a pin-independent 50 ms debounce, 2,000 ms
+continuous safe-STANDBY qualification, and a maximum 300,000 ms authorization
+window. Raw maintenance intent inhibits CAN and UART RUN paths before command
+processing. A target callback synchronously zeros PWM and digital outputs and
+leaves RUNNING immediately; unsafe state, authorization timeout, explicit
+revoke, or completion of an observed update session requires physical release
+before re-arming.
+
+The current NUCLEO profile intentionally declares the service input
+unavailable and performs no GPIO read. Clean host regression passed 39/39
+tests. Direct, relocated, and bootloader images passed their exact ELF gates at
+183,400 bytes, 94,136 bytes, and 34,756 bytes of Flash respectively. The unique
+STM32F446RE was flashed only with the direct application. Read-only UART
+reported `input=UNAVAILABLE`, authorization/inhibit false, the existing real
+FAULT preserved, and every PWM/output command zero.
+
+Physical PC13 button timing and a complete fitted-memory update session remain
+HIL REQUIRED. No CubeMX change was made. Evidence is in
+`docs/test-results/maintenance-authorization-2026-07-18.md`. The preserved
+feature history was merged with `--no-ff` at `44e9529`; `main` remains
+unchanged.
 
 ## Immutable Bootloader and Recovery
 
