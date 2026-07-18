@@ -178,11 +178,13 @@ the response.
 ### MB-FR-013 — One request at a time
 
 While a response is pending or transmitting, a new request shall be rejected
-and counted. No dynamic queue or reentrant register callback is permitted.
+and counted. The physical service shall abort receive before asserting the
+combined DE/nRE signal and shall not re-arm receive until transmission ends.
+No dynamic queue or reentrant register callback is permitted.
 
 ### MB-FR-014 — Diagnostics
 
-Diagnostics shall expose at least accepted bytes, completed frames, addressed
+Diagnostics shall expose at least received bytes, completed frames, addressed
 frames, foreign/broadcast frames, CRC errors, length/value errors, gap errors,
 overflow, busy drops, exceptions, responses, UART errors, RX overruns, TX start
 failures, and direction-safe recoveries. Counters shall saturate.
@@ -257,6 +259,7 @@ nonzero PWM/digital output.
 ```text
 USART3 IRQ / HAL callbacks
   -> Rs485Service fixed RX event ring
+  -> ModbusApplication bounded scheduling bridge
   -> ModbusRtuServer_ReceiveByte()
   -> silent-interval/CRC/function validation
   -> ModbusRegisterMap read-only callbacks

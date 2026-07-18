@@ -70,6 +70,15 @@ External RS-485 electrical behavior remains HIL REQUIRED.
 | MB-SVC-009 | Timing | TIM wrap | DE setup across wrap | Correct transition | host integration | None | NOT RUN |
 | MB-SVC-010 | Diagnostics | Low counter max | Repeat errors | Counters saturate | host integration | None | NOT RUN |
 
+## Application Bridge Host Matrix
+
+| Test ID | Requirement | Precondition | Stimulus | Expected result | Execution type | Safety notes | Status |
+|---|---|---|---|---|---|---|---|
+| MB-APP-001 | Interfaces | Service init success/failure | Initialize bridge | Exact ready/failure state; failed service not used | host integration | DE policy owned by service | NOT RUN |
+| MB-APP-002 | FR-004/008/010 | Valid FC03 byte events | Process after t3.5 | Exact response reaches physical queue | host integration | Read-only | NOT RUN |
+| MB-APP-003 | FR-012 | Physical queue busy | Process repeatedly | Core retains response until complete copy accepted | host integration | None | NOT RUN |
+| MB-APP-004 | FR-003/SR-004 | Older events plus overflow latch | Process | Older events drain first, then core enters discard path | host integration | No partial frame executes | NOT RUN |
+
 ## Regression and Target Matrix
 
 | Test ID | Requirement | Precondition | Stimulus | Expected result | Execution type | Safety notes | Status |

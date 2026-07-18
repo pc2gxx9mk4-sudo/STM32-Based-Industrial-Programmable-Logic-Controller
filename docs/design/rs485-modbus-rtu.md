@@ -20,6 +20,12 @@ Rs485Service
   - interrupt TX and error recovery
         |
         v
+ModbusApplication
+  - bounded event drain
+  - overflow ordering
+  - retained-response handoff
+        |
+        v
 ModbusRtuServer
   - RTU timing and frame state
   - CRC/address/function validation
@@ -41,6 +47,7 @@ USART2 remains the diagnostic console. CAN Dispatcher ownership is unchanged.
 | PC12 DE/nRE GPIO | `Rs485Service` |
 | TIM2 microsecond timestamp | `Rs485Service` read-only counter API |
 | RX event ring and TX buffer | `Rs485Service` |
+| Transport/core scheduling and response handoff | `ModbusApplication` |
 | RTU frame buffer/state/CRC | `ModbusRtuServer` |
 | Register addresses and wire codes | `ModbusRegisterMap` |
 | Application state/fault/output data | Existing application owners |
@@ -96,6 +103,19 @@ bool ModbusRtuServer_GetSnapshot(
 Configuration copies the unit address, t1.5/t3.5 values, and two bounded
 register-read callbacks. No HAL type enters this API.
 
+## ModbusApplication Bridge
+
+`ModbusApplication_Init()` starts the physical service, configures the frozen
+server callbacks, and shuts the service down if protocol initialization fails.
+`ModbusApplication_Process()` performs at most one physical ring capacity of
+receive work per main-loop call. It drains all older queued events before
+publishing a latched overflow timestamp, preserving event chronology across
+the ISR/main boundary.
+
+After RTU processing, a pending response is acknowledged only when
+`Rs485Service_QueueTransmit()` has copied the complete ADU. A busy or rejected
+physical queue therefore leaves the core response intact for the next loop.
+
 ## Core Receive State Machine
 
 ```text
@@ -149,8 +169,10 @@ byte/timestamp into a fixed single-producer/single-consumer ring, and re-arms
 receive. Main drains the ring and calls the core.
 
 If the ring is full, ISR sets an overflow flag and increments a saturating
-counter. Main instructs the core to discard until silence. No byte overwrites
-an unread event.
+counter. While that flag remains latched, later ISR bytes are discarded even
+if the main loop creates ring space. Main drains the older events first and
+then instructs the core to discard until silence. No byte overwrites an unread
+event and no post-overflow timestamp is delivered ahead of the loss marker.
 
 ### TX
 
@@ -188,9 +210,9 @@ MX_GPIO_Init()
 MX_TIM2_Init()
 MX_USART3_UART_Init()
 existing application owners
-ModbusRegisterMap_Init()
-ModbusRtuServer_Init()
-Rs485Service_Init()
+ModbusApplication_Init()
+  -> Rs485Service_Init()
+  -> ModbusRtuServer_Init()
 ```
 
 Direction Low is established by generated GPIO initialization before USART3
@@ -200,9 +222,11 @@ interrupt reception begins.
 
 ```text
 existing safety/input/analog/output processing
-Rs485Service_Process()
-ModbusRtuServer_Process(now_us)
-Modbus application bridge queues a pending response
+ModbusApplication_Process()
+  -> Rs485Service_Process()
+  -> bounded RX-event drain
+  -> ModbusRtuServer_Process(now_us)
+  -> retained response queue/acknowledge
 watchdog refresh
 ```
 
