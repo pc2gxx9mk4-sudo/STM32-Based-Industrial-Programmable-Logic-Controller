@@ -177,10 +177,16 @@ tests, three build/layout gates, target flash/verify, zero-output inspection,
 and the 25-case safe CAN diagnostic. It is integrated at `2634294`. Physical
 F-RAM and two-channel analog HIL remain open.
 
-Factory provisioning and release packaging are the next software scope. They
-shall create deterministic runtime-configuration media, initial boot metadata,
-confirmed recovery content, and public trust material without placing release
-private keys in firmware or repository artifacts.
+Factory provisioning and release packaging are SOFTWARE COMPLETE on
+`feature/factory-provisioning`. The offline tool creates deterministic
+runtime-configuration media, initial CONFIRMED boot metadata, confirmed
+recovery content, manifest/programming-plan evidence, and generated public
+trust headers without accepting a private key. Sixteen focused tests, the
+42/42 complete host regression, five default/provisioned ARM builds, all ELF
+layout gates, and a temporary signed package plus independent inspection
+passed. No device was accessed. Factory programmer, fitted-memory power-cut,
+production key/HSM/MES, option-byte, and traceability gates remain HIL/RELEASE
+REQUIRED.
 
 ## Milestone F: Boot and Recovery
 

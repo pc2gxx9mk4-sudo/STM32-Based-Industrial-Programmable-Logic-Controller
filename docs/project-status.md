@@ -5,18 +5,47 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/factory-provisioning` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/runtime-configuration` |
+| Completed feature branch | `feature/factory-provisioning` (software verified; Git layering pending repository-write approval) |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `2634294 merge: integrate runtime configuration` |
-| Current milestone | Runtime configuration complete; factory provisioning/release tooling next |
+| Integration tip | `5db7843 docs: record runtime configuration integration` |
+| Current milestone | Firmware software architecture complete through offline factory packaging; final integration evidence and hardware design documentation in progress |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
-| Cost target | CAD 150–200 for the controller electronics BOM; provisional accounting basis |
+| Cost target | CAD 150–200 for controller electronics; current DigiKey BOM and schematic review still required |
+
+## Factory Provisioning and Release Packaging
+
+The completed host-only feature generates deterministic public firmware-trust
+headers and consumes an already signed update bundle, a matching bootloader,
+and exact runtime JSON. It creates full 32 KiB F-RAM and 16 MiB NOR programmer
+images, generation-1 configuration and CONFIRMED boot metadata, confirmed
+recovery content, a derived manifest, and an ordered programming plan. A
+separate inspector rederives every format, signature, hash, vector, erased
+range, and cross-artifact identity without trusting JSON claims.
+
+Factory commands accept public Ed25519 PEM only; private PEM is explicitly
+rejected. The checked-in build remains fail closed with zero keys. An absolute
+`FIRMWARE_TRUST_CONFIG_DIR` can supply the same generated public header to the
+relocated application and immutable bootloader without editing firmware
+source.
+
+Sixteen focused Python tests and the complete 42/42 CTest suite passed. Five
+clean ARM builds covered default direct/relocated/bootloader and provisioned
+relocated/bootloader profiles; every exact ELF partition gate passed. The real
+provisioned ELFs were converted to binaries, signed with an ephemeral test key,
+packaged, self-inspected, and independently inspected. No target, programmer,
+CubeMX, CAN, or serial operation occurred. Evidence is in
+`docs/test-results/factory-provisioning-2026-07-18.md`.
+
+Real external-memory programming, power interruption, option-byte policy,
+production HSM/key ceremony, per-unit traceability, and release approval remain
+FACTORY HIL or RELEASE PROCESS REQUIRED. A generated package is not evidence
+that hardware was programmed or is electrically safe.
 
 ## Runtime Configuration
 
