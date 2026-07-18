@@ -69,6 +69,8 @@ void Error_Handler(void);
 #define TMS_GPIO_Port GPIOA
 #define TCK_Pin GPIO_PIN_14
 #define TCK_GPIO_Port GPIOA
+#define RS485_DE_RE_Pin GPIO_PIN_12
+#define RS485_DE_RE_GPIO_Port GPIOC
 #define SWO_Pin GPIO_PIN_3
 #define SWO_GPIO_Port GPIOB
 #define OUTPUT_ENABLE_Pin GPIO_PIN_5

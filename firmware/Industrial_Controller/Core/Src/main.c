@@ -39,6 +39,7 @@
 #include "command_handler.h"
 #include "fault_history.h"
 #include "fault_manager.h"
+#include "modbus_application.h"
 #include "output_control.h"
 #include "pwm_control.h"
 #include "reset_diagnostics.h"
@@ -101,6 +102,7 @@ int main(void)
   bool safety_input_ready;
   bool output_control_ready;
   bool analog_monitor_ready;
+  bool modbus_application_ready;
   const CanServiceConfiguration can_service_configuration =
   {
     .normal_mode_standard_id =
@@ -139,6 +141,8 @@ int main(void)
   MX_CAN1_Init();
   MX_ADC1_Init();
   MX_TIM8_Init();
+  MX_TIM2_Init();
+  MX_USART3_UART_Init();
 
   /*
    * MX_IWDG_Init() is intentionally not called here.
@@ -241,7 +245,27 @@ int main(void)
   else
   {
     (void)UartConsole_Write(
-        "PWM: READY channels=4 frequency=20kHz\r\n"
+      "PWM: READY channels=4 frequency=20kHz\r\n"
+    );
+  }
+
+  /*
+   * Start the read-only Modbus server only after every register-map owner has
+   * completed initialization. The RS-485 driver remains disabled on failure.
+   */
+  modbus_application_ready =
+      ModbusApplication_Init();
+
+  if (modbus_application_ready)
+  {
+    (void)UartConsole_Write(
+        "MODBUS: READY unit=1 profile=38400-8E1 access=READ_ONLY\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "MODBUS: INIT FAILED driver=DISABLED\r\n"
     );
   }
 
@@ -411,6 +435,11 @@ int main(void)
     SystemMonitor_Process();
     SafetyInput_Process();
     AnalogMonitor_Process();
+
+    /*
+     * Process bounded RS-485 transport and read-only Modbus RTU work.
+     */
+    ModbusApplication_Process();
 
     /*
      * Observe CAN error state before any application receive or transmit

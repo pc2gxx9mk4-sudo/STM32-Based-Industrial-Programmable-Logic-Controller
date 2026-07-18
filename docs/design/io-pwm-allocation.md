@@ -288,11 +288,12 @@ module to remain not ready.
 | TIM1 | Future PWM bank B | Current board disabled |
 | TIM8 | PWM bank A | Four channels consumed |
 | TIM4 | Pins PB6/PB7 used as digital outputs | Optional low-side PWM deferred |
-| TIM2/3/5/9–14 | Unallocated | Available for future capture, timing, or PWM |
+| TIM2 | Modbus RTU 1 MHz time base | 32-bit counter consumed; no channel pins used |
+| TIM3/5/9–14 | Unallocated | Available for future capture, timing, or PWM |
 | ADC1 | Two planned channels | Additional ADC1 channels remain available |
 | ADC2/ADC3 | Unallocated | Reserved |
 | USART2 | Diagnostic console | Fixed |
-| USART3 | RS-485 | Planned |
+| USART3 | RS-485 | Configured on PC10/PC11 with PC12 direction |
 | SPI2 | Shared FRAM/NOR | Planned |
 | CAN1 | CAN protocol | Fixed |
 | DMA | Not required by baseline PWM | Available for later waveform features |
