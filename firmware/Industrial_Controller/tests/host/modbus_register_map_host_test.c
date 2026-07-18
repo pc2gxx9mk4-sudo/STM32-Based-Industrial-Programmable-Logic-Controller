@@ -215,6 +215,16 @@ static void HostTestLiveRegisters(void)
     {
         HOST_EXPECT(registers[index] == expected_pwm[index]);
     }
+
+    HOST_EXPECT(host_system_state == SYSTEM_STATE_RUNNING);
+    HOST_EXPECT(host_fault == FAULT_SAFETY_INPUT);
+    HOST_EXPECT(host_reset_cause == RESET_CAUSE_INDEPENDENT_WATCHDOG);
+    HOST_EXPECT(host_safety_active);
+    HOST_EXPECT(host_output_ready);
+    HOST_EXPECT(host_output_enabled);
+    HOST_EXPECT(host_analog_snapshot.voltage_mv == 0x12345678UL);
+    HOST_EXPECT(host_pwm_snapshot.requested_percent[0] == 10U);
+    HOST_EXPECT(host_pwm_snapshot.applied_percent[3] == 23U);
 }
 
 static void HostTestStableCodes(void)

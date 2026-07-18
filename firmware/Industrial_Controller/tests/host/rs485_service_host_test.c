@@ -356,6 +356,17 @@ static void HostTestSafeFailures(void)
     HOST_EXPECT(diagnostics.transmit_start_failure_count == 1U);
     HOST_EXPECT(diagnostics.direction_safe_recovery_count == 1U);
 
+    host_tim2_instance.CNT = 20U;
+    HOST_EXPECT(Rs485Service_QueueTransmit(payload, sizeof(payload)));
+    host_tim2_instance.CNT = 25U;
+    Rs485Service_Process();
+    HOST_EXPECT(host_direction_state == GPIO_PIN_SET);
+    HAL_UART_ErrorCallback(&huart3);
+    HOST_EXPECT(host_direction_state == GPIO_PIN_RESET);
+    HOST_EXPECT(!Rs485Service_IsReady());
+    Rs485Service_Process();
+    HOST_EXPECT(Rs485Service_IsReady());
+
     HAL_UART_ErrorCallback(&host_foreign_uart);
     HOST_EXPECT(Rs485Service_IsReady());
     HAL_UART_ErrorCallback(&huart3);
@@ -364,7 +375,7 @@ static void HostTestSafeFailures(void)
     Rs485Service_Process();
     HOST_EXPECT(Rs485Service_IsReady());
     HOST_EXPECT(Rs485Service_GetDiagnostics(&diagnostics));
-    HOST_EXPECT(diagnostics.uart_error_count == 1U);
+    HOST_EXPECT(diagnostics.uart_error_count == 2U);
     HOST_EXPECT(diagnostics.direction_safe_recovery_count == 2U);
 
     Rs485Service_Shutdown();
@@ -374,7 +385,7 @@ static void HostTestSafeFailures(void)
 
 static void HostTestInvalidAndSaturatingCounters(void)
 {
-    const uint8_t payload[] = {0x01U};
+    uint8_t payload[RS485_SERVICE_MAX_ADU_SIZE] = {0x01U};
     Rs485ServiceDiagnostics diagnostics;
     uint8_t repeat;
 
@@ -392,6 +403,10 @@ static void HostTestInvalidAndSaturatingCounters(void)
 
     HOST_EXPECT(Rs485Service_GetDiagnostics(&diagnostics));
     HOST_EXPECT(diagnostics.invalid_transmit_request_count == 2U);
+    HOST_EXPECT(Rs485Service_QueueTransmit(payload, sizeof(payload)));
+    host_tim2_instance.CNT = RS485_SERVICE_DE_SETUP_US;
+    Rs485Service_Process();
+    HOST_EXPECT(host_transmitted_length == sizeof(payload));
     HOST_EXPECT(Rs485Service_StateToString(
         RS485_SERVICE_STATE_RECEIVE_ACTIVE
     )[0] == 'R');
