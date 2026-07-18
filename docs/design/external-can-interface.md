@@ -30,7 +30,7 @@ CubeMX-generated MX_CAN1_Init
 CanService_Init(configuration)
         +--> validate generated mode and policy
         +--> LOOPBACK: accept-all filter
-        +--> NORMAL: exact standard-data request filter
+        +--> NORMAL: exact standard-data request ID-list filter
         +--> HAL_CAN_Start
         |
         v
@@ -118,7 +118,7 @@ typedef enum
 
 typedef struct
 {
-    uint16_t normal_mode_standard_id;
+    uint16_t normal_mode_standard_ids[3];
     uint32_t recovery_holdoff_ms;
 } CanServiceConfiguration;
 
@@ -156,17 +156,18 @@ diagnostic IDs transmitted by the same bxCAN peripheral.
 
 ### Normal mode
 
-Filter bank 0 uses a 32-bit identifier-mask filter for one 11-bit standard data
-frame:
+Filter bank 0 uses a 16-bit identifier-list filter for three 11-bit standard
+data frames. The fourth entry duplicates the normal control request:
 
 ```text
-FilterIdHigh     = request_id << 5
-FilterIdLow      = 0
-FilterMaskIdHigh = 0xFFE0
-FilterMaskIdLow  = IDE mask | RTR mask
+FilterIdHigh     = control_request_id << 5
+FilterIdLow      = update_control_request_id << 5
+FilterMaskIdHigh = update_data_request_id << 5
+FilterMaskIdLow  = control_request_id << 5
 ```
 
-This accepts the node request ID with standard IDE and data RTR only. External
+In 16-bit list mode the shifted entries encode standard IDE and data RTR. The
+service also rejects any remote frame returned by HAL before dispatch. External
 or remote frames and transmitted telemetry IDs are not admitted to FIFO0.
 
 ## Recovery State Machine
@@ -264,7 +265,7 @@ onto a real bus as if it were an internal test fixture.
 - Cooperative main loop; no new ISR business logic.
 - No dynamic allocation.
 - One fixed configuration structure.
-- One bxCAN filter bank for the current normal-mode request set.
+- One bxCAN 16-bit list filter bank for the three normal-mode request IDs.
 - At most one receive is dispatched per main-loop iteration.
 - Counters saturate at `UINT32_MAX`.
 - No blocking wait for ABOM or the recovery holdoff.

@@ -38,7 +38,7 @@ the custom-board baseline.
 - Support CubeMX-generated CAN1 internal-loopback and normal modes.
 - Validate generated CAN policy before starting the service.
 - Use an unrestricted hardware filter only in internal loopback.
-- Use an exact standard-data-frame request filter in normal mode.
+- Use an exact standard-data-frame identifier list in normal mode.
 - Detect error-warning, error-passive, bus-off, and recovery transitions.
 - Invalidate remote ownership and force immediate safe output on bus-off.
 - Apply a non-blocking stable recovery holdoff before application traffic resumes.
@@ -103,7 +103,7 @@ and firmware pin plans shall reflect those package-specific facts.
 ### CAN-PHY-FR-001 — Explicit service configuration
 
 `CanService_Init()` shall receive a fixed configuration containing the accepted
-normal-mode standard request identifier and recovery holdoff duration. It shall
+normal-mode standard request identifiers and recovery holdoff duration. It shall
 reject null or out-of-range configuration without starting CAN.
 
 ### CAN-PHY-FR-002 — Supported generated modes
@@ -122,9 +122,11 @@ not enable both. Loopback shall preserve the current generated policy.
 
 Internal loopback shall accept all frames so raw and protocol integration
 diagnostics continue to receive their own transmissions. Normal mode shall
-accept only the configured 11-bit standard data-frame request ID into FIFO0.
-Extended frames, remote frames, telemetry echoes, and unrelated IDs shall not
-pass the normal-mode hardware filter.
+accept only the fixed configured list of 11-bit standard data-frame request IDs
+into FIFO0. The current list contains normal control, application-update
+control, and application-update data requests. Extended frames, remote frames,
+telemetry echoes, and unrelated IDs shall not pass the normal-mode hardware
+filter.
 
 ### CAN-PHY-FR-005 — Mode reporting
 
