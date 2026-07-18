@@ -14,8 +14,6 @@
 
 #define CAN_SERVICE_STANDARD_ID_MAX             0x7FFU
 #define CAN_SERVICE_EXTENDED_ID_MAX             0x1FFFFFFFU
-#define CAN_SERVICE_STANDARD_ID_FILTER_MASK     0xFFE0U
-#define CAN_SERVICE_IDE_RTR_FILTER_MASK         0x0006U
 
 #ifdef CAN_SERVICE_TEST_COUNTER_MAX
 #define CAN_SERVICE_COUNTER_MAX CAN_SERVICE_TEST_COUNTER_MAX
@@ -180,11 +178,29 @@ static bool CanService_IsConfigurationValid(
 )
 {
     if ((configuration == NULL) ||
-        (configuration->normal_mode_standard_id >
-         CAN_SERVICE_STANDARD_ID_MAX) ||
         (configuration->recovery_holdoff_ms == 0U))
     {
         return false;
+    }
+
+    for (uint32_t index = 0U;
+         index < CAN_SERVICE_NORMAL_FILTER_ID_COUNT;
+         index++)
+    {
+        if (configuration->normal_mode_standard_ids[index] >
+            CAN_SERVICE_STANDARD_ID_MAX)
+        {
+            return false;
+        }
+
+        for (uint32_t prior = 0U; prior < index; prior++)
+        {
+            if (configuration->normal_mode_standard_ids[index] ==
+                configuration->normal_mode_standard_ids[prior])
+            {
+                return false;
+            }
+        }
     }
 
     if (mode == CAN_SERVICE_MODE_INTERNAL_LOOPBACK)
@@ -214,20 +230,27 @@ static void CanService_BuildFilter(
     memset(filter, 0, sizeof(*filter));
 
     filter->FilterBank = 0U;
-    filter->FilterMode = CAN_FILTERMODE_IDMASK;
-    filter->FilterScale = CAN_FILTERSCALE_32BIT;
     filter->FilterFIFOAssignment = CAN_RX_FIFO0;
     filter->FilterActivation = ENABLE;
     filter->SlaveStartFilterBank = 14U;
 
     if (mode == CAN_SERVICE_MODE_NORMAL)
     {
+        filter->FilterMode = CAN_FILTERMODE_IDLIST;
+        filter->FilterScale = CAN_FILTERSCALE_16BIT;
         filter->FilterIdHigh =
-            (uint32_t)configuration->normal_mode_standard_id << 5U;
+            (uint32_t)configuration->normal_mode_standard_ids[0] << 5U;
+        filter->FilterIdLow =
+            (uint32_t)configuration->normal_mode_standard_ids[1] << 5U;
         filter->FilterMaskIdHigh =
-            CAN_SERVICE_STANDARD_ID_FILTER_MASK;
+            (uint32_t)configuration->normal_mode_standard_ids[2] << 5U;
         filter->FilterMaskIdLow =
-            CAN_SERVICE_IDE_RTR_FILTER_MASK;
+            (uint32_t)configuration->normal_mode_standard_ids[0] << 5U;
+    }
+    else
+    {
+        filter->FilterMode = CAN_FILTERMODE_IDMASK;
+        filter->FilterScale = CAN_FILTERSCALE_32BIT;
     }
 }
 
@@ -562,7 +585,8 @@ bool CanService_TryReceive(CanFrame *frame)
         return false;
     }
 
-    if (rx_header.DLC > CAN_SERVICE_MAX_DATA_LENGTH)
+    if ((rx_header.RTR != CAN_RTR_DATA) ||
+        (rx_header.DLC > CAN_SERVICE_MAX_DATA_LENGTH))
     {
         CanService_IncrementCounter(
             &can_service_diagnostics.receive_failures

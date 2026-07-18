@@ -10,6 +10,7 @@
 #include "can_protocol_diagnostic.h"
 #include "can_service.h"
 #include "can_telemetry.h"
+#include "can_update_transport.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -131,6 +132,20 @@ void CanDispatcher_Process(void)
     {
         CanDispatcher_IncrementCounter(
             &dispatcher_diagnostics.telemetry_frames
+        );
+
+        return;
+    }
+
+    /*
+     * Firmware staging uses separate identifiers and never consumes normal
+     * control-protocol or bootloader-reserved traffic.
+     */
+    if (CanUpdateTransport_HandleFrame(
+            &received_frame))
+    {
+        CanDispatcher_IncrementCounter(
+            &dispatcher_diagnostics.update_frames
         );
 
         return;

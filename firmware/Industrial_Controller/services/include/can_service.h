@@ -19,6 +19,9 @@
  */
 #define CAN_SERVICE_DEFAULT_RECOVERY_HOLDOFF_MS 1000U
 
+/** @brief Number of exact standard data identifiers accepted in normal mode. */
+#define CAN_SERVICE_NORMAL_FILTER_ID_COUNT 3U
+
 /**
  * @brief CAN identifier formats supported by CAN 2.0B.
  */
@@ -54,7 +57,9 @@ typedef enum
  */
 typedef struct
 {
-    uint16_t normal_mode_standard_id;
+    uint16_t normal_mode_standard_ids[
+        CAN_SERVICE_NORMAL_FILTER_ID_COUNT
+    ];
     uint32_t recovery_holdoff_ms;
 } CanServiceConfiguration;
 

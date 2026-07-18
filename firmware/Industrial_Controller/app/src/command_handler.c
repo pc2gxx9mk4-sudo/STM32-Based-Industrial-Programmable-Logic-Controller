@@ -10,6 +10,7 @@
 #include "can_protocol_diagnostic.h"
 #include "can_service.h"
 #include "can_telemetry.h"
+#include "can_update_transport.h"
 #include "digital_input_bank.h"
 #include "digital_output_bank.h"
 #include "fault_history.h"
@@ -218,6 +219,7 @@ static void CommandHandler_PrintStorageStatus(void)
     NorFlashDeviceSnapshot nor_snapshot;
     StagedImageStorageSnapshot staged_snapshot;
     FirmwareUpdateCoordinatorSnapshot update_snapshot;
+    CanUpdateTransportSnapshot can_update_snapshot;
     PersistentConfigurationSnapshot configuration_snapshot;
     char output_line[512];
     int output_length;
@@ -228,6 +230,8 @@ static void CommandHandler_PrintStorageStatus(void)
         !StagedImageStorage_GetSnapshot(&staged_snapshot) ||
         !FirmwareUpdateCoordinator_GetSnapshot(
             &update_snapshot) ||
+        !CanUpdateTransport_GetSnapshot(
+            &can_update_snapshot) ||
         !PersistentConfiguration_GetSnapshot(
             &configuration_snapshot))
     {
@@ -263,6 +267,54 @@ static void CommandHandler_PrintStorageStatus(void)
     {
         (void)UartConsole_Write(
             "STORAGE_SPI: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "CAN_UPDATE: initialized=%s ready=%s state=%s result=%s "
+        "session=%s client=%u token=%u slot=%u descriptor=%u/114 "
+        "image=%lu/%lu page=%u next=%lu/%lu queue=%u "
+        "requests=%lu/%lu accepted=%lu/%lu duplicates=%lu "
+        "conflicts=%lu drops=%lu tx=%lu/%lu/%lu observed=%lu\r\n",
+        can_update_snapshot.initialized ? "YES" : "NO",
+        can_update_snapshot.ready ? "YES" : "NO",
+        CanUpdateTransport_StateToString(can_update_snapshot.state),
+        CanUpdateTransport_ResultToString(
+            can_update_snapshot.last_result),
+        can_update_snapshot.session_active ? "ACTIVE" : "NONE",
+        (unsigned int)can_update_snapshot.client_id,
+        (unsigned int)can_update_snapshot.session_token,
+        (unsigned int)can_update_snapshot.target_slot,
+        (unsigned int)can_update_snapshot.descriptor_bytes_received,
+        (unsigned long)can_update_snapshot.image_bytes_received,
+        (unsigned long)can_update_snapshot.expected_image_length,
+        (unsigned int)can_update_snapshot.page_buffer_length,
+        (unsigned long)can_update_snapshot.next_descriptor_block,
+        (unsigned long)can_update_snapshot.next_image_block,
+        (unsigned int)can_update_snapshot.response_queue_depth,
+        (unsigned long)can_update_snapshot.control_requests,
+        (unsigned long)can_update_snapshot.data_requests,
+        (unsigned long)can_update_snapshot.accepted_control_requests,
+        (unsigned long)can_update_snapshot.accepted_data_blocks,
+        (unsigned long)can_update_snapshot.duplicate_replays,
+        (unsigned long)can_update_snapshot.duplicate_conflicts,
+        (unsigned long)can_update_snapshot.queue_full_drops,
+        (unsigned long)can_update_snapshot.transmit_attempts,
+        (unsigned long)can_update_snapshot.successful_transmissions,
+        (unsigned long)can_update_snapshot.failed_transmit_attempts,
+        (unsigned long)can_update_snapshot.observed_loopback_responses
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "CAN_UPDATE: FORMAT ERROR\r\n"
         );
         return;
     }
