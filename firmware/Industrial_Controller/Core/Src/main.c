@@ -30,6 +30,7 @@
 /* USER CODE BEGIN Includes */
 
 #include "analog_monitor.h"
+#include "application_trial_monitor.h"
 #include "boot_metadata_store.h"
 #include "can_dispatcher.h"
 #include "can_loopback_diagnostic.h"
@@ -40,10 +41,12 @@
 #include "can_telemetry.h"
 #include "can_update_transport.h"
 #include "command_handler.h"
+#include "digital_output_bank.h"
 #include "fault_history.h"
 #include "fault_manager.h"
 #include "firmware_trust_store.h"
 #include "firmware_update_coordinator.h"
+#include "firmware_version.h"
 #include "fram_device.h"
 #include "modbus_application.h"
 #include "nor_flash_device.h"
@@ -109,6 +112,65 @@ static bool Main_FirmwareUpdateIsAuthorized(void *context)
   return false;
 }
 
+static bool Main_StoreConfirmedTrial(
+    const BootMetadata *metadata,
+    void *context
+)
+{
+  (void)context;
+  return BootMetadataStore_Store(metadata) ==
+      BOOT_METADATA_STORE_RESULT_STORED;
+}
+
+static void Main_ProcessApplicationTrial(bool required_modules_ready)
+{
+  ApplicationTrialHealthSample sample = {0};
+  PwmControlDiagnosticSnapshot pwm_snapshot;
+  DigitalOutputBankSnapshot output_snapshot;
+
+  sample.standby =
+      SystemStateMachine_GetState() == SYSTEM_STATE_STANDBY;
+  sample.no_active_fault = !FaultManager_IsActive();
+  sample.required_modules_ready = required_modules_ready;
+  sample.safety_input_inactive = !SafetyInput_IsActive();
+  sample.watchdog_refresh_enabled =
+      WatchdogManager_IsRefreshEnabled();
+
+  sample.pwm_safe = PwmControl_GetDiagnosticSnapshot(&pwm_snapshot);
+  if (sample.pwm_safe)
+  {
+    for (uint8_t channel = 0U;
+         channel < pwm_snapshot.channel_count;
+         channel++)
+    {
+      if ((pwm_snapshot.requested_percent[channel] != 0U) ||
+          (pwm_snapshot.applied_percent[channel] != 0U))
+      {
+        sample.pwm_safe = false;
+      }
+    }
+  }
+
+  sample.digital_outputs_safe =
+      DigitalOutputBank_GetSnapshot(&output_snapshot) &&
+      !output_snapshot.driver_enabled;
+  if (sample.digital_outputs_safe)
+  {
+    for (uint8_t channel = 0U;
+         channel < output_snapshot.channel_count;
+         channel++)
+    {
+      if (output_snapshot.requested[channel] ||
+          output_snapshot.applied[channel])
+      {
+        sample.digital_outputs_safe = false;
+      }
+    }
+  }
+
+  ApplicationTrialMonitor_Process(HAL_GetTick(), &sample);
+}
+
 /* USER CODE END 0 */
 
 /**
@@ -134,10 +196,14 @@ int main(void)
   bool storage_spi_ready;
   bool fram_device_ready = false;
   bool boot_metadata_ready = false;
+  bool boot_metadata_loaded = false;
   bool nor_flash_ready = false;
   bool staged_image_storage_ready = false;
   bool firmware_update_coordinator_initialized = false;
   bool signed_image_verifier_initialized = false;
+  bool trial_monitor_initialized = false;
+  bool trial_required_modules_ready = false;
+  BootMetadata startup_boot_metadata;
   bool persistent_configuration_ready;
   bool persistent_fault_history_ready;
   bool persistent_operating_counters_ready;
@@ -315,6 +381,16 @@ int main(void)
   }
 
   boot_metadata_ready = BootMetadataStore_Init();
+
+  if (boot_metadata_ready)
+  {
+    uint32_t boot_metadata_generation;
+    boot_metadata_loaded =
+        BootMetadataStore_Load(
+            &startup_boot_metadata,
+            &boot_metadata_generation) ==
+        BOOT_METADATA_STORE_RESULT_LOADED;
+  }
 
   persistent_configuration_ready =
       PersistentConfiguration_Init();
@@ -671,6 +747,39 @@ int main(void)
    */
   WatchdogManager_Init();
 
+  const ApplicationTrialMonitorConfiguration trial_configuration =
+  {
+    .product_id = FIRMWARE_PRODUCT_ID,
+    .release_counter = FIRMWARE_RELEASE_COUNTER,
+    .store = Main_StoreConfirmedTrial,
+    .context = NULL
+  };
+
+  trial_required_modules_ready =
+      safety_input_ready && output_control_ready &&
+      PwmControl_IsReady() && analog_monitor_ready &&
+      boot_metadata_ready;
+
+  trial_monitor_initialized = ApplicationTrialMonitor_Init(
+      &trial_configuration,
+#if INDUSTRIAL_RELOCATED_APPLICATION
+      boot_metadata_loaded ? &startup_boot_metadata : NULL
+#else
+      NULL
+#endif
+  );
+
+#if !INDUSTRIAL_RELOCATED_APPLICATION
+  (void)boot_metadata_loaded;
+#endif
+
+  if (!trial_monitor_initialized)
+  {
+    (void)UartConsole_Write(
+        "APPLICATION_TRIAL: INIT FAILED diagnostic=e\r\n"
+    );
+  }
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -757,6 +866,7 @@ int main(void)
      */
     StatusIndicator_Process();
     WatchdogManager_Process();
+    Main_ProcessApplicationTrial(trial_required_modules_ready);
 
     /* USER CODE END WHILE */
 

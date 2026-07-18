@@ -6,6 +6,7 @@
 #include "command_handler.h"
 
 #include "analog_monitor.h"
+#include "application_trial_monitor.h"
 #include "boot_metadata_store.h"
 #include "boot_policy.h"
 #include "can_loopback_diagnostic.h"
@@ -225,6 +226,7 @@ static void CommandHandler_PrintStorageStatus(void)
     CanUpdateTransportSnapshot can_update_snapshot;
     SignedImageVerifierSnapshot verifier_snapshot;
     BootMetadataStoreSnapshot boot_metadata_snapshot;
+    ApplicationTrialMonitorSnapshot trial_monitor_snapshot;
     PersistentConfigurationSnapshot configuration_snapshot;
     char output_line[512];
     int output_length;
@@ -241,6 +243,8 @@ static void CommandHandler_PrintStorageStatus(void)
             &verifier_snapshot) ||
         !BootMetadataStore_GetSnapshot(
             &boot_metadata_snapshot) ||
+        !ApplicationTrialMonitor_GetSnapshot(
+            &trial_monitor_snapshot) ||
         !PersistentConfiguration_GetSnapshot(
             &configuration_snapshot))
     {
@@ -276,6 +280,48 @@ static void CommandHandler_PrintStorageStatus(void)
     {
         (void)UartConsole_Write(
             "STORAGE_SPI: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "APPLICATION_TRIAL: initialized=%s enabled=%s tracking=%s "
+        "state=%s result=%s health_ms=%lu process=%lu healthy=%lu "
+        "unhealthy=%lu resets=%lu confirmations=%lu/%lu "
+        "store_fail=%lu profile=%s\r\n",
+        trial_monitor_snapshot.initialized ? "YES" : "NO",
+        trial_monitor_snapshot.enabled ? "YES" : "NO",
+        trial_monitor_snapshot.health_tracking ? "YES" : "NO",
+        ApplicationTrialMonitor_StateToString(
+            trial_monitor_snapshot.state
+        ),
+        ApplicationTrialMonitor_ResultToString(
+            trial_monitor_snapshot.last_result
+        ),
+        (unsigned long)trial_monitor_snapshot.last_healthy_duration_ms,
+        (unsigned long)trial_monitor_snapshot.process_calls,
+        (unsigned long)trial_monitor_snapshot.healthy_samples,
+        (unsigned long)trial_monitor_snapshot.unhealthy_samples,
+        (unsigned long)trial_monitor_snapshot.health_resets,
+        (unsigned long)trial_monitor_snapshot.successful_confirmations,
+        (unsigned long)trial_monitor_snapshot.confirmation_attempts,
+        (unsigned long)trial_monitor_snapshot.store_failures,
+#if INDUSTRIAL_RELOCATED_APPLICATION
+        "RELOCATED"
+#else
+        "DIRECT_DISABLED"
+#endif
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "APPLICATION_TRIAL: FORMAT ERROR\r\n"
         );
         return;
     }
