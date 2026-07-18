@@ -33,6 +33,25 @@
 #define MODBUS_STATUS_PWM_READY             (1U << 5U)
 #define MODBUS_STATUS_READ_ONLY             (1U << 6U)
 
+static uint8_t modbus_unit_address =
+    MODBUS_REGISTER_MAP_UNIT_ADDRESS;
+
+bool ModbusRegisterMap_ConfigureUnitAddress(uint8_t unit_address)
+{
+    if ((unit_address == 0U) || (unit_address > 247U))
+    {
+        return false;
+    }
+
+    modbus_unit_address = unit_address;
+    return true;
+}
+
+uint8_t ModbusRegisterMap_GetUnitAddress(void)
+{
+    return modbus_unit_address;
+}
+
 static bool ModbusRegisterMap_IsRangeInside(
     uint16_t start_address,
     uint16_t quantity,
@@ -206,7 +225,7 @@ ModbusRegisterReadResult ModbusRegisterMap_ReadHoldingRegisters(
                 break;
 
             case 0x0001U:
-                registers[index] = MODBUS_REGISTER_MAP_UNIT_ADDRESS;
+                registers[index] = modbus_unit_address;
                 break;
 
             case 0x0002U:

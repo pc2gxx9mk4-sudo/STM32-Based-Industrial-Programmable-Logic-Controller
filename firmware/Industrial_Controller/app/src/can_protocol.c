@@ -6,6 +6,7 @@
 #include "can_protocol.h"
 
 #include "analog_monitor.h"
+#include "can_addressing.h"
 #include "can_control_lease.h"
 #include "fault_manager.h"
 #include "firmware_version.h"
@@ -627,7 +628,7 @@ static void CanProtocol_CreateResponse(
     );
 
     response->id =
-        CAN_PROTOCOL_RESPONSE_ID;
+        CanAddressing_GetResponseId();
 
     response->id_type =
         CAN_ID_STANDARD;
@@ -1780,7 +1781,7 @@ bool CanProtocol_HandleFrame(
     if ((frame->id_type !=
          CAN_ID_STANDARD) ||
         (frame->id !=
-         CAN_PROTOCOL_REQUEST_ID))
+         CanAddressing_GetRequestId()))
     {
         return false;
     }

@@ -53,6 +53,16 @@ typedef struct
  */
 bool AnalogMonitor_Init(void);
 
+/** @brief Initializes the current adapter with validated startup calibration. */
+bool AnalogMonitor_InitWithConfiguration(
+    const AnalogInputChannelConfiguration *configuration
+);
+
+/** @brief Copies the reviewed current-profile default channel policy. */
+bool AnalogMonitor_GetDefaultConfiguration(
+    AnalogInputChannelConfiguration *configuration
+);
+
 /**
  * @brief Executes non-blocking acquisition, bank, and fault work.
  */

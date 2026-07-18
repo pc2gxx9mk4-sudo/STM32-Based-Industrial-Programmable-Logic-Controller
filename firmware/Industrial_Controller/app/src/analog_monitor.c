@@ -139,29 +139,46 @@ static void AnalogMonitor_ApplyFaultPolicy(
     }
 }
 
-bool AnalogMonitor_Init(void)
+bool AnalogMonitor_GetDefaultConfiguration(
+    AnalogInputChannelConfiguration *configuration
+)
+{
+    if (configuration == NULL)
+    {
+        return false;
+    }
+
+    *configuration = (AnalogInputChannelConfiguration)
+    {
+        .unit = ANALOG_INPUT_UNIT_MILLIVOLTS,
+        .adc_max_raw = ANALOG_ADC_MAX_RAW,
+        .gain_numerator = ANALOG_ADC_REFERENCE_MV,
+        .gain_denominator = ANALOG_ADC_MAX_RAW,
+        .offset = 0,
+        .normal_min = ANALOG_VALID_MIN_MV,
+        .normal_max = ANALOG_VALID_MAX_MV,
+        .confirmation_ms = ANALOG_RANGE_CONFIRMATION_MS,
+        .stale_timeout_ms = ANALOG_SAMPLE_STALE_TIMEOUT_MS
+    };
+
+    return true;
+}
+
+bool AnalogMonitor_InitWithConfiguration(
+    const AnalogInputChannelConfiguration *configuration
+)
 {
     const uint32_t now_ms = HAL_GetTick();
-    const AnalogInputBankConfiguration configuration =
+    AnalogInputBankConfiguration bank_configuration = {0};
+
+    if (configuration == NULL)
     {
-        .channel_count = 1U,
-        .channels =
-        {
-            {
-                .unit = ANALOG_INPUT_UNIT_MILLIVOLTS,
-                .adc_max_raw = ANALOG_ADC_MAX_RAW,
-                .gain_numerator = ANALOG_ADC_REFERENCE_MV,
-                .gain_denominator = ANALOG_ADC_MAX_RAW,
-                .offset = 0,
-                .normal_min = ANALOG_VALID_MIN_MV,
-                .normal_max = ANALOG_VALID_MAX_MV,
-                .confirmation_ms =
-                    ANALOG_RANGE_CONFIRMATION_MS,
-                .stale_timeout_ms =
-                    ANALOG_SAMPLE_STALE_TIMEOUT_MS
-            }
-        }
-    };
+        analog_monitor_initialized = false;
+        return false;
+    }
+
+    bank_configuration.channel_count = 1U;
+    bank_configuration.channels[0] = *configuration;
 
     analog_monitor_initialized = false;
     last_conversion_request_ms = now_ms;
@@ -172,13 +189,25 @@ bool AnalogMonitor_Init(void)
     adc_error_count = 0U;
     sample_overrun_count = 0U;
 
-    if (!AnalogInputBank_Init(&configuration, now_ms))
+    if (!AnalogInputBank_Init(&bank_configuration, now_ms))
     {
         return false;
     }
 
     analog_monitor_initialized = true;
     return true;
+}
+
+bool AnalogMonitor_Init(void)
+{
+    AnalogInputChannelConfiguration configuration;
+
+    if (!AnalogMonitor_GetDefaultConfiguration(&configuration))
+    {
+        return false;
+    }
+
+    return AnalogMonitor_InitWithConfiguration(&configuration);
 }
 
 void AnalogMonitor_Process(void)

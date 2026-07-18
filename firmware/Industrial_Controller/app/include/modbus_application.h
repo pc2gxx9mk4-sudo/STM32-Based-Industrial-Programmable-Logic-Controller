@@ -7,6 +7,7 @@
 #define MODBUS_APPLICATION_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 /**
  * @brief Initializes the frozen RTU server and physical transport profile.
@@ -14,6 +15,9 @@
  * Generated GPIO, TIM2, and USART3 initialization must already be complete.
  */
 bool ModbusApplication_Init(void);
+
+/** @brief Initializes Modbus with one validated startup unit address. */
+bool ModbusApplication_InitWithUnitAddress(uint8_t unit_address);
 
 /**
  * @brief Performs bounded receive, framing, response, and recovery work.

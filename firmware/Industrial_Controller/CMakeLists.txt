@@ -64,6 +64,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/modbus_register_map.c
     app/src/modbus_application.c
     app/src/persistent_configuration.c
+    app/src/runtime_configuration.c
     app/src/persistent_fault_history.c
     app/src/persistent_operating_counters.c
     app/src/persistent_storage_scheduler.c
@@ -86,6 +87,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     security/third_party/monocypher-4.0.3/monocypher-ed25519.c
 
     app/src/can_control_lease.c
+    app/src/can_addressing.c
     app/src/can_loopback_diagnostic.c
     app/src/can_protocol.c
     app/src/can_protocol_diagnostic.c

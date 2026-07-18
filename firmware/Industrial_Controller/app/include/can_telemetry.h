@@ -11,12 +11,30 @@
 
 #include "can_service.h"
 
+#define CAN_TELEMETRY_STATUS_PERIOD_MIN_MS       50U
+#define CAN_TELEMETRY_STATUS_PERIOD_MAX_MS       1000U
+#define CAN_TELEMETRY_ANALOG_PERIOD_MIN_MS       100U
+#define CAN_TELEMETRY_ANALOG_PERIOD_MAX_MS       5000U
+#define CAN_TELEMETRY_DIAGNOSTIC_PERIOD_MIN_MS   500U
+#define CAN_TELEMETRY_DIAGNOSTIC_PERIOD_MAX_MS   10000U
+
+/** @brief Immutable startup telemetry scheduling policy. */
+typedef struct
+{
+    uint16_t status_period_ms;
+    uint16_t analog_period_ms;
+    uint16_t diagnostic_period_ms;
+} CanTelemetryConfiguration;
+
 /**
  * @brief Read-only telemetry scheduler, queue, and loopback diagnostics.
  */
 typedef struct
 {
     bool initialized;
+    uint16_t status_period_ms;
+    uint16_t analog_period_ms;
+    uint16_t diagnostic_period_ms;
 
     uint32_t status_frames_sent;
     uint32_t status_frames_skipped;
@@ -57,6 +75,11 @@ typedef struct
  * @return true when telemetry initialized successfully.
  */
 bool CanTelemetry_Init(void);
+
+/** @brief Initializes telemetry with validated startup-only periods. */
+bool CanTelemetry_InitWithConfiguration(
+    const CanTelemetryConfiguration *configuration
+);
 
 /**
  * @brief Performs bounded event collection and at most one transmit attempt.
