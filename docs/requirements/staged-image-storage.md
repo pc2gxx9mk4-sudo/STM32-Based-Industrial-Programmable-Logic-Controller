@@ -77,6 +77,7 @@ Out of scope:
 | SIS-REQ-030 | Program and metadata buffers shall be fixed 256-byte arrays. |
 | SIS-REQ-031 | Preparation shall erase only `1 + ceil(image_length / 4096)` sectors. |
 | SIS-REQ-032 | The remaining NOR region from `0x100000` through `0xFFFFFF` shall not be accessed. |
+| SIS-REQ-033 | A caller shall be able to request cooperative abandonment before commit; the module shall finish at most the already-active NOR operation, issue no commit, and return to IDLE with the target invalid. |
 
 ## Interfaces
 
@@ -84,6 +85,8 @@ Out of scope:
 - `StagedImageStorage_StartPrepare()` begins target-slot invalidation and erase.
 - `StagedImageStorage_StartWrite()` accepts the next sequential chunk.
 - `StagedImageStorage_StartFinalize()` validates length/CRC and commits metadata.
+- `StagedImageStorage_RequestAbort()` abandons an uncommitted session without
+  starting another media operation.
 - `StagedImageStorage_Process()` advances one cooperative phase.
 - `StagedImageStorage_HasPendingWork()` integrates with the persistence scheduler.
 - `StagedImageStorage_GetSlot()` and `GetSnapshot()` provide cached diagnostics.

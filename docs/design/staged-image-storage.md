@@ -60,12 +60,19 @@ READY_FOR_DATA with complete image
 
 any modifying-operation failure
     -> FAILED (target remains manifest-invalid)
+
+prepare/write/body-finalization before commit
+  RequestAbort -> finish only an already-active NOR operation -> IDLE/ABORTED
 ```
 
 `FAILED` is a stable diagnostic state. A new `StartPrepare()` may recover by
 erasing the same eligible target slot after the low-level NOR device has been
 explicitly reinitialized. The current module does not automatically retry or
 reinitialize failed media.
+
+Abort is rejected after the commit operation has been enqueued because validity
+may already be crossing its one-way activation boundary. Before that boundary,
+abort never starts a new erase/program and never writes `CMIT`.
 
 ## Low-Level Operation Handshake
 

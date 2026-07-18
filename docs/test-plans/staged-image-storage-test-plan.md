@@ -30,11 +30,12 @@ Status terms: `PASS`, `FAIL`, `BLOCKED`, `NOT RUN`, and `HIL REQUIRED`.
 | SIS-T016 | 003,015 | Power cut after every body/commit byte prefix | Reinitialize copied media | No prefix before complete `CMIT` is valid; complete record recovers | Host unit | Fake media | NOT RUN |
 | SIS-T017 | 016-018 | Successful commit | Read cached slot/snapshot | Fields/generation/progress exact; no extra media access; no authentication claim | Host unit | Read-only | NOT RUN |
 | SIS-T018 | 024,026,030 | Reduced counter maximum and source review | Repeat invalid/failure actions | Counters saturate; fixed buffers; no heap/delay/unbounded loop | Host unit/review | Fake media | NOT RUN |
-| SIS-T019 | 029 | Fault, staged, direct NOR, and counter work pending | Run scheduler matrix | Fault first, staged second, direct NOR third, counter last | Host unit | Fake services | NOT RUN |
-| SIS-T020 | 001-032 | Complete source tree | `git diff --check`, clean ARM build, full host suite | Warning-free build and no regression | Build | No media | NOT RUN |
-| SIS-T021 | 002,019 | Correct NUCLEO without NOR | Flash/reset/UART `e` | Staged storage disabled, no valid slots, zero erase/program commands, safe outputs | Target/manual | Read-only | NOT RUN |
-| SIS-T022 | 001-032 | Approved NOR on controlled fixture | Prepare/write/finalize/reboot scratch slot | Physical timing, bytes, recovery, and CS isolation match format | HIL | Dedicated scratch slot | HIL REQUIRED |
-| SIS-T023 | 020-021 | Approved NOR and power-cut fixture | Interrupt every erase/body/commit phase | Alternate candidate preserved; incomplete target rejected | HIL | Controlled power/load-free | HIL REQUIRED |
+| SIS-T019 | 020-021,033 | Prepare/write/body active, including NOR busy | Request abort | No new operation starts; at most the active operation finishes; no commit; target invalid; returns IDLE | Host unit | Fake media | NOT RUN |
+| SIS-T020 | 029 | Fault, staged, direct NOR, and counter work pending | Run scheduler matrix | Fault first, staged second, direct NOR third, counter last | Host unit | Fake services | NOT RUN |
+| SIS-T021 | 001-033 | Complete source tree | `git diff --check`, clean ARM build, full host suite | Warning-free build and no regression | Build | No media | NOT RUN |
+| SIS-T022 | 002,019 | Correct NUCLEO without NOR | Flash/reset/UART `e` | Staged storage disabled, no valid slots, zero erase/program commands, safe outputs | Target/manual | Read-only | NOT RUN |
+| SIS-T023 | 001-033 | Approved NOR on controlled fixture | Prepare/write/finalize/reboot scratch slot | Physical timing, bytes, recovery, and CS isolation match format | HIL | Dedicated scratch slot | HIL REQUIRED |
+| SIS-T024 | 020-021,033 | Approved NOR and power-cut fixture | Interrupt every erase/body/commit phase | Alternate candidate preserved; incomplete target rejected | HIL | Controlled power/load-free | HIL REQUIRED |
 
 ## Commands and Evidence
 
