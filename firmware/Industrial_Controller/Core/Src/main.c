@@ -44,6 +44,7 @@
 #include "modbus_application.h"
 #include "output_control.h"
 #include "persistent_configuration.h"
+#include "persistent_fault_history.h"
 #include "pwm_control.h"
 #include "reset_diagnostics.h"
 #include "safety_input.h"
@@ -110,6 +111,7 @@ int main(void)
   bool storage_spi_ready;
   bool fram_device_ready = false;
   bool persistent_configuration_ready;
+  bool persistent_fault_history_ready;
   FramDeviceBus fram_bus = {0};
   const CanServiceConfiguration can_service_configuration =
   {
@@ -273,6 +275,9 @@ int main(void)
   persistent_configuration_ready =
       PersistentConfiguration_Init();
 
+  persistent_fault_history_ready =
+      PersistentFaultHistory_Init();
+
   if (storage_spi_ready)
   {
     (void)UartConsole_Write(
@@ -287,17 +292,28 @@ int main(void)
     );
   }
 
-  if (fram_device_ready &&
-      persistent_configuration_ready)
+  if (fram_device_ready)
   {
     (void)UartConsole_Write(
-        "FRAM: READY device=CY15B256Q configuration=READY\r\n"
+        "FRAM: READY device=CY15B256Q configuration="
+    );
+
+    (void)UartConsole_Write(
+        persistent_configuration_ready ? "READY" : "NOT_READY"
+    );
+
+    (void)UartConsole_Write(
+        " fault_journal="
+    );
+
+    (void)UartConsole_Write(
+        persistent_fault_history_ready ? "READY\r\n" : "NOT_READY\r\n"
     );
   }
   else
   {
     (void)UartConsole_Write(
-        "FRAM: NOT READY configuration=DISABLED "
+        "FRAM: NOT READY configuration=DISABLED fault_journal=DISABLED "
         "diagnostic=e\r\n"
     );
   }
@@ -533,6 +549,12 @@ int main(void)
      */
     OutputControl_Process();
     PwmControl_Process();
+
+    /*
+     * Persist at most one fault-journal phase only after outputs have been
+     * enforced for this loop iteration.
+     */
+    PersistentFaultHistory_Process();
 
     /*
      * Update status indication and refresh the watchdog after one complete

@@ -19,6 +19,7 @@
 #include "modbus_rtu_server.h"
 #include "output_control.h"
 #include "persistent_configuration.h"
+#include "persistent_fault_history.h"
 #include "pwm_control.h"
 #include "rs485_service.h"
 #include "storage_spi_bus.h"
@@ -141,6 +142,7 @@ static void CommandHandler_PrintHelp(void)
         "d=fault, "
         "?=help\r\n"
         "h=history, "
+        "j=persistent fault journal, "
         "x=clear history, "
         "w=watchdog reset, "
         "k=CAN raw loopback test, "
@@ -588,6 +590,126 @@ static void CommandHandler_ClearFaultHistory(void)
     (void)UartConsole_Write(
         "RESULT: fault history cleared\r\n"
     );
+}
+
+/**
+ * @brief Prints cached persistent fault-journal diagnostics.
+ */
+static void CommandHandler_PrintPersistentFaultHistory(void)
+{
+    PersistentFaultHistorySnapshot snapshot;
+    char output_line[360];
+    int output_length;
+
+    if (!PersistentFaultHistory_GetSnapshot(&snapshot))
+    {
+        (void)UartConsole_Write(
+            "FAULT_JOURNAL: SNAPSHOT UNAVAILABLE\r\n"
+        );
+        return;
+    }
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "FAULT_JOURNAL: initialized=%s ready=%s conflict=%u "
+        "phase=%s queue=%u records=%u next_slot=%u "
+        "next_sequence=%lu boot_session=%lu\r\n",
+        snapshot.initialized ? "YES" : "NO",
+        snapshot.ready ? "YES" : "NO",
+        snapshot.recovery_conflict ? 1U : 0U,
+        PersistentFaultHistory_PhaseToString(snapshot.phase),
+        (unsigned int)snapshot.queue_depth,
+        (unsigned int)snapshot.valid_record_count,
+        (unsigned int)snapshot.next_slot_index,
+        (unsigned long)snapshot.next_sequence,
+        (unsigned long)snapshot.boot_session_id
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "FAULT_JOURNAL: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "FAULT_JOURNAL_COUNTERS: scan=%lu valid=%lu empty=%lu "
+        "format=%lu semantic=%lu crc=%lu recovery_io=%lu "
+        "queued=%lu backfill=%lu dropped=%lu unsupported=%lu "
+        "unavailable=%lu appended=%lu/%lu failed=%lu "
+        "append_io=%lu verify=%lu\r\n",
+        (unsigned long)snapshot.scan_chunks_read,
+        (unsigned long)snapshot.scanned_valid_records,
+        (unsigned long)snapshot.scanned_uncommitted_records,
+        (unsigned long)snapshot.scan_format_failures,
+        (unsigned long)snapshot.scan_semantic_failures,
+        (unsigned long)snapshot.scan_crc_failures,
+        (unsigned long)snapshot.recovery_io_failures,
+        (unsigned long)snapshot.queued_records,
+        (unsigned long)snapshot.backfilled_records,
+        (unsigned long)snapshot.queue_drop_count,
+        (unsigned long)snapshot.unsupported_record_count,
+        (unsigned long)snapshot.unavailable_queue_attempts,
+        (unsigned long)snapshot.successful_appends,
+        (unsigned long)snapshot.append_attempts,
+        (unsigned long)snapshot.failed_appends,
+        (unsigned long)snapshot.append_io_failures,
+        (unsigned long)snapshot.verification_failures
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "FAULT_JOURNAL_COUNTERS: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    if (!snapshot.newest_record_valid)
+    {
+        (void)UartConsole_Write(
+            "FAULT_JOURNAL_NEWEST: NONE\r\n"
+        );
+        return;
+    }
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "FAULT_JOURNAL_NEWEST: sequence=%lu boot_session=%lu "
+        "time=%lu ms fault=%s event=%s state=%s\r\n",
+        (unsigned long)snapshot.newest_record.sequence,
+        (unsigned long)snapshot.newest_record.boot_session_id,
+        (unsigned long)snapshot.newest_record.timestamp_ms,
+        FaultManager_FaultToString(snapshot.newest_record.fault),
+        FaultHistory_EventTypeToString(
+            snapshot.newest_record.event_type
+        ),
+        SystemStateMachine_StateToString(
+            snapshot.newest_record.state_after_event
+        )
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "FAULT_JOURNAL_NEWEST: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
 }
 
 /**
@@ -1726,6 +1848,11 @@ void CommandHandler_Process(void)
         case 'h':
         case 'H':
             CommandHandler_PrintFaultHistory();
+            break;
+
+        case 'j':
+        case 'J':
+            CommandHandler_PrintPersistentFaultHistory();
             break;
 
         case 'x':
