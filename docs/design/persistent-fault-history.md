@@ -2,7 +2,7 @@
 
 ## Status and Scope
 
-Status: FROZEN FOR IMPLEMENTATION
+Status: IMPLEMENTED; SOFTWARE VERIFIED; PHYSICAL HIL OPEN
 
 This module adds a deferred, power-loss-tolerant F-RAM journal behind the
 existing RAM `FaultHistory`. It does not turn storage into a safety dependency

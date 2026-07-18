@@ -2,7 +2,7 @@
 
 ## Document Status
 
-Status: FROZEN BEFORE IMPLEMENTATION
+Status: IMPLEMENTED; SOFTWARE VERIFIED; PHYSICAL HIL OPEN
 
 Target: STM32F446RET6 cooperative main loop
 
