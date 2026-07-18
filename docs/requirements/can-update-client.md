@@ -36,7 +36,7 @@ and fails without making authenticity or bootability claims.
 | CUC-REQ-001 | Wire constants shall match `docs/protocols/can-firmware-update.md` without importing target compiler artifacts. |
 | CUC-REQ-002 | The bundle format shall be explicitly little-endian, versioned, exact-length, and protected by a CRC32 over descriptor plus image. |
 | CUC-REQ-003 | Bundle creation shall accept exactly one 114-byte externally generated descriptor and one image, then verify declared length, image CRC32, and SHA-256 before writing output. |
-| CUC-REQ-004 | Descriptor parsing shall reject zero signature algorithm/key ID, invalid image length, a zero signature field, and trailing or truncated input. It shall not claim that the signature is authentic. |
+| CUC-REQ-004 | Descriptor parsing shall reject zero signature algorithm/key ID, zero firmware version/target ID, invalid image length, a zero signature field, and trailing or truncated input. It shall not claim that the signature is authentic. |
 | CUC-REQ-005 | The client shall issue BEGIN_DESCRIPTOR, 29 descriptor blocks, OPEN, sequential image blocks, FINALIZE, and state polling in the frozen order. |
 | CUC-REQ-006 | Control frames shall use a nonzero client ID, modulo-256 sequence values, and the token returned by OPEN for session operations. |
 | CUC-REQ-007 | Data blocks shall use a 24-bit little-endian index, four payload bytes, zero final padding, and wait for a matching ACK before advancing. |
@@ -95,4 +95,3 @@ and fails without making authenticity or bootability claims.
 - The future signing tool will generate the 114-byte descriptor consumed here.
 - Slot selection remains an explicit operator decision until a read-only slot
   inventory protocol is reviewed.
-

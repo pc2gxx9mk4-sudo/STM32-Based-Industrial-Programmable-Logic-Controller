@@ -87,7 +87,9 @@ Defaults:
 All values are validated. A monotonic clock and sleep function are injected in
 tests. KEEPALIVE uses the active token during PREPARING/READY/WRITING waits and
 is never sent after FINALIZE because the target finalization boundary already
-owns completion.
+owns completion. The configured response-timeout/retry window may not exceed
+four seconds, preserving margin before the target's five-second inactivity
+timeout.
 
 ## Abort and Error Handling
 
@@ -143,4 +145,3 @@ JSON inspection emits descriptor metadata, computed digest values, and a clear
 5. Run one transfer.
 6. Best-effort abort on an active-session failure.
 7. Shutdown the adapter in `finally`.
-
