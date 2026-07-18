@@ -115,8 +115,10 @@ two-node, termination, protection, and signal-integrity work remains HIL.
 
 ## Milestone E: Persistent Storage
 
-Status: FIRST SOFTWARE FEATURE COMPLETE and merged with `--no-ff` into
-`integration/io-platform`; physical F-RAM HIL remains open.
+Status: F-RAM configuration, persistent fault history, and persistent
+operating-counter software are merged with `--no-ff` into
+`integration/io-platform`. The SPI NOR device foundation is software-complete
+on its feature branch; physical F-RAM and NOR HIL remain open.
 
 The first feature covers the shared SPI owner, selected 32 KiB F-RAM,
 exact identity/status gating, dual-slot versioned configuration, CRC32,
@@ -129,7 +131,8 @@ absent-media target boot safely remained not ready with zero writes.
 - FRAM abstraction
 - Versioned configuration and CRC
 - Persistent counters and fault history
-- SPI NOR staged-image storage and metadata
+- SPI NOR device foundation
+- Staged-image storage and metadata
 - Storage error and recovery behavior
 
 The second storage feature is software-complete and merged with `--no-ff` into
@@ -141,6 +144,20 @@ change is required because it reuses the integrated SPI2/FRAM stack. All 20
 host executables, the clean ARM build, flash/verify, absent-media boot, real
 fault isolation, and raw CAN regression passed; physical journal HIL remains
 open.
+
+The third storage feature adds CRC-protected, commit-last boot/reset/RUN
+counters in an eight-record circular F-RAM area with 10 s cooperative RUN-time
+checkpoints. It is merged into `integration/io-platform`; all 22 host
+executables, clean ARM build, flash/verify, absent-media boot, and safe raw CAN
+regression passed. Physical F-RAM interruption HIL remains open.
+
+The fourth storage feature freezes the `W25Q128JVSIQ` baseline and adds an
+exact-identity/status-gated, fail-closed NOR driver with bounded reads and
+cooperative page-program/4 KiB erase plus full readback verification. All 23
+host executables, clean ARM build, flash/verify, absent-device zero-write
+diagnostics, and raw CAN loopback passed. The full protocol target suite was
+safety-gated by a real analog fault. Physical NOR HIL remains open; staged-image
+metadata is the next storage feature and is not part of this driver.
 
 ## Milestone F: Boot and Recovery
 

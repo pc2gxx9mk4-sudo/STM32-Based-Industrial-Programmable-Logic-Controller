@@ -4,13 +4,13 @@
 
 | Item | Value |
 |---|---|
-| Date | 2026-07-17 |
-| Active branch | `integration/io-platform` |
+| Date | 2026-07-18 |
+| Active branch | `feature/spi-nor-device` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/analog-input-platform` |
+| Completed feature branch | `feature/persistent-operating-counters` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `bb2716e merge: integrate persistent fault history` |
-| Current milestone | Persistent storage counters/journal is the next software module |
+| Integration tip | `27ed7b6 integration: record counter merge verification` |
+| Current milestone | SPI NOR device foundation software complete; physical HIL pending |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -27,6 +27,37 @@ enclosure, cables, development tools, and test equipment. Reliability,
 galvanic isolation, field protection, reset-safe outputs, and procurement from
 authorized distributors are design gates and shall not be removed merely to
 meet the target. Cost exceptions require an explicit trade-off review.
+
+## SPI NOR Device Foundation
+
+The active feature selects the Winbond `W25Q128JVSIQ` as the standard-SPI NOR
+baseline: 16 MiB, 3.3 V, SOIC-8, industrial temperature, JEDEC `EF 40 18`,
+256-byte pages, and 4 KiB sectors. It reuses the user-generated SPI2 profile on
+PB13/PB14/PB15 and the reset-High PC4 chip select. No CubeMX change was needed
+and the pin-conflict audit remains clean.
+
+The low-level driver performs a read-only identity/status gate, bounded reads,
+program precondition checks, WREN/WEL sequencing, and cooperative page-program
+and sector-erase state machines. One `Process()` call performs at most one SPI
+transaction. Program and erase use 10 ms and 1000 ms wrap-safe timeouts and
+verify the resulting page or complete sector. Failure after a modifying
+operation marks the device not ready; no chip-erase or status-write command is
+implemented.
+
+All 23 host executables passed. Focused evidence includes 6,176 NOR assertions,
+439 shared-bus assertions, and 21 scheduler assertions. The warning-free clean
+ARM build uses 102,204 bytes Flash and 8,800 bytes RAM. The uniquely identified
+STM32F446 target was programmed and verified. With no NOR fitted, UART returned
+ID `FF-FF-FF`, not ready, and zero program/erase requests and commands. Raw CAN
+loopback passed in 2 ms; the full protocol suite was correctly blocked by the
+real PA0 analog-undervoltage fault while all PWM requests, applied duties, and
+timer compare registers remained zero.
+
+Physical identity, read/program/erase timing, power-interruption, shared-bus,
+retention, temperature/voltage, and PCB signal-integrity evidence remain HIL
+REQUIRED. Staged-image metadata, download transport, authenticity,
+anti-rollback, and bootloader behavior are separate future modules. Detailed
+evidence is in `docs/test-results/spi-nor-device-2026-07-18.md`.
 
 ## Completed F-RAM Persistence Software Module
 
