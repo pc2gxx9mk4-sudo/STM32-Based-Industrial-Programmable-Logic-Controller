@@ -388,9 +388,10 @@ static void TestFailureCleanup(void)
     HOST_EXPECT(snapshot.aborted_transaction_count == 2U);
 }
 
-static void TestFramAdapterAndCounterSaturation(void)
+static void TestDeviceAdaptersAndCounterSaturation(void)
 {
     FramDeviceBus fram_bus;
+    NorFlashDeviceBus nor_bus;
     StorageSpiBusSnapshot snapshot;
     const uint8_t byte = 0x5AU;
 
@@ -412,6 +413,26 @@ static void TestFramAdapterAndCounterSaturation(void)
     HOST_EXPECT(host_fram_cs_state == GPIO_PIN_SET);
     HOST_EXPECT(host_nor_cs_state == GPIO_PIN_SET);
     HOST_EXPECT(!StorageSpiBus_GetFramBus(NULL));
+
+    HOST_EXPECT(StorageSpiBus_GetNorBus(&nor_bus));
+    HOST_EXPECT(nor_bus.begin_transaction != NULL);
+    HOST_EXPECT(nor_bus.transfer != NULL);
+    HOST_EXPECT(nor_bus.end_transaction != NULL);
+    HOST_EXPECT(nor_bus.context == NULL);
+    HOST_EXPECT(nor_bus.begin_transaction(nor_bus.context));
+    HOST_EXPECT(host_fram_cs_state == GPIO_PIN_SET);
+    HOST_EXPECT(host_nor_cs_state == GPIO_PIN_RESET);
+    HOST_EXPECT(
+        nor_bus.transfer(
+            &byte,
+            NULL,
+            1U,
+            nor_bus.context)
+    );
+    nor_bus.end_transaction(nor_bus.context);
+    HOST_EXPECT(host_fram_cs_state == GPIO_PIN_SET);
+    HOST_EXPECT(host_nor_cs_state == GPIO_PIN_SET);
+    HOST_EXPECT(!StorageSpiBus_GetNorBus(NULL));
 
     for (uint8_t index = 0U; index < 5U; index++)
     {
@@ -449,7 +470,7 @@ int main(void)
     TestSelectionAndNestedBegin();
     TestTransferModes();
     TestFailureCleanup();
-    TestFramAdapterAndCounterSaturation();
+    TestDeviceAdaptersAndCounterSaturation();
 
     if (host_failure_count == 0U)
     {
