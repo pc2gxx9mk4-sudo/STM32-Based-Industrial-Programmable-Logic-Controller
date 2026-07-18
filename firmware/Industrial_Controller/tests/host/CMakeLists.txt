@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.22)
 
 project(industrial_controller_host_tests C)
 
+find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -603,4 +605,17 @@ target_compile_options(persistent_storage_scheduler_host_test PRIVATE
 add_test(
     NAME persistent_storage_scheduler_host_test
     COMMAND persistent_storage_scheduler_host_test
+)
+
+set(CAN_UPDATE_TOOL_ROOT "${FIRMWARE_ROOT}/../../tools/can_update")
+
+add_test(
+    NAME can_update_client_host_test
+    COMMAND
+        ${CMAKE_COMMAND} -E env
+        "PYTHONPATH=${CAN_UPDATE_TOOL_ROOT}"
+        ${Python3_EXECUTABLE} -m unittest discover
+        -s "${CAN_UPDATE_TOOL_ROOT}/tests"
+        -t "${CAN_UPDATE_TOOL_ROOT}"
+        -v
 )

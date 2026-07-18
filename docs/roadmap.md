@@ -176,9 +176,10 @@ update coordinator is software-complete and target-verified on
 `integration/io-platform` at `a95ca8f`. The separate CAN application-staging
 wire transport is software-complete and target-verified on
 `feature/can-update-transport` and merged with `--no-ff` into
-`integration/io-platform` at `2353ec5`. A host downloader,
-cryptographic image verification, anti-rollback, boot selection, confirmation,
-and rollback remain.
+`integration/io-platform` at `2353ec5`. The host bundle/downloader is
+software-complete and verified on `feature/can-update-client`; integration is
+pending. Cryptographic descriptor generation/verification, anti-rollback,
+boot selection, confirmation, and rollback remain.
 
 - Flash/RAM budget
 - Signed image format

@@ -5,18 +5,48 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/can-update-client` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/can-update-transport` |
+| Completed feature branch | `feature/can-update-client` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `2353ec5 merge: integrate CAN update transport` |
-| Current milestone | CAN update transport integrated; host update client is next |
+| Integration tip | `7afb7ca docs: record CAN update transport integration` |
+| Current milestone | CAN update host client verified; integration pending |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
 | Cost target | CAD 150–200 for the controller electronics BOM; provisional accounting basis |
+
+## CAN Update Host Client
+
+The host-only feature adds an exact little-endian `ICUP` bundle format, strict
+descriptor/image CRC32 and SHA-256 validation, text/JSON inspection, a bounded
+stop-and-wait client, and an optional `python-can` 4.x adapter. Real transfer
+requires explicit interface, channel, bitrate, node, slot, and physical
+maintenance-authorization acknowledgement. The client uses byte-identical
+timeout retransmission, complete response correlation, BUSY polling,
+keepalive, a finite overall deadline, and one best-effort abort after active
+session failures.
+
+The tool accepts only an externally generated 114-byte descriptor and never
+accepts a private key. Successful transfer means structural staging only;
+inspection and reports explicitly retain `signature_verified=false`.
+
+All 27 Python unit/CLI/fake-target cases passed, including maximum-size bundle,
+all truncation boundaries, duplicate-safe retry, sequence wrap, malformed
+responses, flow control, authorization refusal, deadline, interrupt, and abort.
+The complete host CTest regression passed 27/27 executables. A warning-free
+clean ARM build produced the unchanged 120,616-byte Flash / 10,560-byte RAM
+image with SHA-256
+`0282675983c14784e4877ef0149f3b56dd8f746109fc45987f97209a55213d09`.
+Because target firmware was byte-identical to the already flashed transport
+image, no redundant target programming was performed for this host-only
+feature. External transfer remains HIL REQUIRED. Details are in
+`docs/test-results/can-update-client-2026-07-18.md`.
+
+No CubeMX change was needed. Cryptographic descriptor generation/verification,
+anti-rollback, boot metadata, and bootloader/recovery remain separate modules.
 
 ## Cost Target
 
