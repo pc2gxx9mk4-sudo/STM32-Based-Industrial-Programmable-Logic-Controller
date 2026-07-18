@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `feature/staged-image-storage` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/staged-image-storage` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `8a10cbd docs: record SPI NOR integration verification` |
-| Current milestone | Staged-image storage verified; integration pending |
+| Integration tip | `bea0503 merge: integrate staged image storage` |
+| Current milestone | Staged-image storage integrated; firmware update transport is next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -62,6 +62,11 @@ Evidence is in
 No CubeMX change was required. Firmware transport, cryptographic verification,
 anti-rollback, boot selection, confirmation, and rollback remain separate
 modules.
+
+The preserved feature history was merged with `--no-ff` into
+`integration/io-platform` at `bea0503`. The merged tree passed another
+warning-free clean ARM build at 107,056 bytes Flash and 9,832 bytes RAM and
+all 24 host executables. `main` remains unchanged.
 
 ## SPI NOR Device Foundation
 

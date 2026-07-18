@@ -119,8 +119,8 @@ Status: F-RAM configuration, persistent fault history, and persistent
 operating-counter software are merged with `--no-ff` into
 `integration/io-platform`. The SPI NOR device foundation is also
 software-complete and merged with `--no-ff`; physical F-RAM and NOR HIL remain
-open. Staged-image storage is software-complete and target-verified on
-`feature/staged-image-storage`; integration is pending.
+open. Staged-image storage is software-complete, target-verified, and merged
+with `--no-ff` into `integration/io-platform` at `bea0503`.
 
 The first feature covers the shared SPI owner, selected 32 KiB F-RAM,
 exact identity/status gating, dual-slot versioned configuration, CRC32,
