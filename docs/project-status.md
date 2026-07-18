@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-17 |
-| Active branch | `feature/rs485-modbus-rtu` |
+| Active branch | `feature/fram-persistent-configuration` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/analog-input-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `4b71c93 merge: integrate RS-485 Modbus RTU server` |
-| Current milestone | RS-485 / Modbus RTU software complete; external HIL pending |
+| Integration tip | `0eaf5e8 docs: record RS-485 integration verification` |
+| Current milestone | F-RAM persistent-configuration foundation in development |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -27,6 +27,26 @@ enclosure, cables, development tools, and test equipment. Reliability,
 galvanic isolation, field protection, reset-safe outputs, and procurement from
 authorized distributors are design gates and shall not be removed merely to
 meet the target. Cost exceptions require an explicit trade-off review.
+
+## Active F-RAM Persistence Module
+
+The active feature establishes the external nonvolatile-memory foundation
+without mixing in SPI NOR or bootloader work. The selected baseline is the
+active/preferred Infineon `CY15B256Q-SXE`, a 32 KiB, -40 to +125 degrees
+Celsius SPI F-RAM. Mouser Canada showed 1,595 units at approximately CAD 17.48
+on 2026-07-17; availability and price require recheck before procurement.
+
+The frozen software scope is one shared SPI2 owner, exact F-RAM identity and
+status gating, explicit little-endian media serialization, two 256-byte
+configuration slots, CRC32, verify-before-commit ordering, generation wrap,
+fault recovery, saturating diagnostics, and host fault injection. Stored
+payloads are not yet applied to CAN, Modbus, analog calibration, outputs, or
+the RAM-only fault history.
+
+CubeMX does not yet configure SPI2, PA4 `FRAM_CS`, or PC4 `NOR_CS`. The user
+must generate that profile before the target adapter can be integrated. No
+physical F-RAM exists on the current NUCLEO board, so identity/read/write,
+power-loss, retention, and signal-integrity evidence remain HIL REQUIRED.
 
 ## RS-485 / Modbus RTU Status
 

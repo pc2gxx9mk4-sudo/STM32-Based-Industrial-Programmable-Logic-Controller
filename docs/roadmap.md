@@ -103,8 +103,10 @@ validation remains HIL REQUIRED.
 
 ## Milestone D: RS-485 and Modbus RTU
 
-Status: ACTIVE on `feature/rs485-modbus-rtu`. The initial frozen scope is a
-read-only server so a second remote-control path cannot bypass CAN ownership.
+Status: SOFTWARE COMPLETE and merged with `--no-ff` into
+`integration/io-platform`. The implemented scope is a read-only server so a
+second remote-control path cannot bypass CAN ownership. External transceiver,
+two-node, termination, protection, and signal-integrity work remains HIL.
 
 - Freeze USART and DE/RE pin allocation
 - Define frame timing and CRC ownership
@@ -112,6 +114,13 @@ read-only server so a second remote-control path cannot bypass CAN ownership.
 - Validate half-duplex direction timing in HIL
 
 ## Milestone E: Persistent Storage
+
+Status: ACTIVE on `feature/fram-persistent-configuration`.
+
+The first frozen feature covers the shared SPI owner, selected 32 KiB F-RAM,
+exact identity/status gating, dual-slot versioned configuration, CRC32,
+verify-before-commit power-loss recovery, and diagnostics. It deliberately
+does not apply configuration to live modules or combine NOR/bootloader work.
 
 - FRAM abstraction
 - Versioned configuration and CRC
