@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `feature/firmware-update-transport` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/firmware-update-transport` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `bea0503 merge: integrate staged image storage` |
-| Current milestone | Update coordinator verified; integration pending |
+| Integration tip | `a95ca8f merge: integrate firmware update coordinator` |
+| Current milestone | Update coordinator integrated; wire transport is next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -58,6 +58,11 @@ No CubeMX change was made. The future service/boot input requires a separate
 pin-allocation and CubeMX step performed by the user. Wire transport,
 cryptographic verification, boot selection, confirmation, and rollback remain
 separate modules.
+
+The preserved feature history was merged with `--no-ff` into
+`integration/io-platform` at `a95ca8f`. The merged tree passed another clean
+warning-free ARM build at 110,316 bytes Flash and 9,952 bytes RAM and all 25
+host executables. `main` remains unchanged.
 
 ## Staged Image Storage
 
