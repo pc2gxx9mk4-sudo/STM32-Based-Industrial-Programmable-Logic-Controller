@@ -47,6 +47,14 @@
  */
 #define FIRMWARE_IS_PRERELEASE  1U
 
+/**
+ * @brief Monotonic product release counter used by anti-rollback policy.
+ *
+ * This value is independent of semantic version and CAN protocol version.
+ * Every signed release accepted for production shall increase it.
+ */
+#define FIRMWARE_RELEASE_COUNTER 1UL
+
 /*
  * CAN protocol version fields are one byte wide. These compile-time
  * checks prevent a firmware-version component from silently exceeding
@@ -65,6 +73,11 @@ _Static_assert(
 _Static_assert(
     FIRMWARE_VERSION_PATCH <= UINT8_MAX,
     "Firmware patch version exceeds one byte"
+);
+
+_Static_assert(
+    FIRMWARE_RELEASE_COUNTER != 0UL,
+    "Firmware release counter zero is reserved"
 );
 
 #endif /* FIRMWARE_VERSION_H */

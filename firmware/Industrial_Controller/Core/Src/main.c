@@ -30,6 +30,7 @@
 /* USER CODE BEGIN Includes */
 
 #include "analog_monitor.h"
+#include "boot_metadata_store.h"
 #include "can_dispatcher.h"
 #include "can_loopback_diagnostic.h"
 #include "can_protocol.h"
@@ -132,6 +133,7 @@ int main(void)
   bool modbus_application_ready;
   bool storage_spi_ready;
   bool fram_device_ready = false;
+  bool boot_metadata_ready = false;
   bool nor_flash_ready = false;
   bool staged_image_storage_ready = false;
   bool firmware_update_coordinator_initialized = false;
@@ -312,6 +314,8 @@ int main(void)
     fram_device_ready = FramDevice_Init(&fram_bus);
   }
 
+  boot_metadata_ready = BootMetadataStore_Init();
+
   persistent_configuration_ready =
       PersistentConfiguration_Init();
 
@@ -357,6 +361,20 @@ int main(void)
   {
     (void)UartConsole_Write(
         "STORAGE_SPI: INIT FAILED devices=DISABLED\r\n"
+    );
+  }
+
+  if (boot_metadata_ready)
+  {
+    (void)UartConsole_Write(
+        "BOOT_METADATA: READY automatic_actions=DISABLED diagnostic=e\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "BOOT_METADATA: NOT READY automatic_actions=DISABLED "
+        "writes=0 diagnostic=e\r\n"
     );
   }
 
