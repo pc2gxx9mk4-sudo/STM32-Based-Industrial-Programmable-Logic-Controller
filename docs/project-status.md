@@ -7,16 +7,46 @@
 | Date | 2026-07-18 |
 | Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/boot-policy` |
+| Completed feature branch | `feature/bootloader-recovery` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `64f7974 merge: integrate boot rollback policy` |
-| Current milestone | Boot metadata/rollback policy complete; immutable bootloader executor next |
+| Integration tip | `89e1d10 merge: integrate immutable boot recovery` |
+| Current milestone | Boot/recovery software complete; final production-integration audit next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
 | Cost target | CAD 150–200 for the controller electronics BOM; provisional accounting basis |
+
+## Immutable Bootloader and Recovery
+
+The integrated feature now produces three independently gated images: the
+default direct development application at `0x08000000`, the relocated
+production application at `0x08010000`, and a separate immutable 64 KiB
+bootloader. The bootloader owns exact signed-image authentication, commit-last
+confirmed recovery creation, PVD-interlocked sector 4–7 programming and
+readback, durable install/trial/rollback execution, Cortex-M vector validation,
+and fail-closed recovery hold. The application confirms a trial only after
+10,000 ms of continuous healthy, output-safe STANDBY operation.
+
+All 38 host CTest executables passed. Clean ELF gates measured 179,432 bytes
+for the direct Debug image, 92,040 bytes for the relocated Release image, and
+34,756 bytes for the bootloader, with the exact frozen vector/partition
+origins. The uniquely connected STM32F446RE was flashed only with the direct
+artifact. Read-only UART evidence showed the direct trial monitor disabled,
+zero trusted keys, absent memories fail-closed, a preserved real safety fault,
+and zero requested/applied PWM, timer compare, output-enable, and digital
+output values.
+
+The production bootloader was deliberately not flashed: this NUCLEO lacks the
+specified F-RAM, NOR, external reset-safe output-enable circuit, provisioned
+release public key, and controlled power-cut fixture. Production install,
+trial, rollback, PVD timing, and option-byte protection remain HIL/RELEASE
+REQUIRED. No CubeMX change was needed. Detailed evidence is in
+`docs/test-results/bootloader-recovery-2026-07-18.md`.
+
+The preserved feature history was merged with `--no-ff` at `89e1d10`.
+`main` remains unchanged.
 
 ## Boot Metadata and Rollback Policy
 
@@ -42,14 +72,12 @@ was needed. Fitted-memory interruption and real install/trial/rollback remain
 HIL REQUIRED. Details are in
 `docs/test-results/boot-policy-2026-07-18.md`.
 
-The provisional final internal layout remains a 64 KiB immutable bootloader at
-`0x08000000–0x0800FFFF` and a 448 KiB application at
-`0x08010000–0x0807FFFF`; it is not approved until the next module proves the
-separate bootloader link budget, internal-Flash transaction safety, recovery
-copy, vector jump, and health-confirmation path. The preserved feature history
-was merged with `--no-ff` into `integration/io-platform` at `64f7974`; the
-merged tree passed 32/32 CTest executables and rebuilt warning-free with
-identical Flash/RAM section usage. `main` remains unchanged.
+The final software partition layout is now proven by independent link/map/ELF
+gates: a 64 KiB immutable bootloader at `0x08000000–0x0800FFFF` and a 448 KiB
+application at `0x08010000–0x0807FFFF`. Physical update and rollback approval
+still requires the fitted-memory bootloader HIL described above. The preserved
+boot-policy history was merged with `--no-ff` into `integration/io-platform`
+at `64f7974`; `main` remains unchanged.
 
 ## Signed Image Verification
 
