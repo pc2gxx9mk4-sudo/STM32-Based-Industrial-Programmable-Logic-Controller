@@ -619,3 +619,52 @@ add_test(
         -t "${CAN_UPDATE_TOOL_ROOT}"
         -v
 )
+
+add_executable(sha256_host_test
+    sha256_host_test.c
+    ${FIRMWARE_ROOT}/security/src/sha256.c
+)
+
+target_include_directories(sha256_host_test PRIVATE
+    ${FIRMWARE_ROOT}/security/include
+)
+
+target_compile_options(sha256_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(NAME sha256_host_test COMMAND sha256_host_test)
+
+add_executable(signed_image_verifier_host_test
+    signed_image_verifier_host_test.c
+    ${FIRMWARE_ROOT}/app/src/signed_image_verifier.c
+    ${FIRMWARE_ROOT}/security/src/sha256.c
+    ${FIRMWARE_ROOT}/security/third_party/monocypher-4.0.3/monocypher.c
+    ${FIRMWARE_ROOT}/security/third_party/monocypher-4.0.3/monocypher-ed25519.c
+)
+
+target_include_directories(signed_image_verifier_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+    ${FIRMWARE_ROOT}/security/include
+    ${FIRMWARE_ROOT}/security/third_party/monocypher-4.0.3
+)
+
+target_compile_options(signed_image_verifier_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(signed_image_verifier_host_test PRIVATE
+    SIGNED_IMAGE_VERIFIER_COUNTER_MAX=3U
+)
+
+add_test(
+    NAME signed_image_verifier_host_test
+    COMMAND signed_image_verifier_host_test
+)

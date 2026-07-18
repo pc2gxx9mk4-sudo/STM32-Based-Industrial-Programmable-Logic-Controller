@@ -1120,6 +1120,68 @@ static void TestCounterSaturationAndStrings(void)
         "NONE") == 0);
 }
 
+static void TestReadLeaseExclusion(void)
+{
+    uint8_t record[STAGED_IMAGE_MANIFEST_SIZE_BYTES];
+    const StagedImageManifest manifest =
+        HostMakeManifest(123U, 0x11223344UL);
+    StagedImageStorageSnapshot snapshot;
+    uint32_t address = 0U;
+    uint32_t length = 0U;
+
+    HostReset();
+    HostBuildRecord(STAGED_IMAGE_SLOT_A, 4U, &manifest, record);
+    HostLoadRecord(STAGED_IMAGE_SLOT_A, record);
+    HOST_EXPECT(StagedImageStorage_Init());
+    HOST_EXPECT(StagedImageStorage_AcquireReadLease(
+        STAGED_IMAGE_SLOT_A));
+    HOST_EXPECT(StagedImageStorage_IsReadLeaseHeld(
+        STAGED_IMAGE_SLOT_A));
+    HOST_EXPECT(!StagedImageStorage_IsReadLeaseHeld(
+        STAGED_IMAGE_SLOT_B));
+    HOST_EXPECT(StagedImageStorage_GetLeasedImageRange(
+        STAGED_IMAGE_SLOT_A,
+        &address,
+        &length));
+    HOST_EXPECT(address == STAGED_IMAGE_DATA_OFFSET_BYTES);
+    HOST_EXPECT(length == manifest.image_length);
+    HOST_EXPECT(!StagedImageStorage_GetLeasedImageRange(
+        STAGED_IMAGE_SLOT_B,
+        &address,
+        &length));
+    HOST_EXPECT(!StagedImageStorage_AcquireReadLease(
+        STAGED_IMAGE_SLOT_B));
+    HOST_EXPECT(!StagedImageStorage_StartPrepare(
+        STAGED_IMAGE_SLOT_B,
+        &manifest,
+        0U));
+    HOST_EXPECT(!StagedImageStorage_ReleaseReadLease(
+        STAGED_IMAGE_SLOT_B));
+    HOST_EXPECT(StagedImageStorage_ReleaseReadLease(
+        STAGED_IMAGE_SLOT_A));
+    HOST_EXPECT(!StagedImageStorage_IsReadLeaseHeld(
+        STAGED_IMAGE_SLOT_A));
+    HOST_EXPECT(!StagedImageStorage_ReleaseReadLease(
+        STAGED_IMAGE_SLOT_A));
+
+    HOST_EXPECT(StagedImageStorage_StartPrepare(
+        STAGED_IMAGE_SLOT_B,
+        &manifest,
+        0U));
+    HOST_EXPECT(!StagedImageStorage_AcquireReadLease(
+        STAGED_IMAGE_SLOT_A));
+    HOST_EXPECT(StagedImageStorage_RequestAbort());
+    HostRunPending(0U, 20U);
+
+    HOST_EXPECT(StagedImageStorage_GetSnapshot(&snapshot));
+    HOST_EXPECT(!snapshot.read_lease_active);
+    HOST_EXPECT(snapshot.read_lease_slot == STAGED_IMAGE_SLOT_NONE);
+    HOST_EXPECT(snapshot.read_lease_requests == 2U);
+    HOST_EXPECT(snapshot.successful_read_leases == 1U);
+    HOST_EXPECT(snapshot.read_lease_rejections == 2U);
+    HOST_EXPECT(snapshot.read_lease_releases == 1U);
+}
+
 int main(void)
 {
     TestBlankAndReadFailureRecovery();
@@ -1131,6 +1193,7 @@ int main(void)
     TestFinalizeFailureAndPowerPrefixes();
     TestCooperativeAbort();
     TestCounterSaturationAndStrings();
+    TestReadLeaseExclusion();
 
     if (host_failure_count != 0U)
     {

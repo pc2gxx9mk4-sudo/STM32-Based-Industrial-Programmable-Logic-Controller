@@ -10,7 +10,10 @@ from industrial_can_update.bundle import (
     BUNDLE_HEADER_LENGTH,
     BundleError,
     Descriptor,
+    SIGNATURE_DOMAIN,
     UpdateBundle,
+    build_descriptor_prefix,
+    canonical_message_from_prefix,
 )
 from industrial_can_update.protocol import DESCRIPTOR_LENGTH, MAX_IMAGE_LENGTH
 
@@ -112,6 +115,31 @@ class BundleTests(unittest.TestCase):
         self.assertFalse(values["signature_verified"])
         self.assertEqual(values["image_length"], 5)
         self.assertIn('"signature_verified": false', make_bundle(5).to_json())
+
+    def test_signed_message_is_exact_domain_plus_descriptor_prefix(self) -> None:
+        image = b"signed image"
+        prefix = build_descriptor_prefix(
+            image,
+            firmware_version=0x01020304,
+            target_id=0x11223344,
+            key_id=0x7E,
+        )
+        message = canonical_message_from_prefix(prefix)
+        self.assertEqual(len(prefix), 50)
+        self.assertEqual(len(message), 66)
+        self.assertEqual(message[:16], SIGNATURE_DOMAIN)
+        self.assertEqual(message[16:], prefix)
+        self.assertEqual(prefix[2:6], b"\x04\x03\x02\x01")
+        self.assertEqual(prefix[6:10], b"\x44\x33\x22\x11")
+        for values in (
+            {"firmware_version": 0, "target_id": 1, "key_id": 1},
+            {"firmware_version": 1, "target_id": 0, "key_id": 1},
+            {"firmware_version": 1, "target_id": 1, "key_id": 0},
+            {"firmware_version": 1, "target_id": 1, "key_id": 0xFF},
+        ):
+            with self.subTest(values=values):
+                with self.assertRaises(BundleError):
+                    build_descriptor_prefix(image, **values)
 
 
 if __name__ == "__main__":
