@@ -6,6 +6,7 @@
 #include "can_protocol.h"
 
 #include "analog_monitor.h"
+#include "can_addressing.h"
 #include "can_control_lease.h"
 #include "can_service.h"
 #include "fault_manager.h"
@@ -352,6 +353,7 @@ static void HostResetFakes(
     uint32_t initial_tick_ms
 )
 {
+    HOST_EXPECT(CanAddressing_Init(CAN_PROTOCOL_NODE_ID));
     host_tick_ms = initial_tick_ms;
     host_service_ready = true;
     memset(
@@ -693,6 +695,30 @@ static void TestMaintenanceRunInhibit(void)
     HOST_EXPECT(host_system_state == SYSTEM_STATE_RUNNING);
 }
 
+static void TestRuntimeNodeRouting(void)
+{
+    CanFrame request;
+    CanFrame default_node_request;
+    const CanFrame *response;
+
+    HostResetFakes(0U);
+    HOST_EXPECT(CanAddressing_Init(2U));
+    HOST_EXPECT(CanProtocol_Init());
+
+    request = HostCreateRequest(90U, CAN_PROTOCOL_COMMAND_PING);
+    request.id = CanAddressing_GetRequestId();
+    response = HostSubmitRequest(&request);
+    HOST_EXPECT(response->id == 0x222U);
+    HOST_EXPECT(response->data[3] == CAN_PROTOCOL_RESULT_OK);
+
+    default_node_request = HostCreateRequest(
+        91U,
+        CAN_PROTOCOL_COMMAND_PING
+    );
+    HOST_EXPECT(!CanProtocol_HandleFrame(&default_node_request));
+    HOST_EXPECT(!CanProtocol_HasPendingResponses());
+}
+
 static void RunTest(
     const char *name,
     void (*test_function)(void)
@@ -718,6 +744,7 @@ int main(void)
     RunTest("encoding_helpers", TestEncodingHelpers);
     RunTest("bus_off_safe_path", TestBusOffSafePath);
     RunTest("maintenance_run_inhibit", TestMaintenanceRunInhibit);
+    RunTest("runtime_node_routing", TestRuntimeNodeRouting);
 
     (void)printf(
         "SUMMARY assertions=%lu failures=%lu\n",

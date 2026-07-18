@@ -28,6 +28,7 @@ static uint32_t host_service_process_count;
 static uint32_t host_queue_attempt_count;
 static uint32_t host_shutdown_count;
 static uint32_t host_register_read_count;
+static uint8_t host_configured_unit_address;
 
 static uint32_t host_assertion_count;
 static uint32_t host_failure_count;
@@ -131,6 +132,22 @@ ModbusRegisterReadResult ModbusRegisterMap_ReadHoldingRegisters(
     return MODBUS_REGISTER_READ_OK;
 }
 
+bool ModbusRegisterMap_ConfigureUnitAddress(uint8_t unit_address)
+{
+    if ((unit_address == 0U) || (unit_address > 247U))
+    {
+        return false;
+    }
+
+    host_configured_unit_address = unit_address;
+    return true;
+}
+
+uint8_t ModbusRegisterMap_GetUnitAddress(void)
+{
+    return host_configured_unit_address;
+}
+
 ModbusRegisterReadResult ModbusRegisterMap_ReadInputRegisters(
     void *context,
     uint16_t start_address,
@@ -162,6 +179,7 @@ static void HostReset(void)
     host_queue_attempt_count = 0U;
     host_shutdown_count = 0U;
     host_register_read_count = 0U;
+    host_configured_unit_address = 1U;
 }
 
 static void HostAppendCrc(uint8_t *request)
@@ -295,12 +313,45 @@ static void HostTestOverflowOrdering(void)
     HOST_EXPECT(host_queue_attempt_count == 0U);
 }
 
+static void HostTestRuntimeUnitAddress(void)
+{
+    uint8_t request[8];
+
+    HostReset();
+    HOST_EXPECT(ModbusApplication_InitWithUnitAddress(247U));
+    HOST_EXPECT(host_configured_unit_address == 247U);
+    HostBuildRequest(request);
+    request[0] = 247U;
+    HostAppendCrc(request);
+    HostQueueRequestEvents(request, 1000U);
+    host_now_us = 3450U;
+    ModbusApplication_Process();
+    HOST_EXPECT(host_register_read_count == 1U);
+    HOST_EXPECT(host_transmit_length == 7U);
+    HOST_EXPECT(host_transmit_data[0] == 247U);
+
+    HostReset();
+    HOST_EXPECT(ModbusApplication_InitWithUnitAddress(247U));
+    HostBuildRequest(request);
+    HostQueueRequestEvents(request, 1000U);
+    host_now_us = 3450U;
+    ModbusApplication_Process();
+    HOST_EXPECT(host_register_read_count == 0U);
+    HOST_EXPECT(host_queue_attempt_count == 0U);
+
+    HostReset();
+    HOST_EXPECT(!ModbusApplication_InitWithUnitAddress(0U));
+    HOST_EXPECT(!ModbusApplication_InitWithUnitAddress(248U));
+    HOST_EXPECT(!ModbusApplication_IsInitialized());
+}
+
 int main(void)
 {
     HostTestInitialization();
     HostTestEndToEndRead();
     HostTestResponseRetention();
     HostTestOverflowOrdering();
+    HostTestRuntimeUnitAddress();
 
     (void)printf(
         "modbus_application_host_test assertions=%lu failures=%lu\n",

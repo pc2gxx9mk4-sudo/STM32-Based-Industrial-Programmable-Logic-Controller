@@ -150,6 +150,33 @@ target_compile_definitions(analog_monitor_host_test PRIVATE
 
 add_test(NAME analog_monitor_host_test COMMAND analog_monitor_host_test)
 
+add_executable(runtime_configuration_host_test
+    runtime_configuration_host_test.c
+    ${FIRMWARE_ROOT}/app/src/can_addressing.c
+    ${FIRMWARE_ROOT}/app/src/runtime_configuration.c
+)
+
+target_include_directories(runtime_configuration_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(runtime_configuration_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(runtime_configuration_host_test PRIVATE
+    RUNTIME_CONFIGURATION_TEST_COUNTER_MAX=2U
+)
+
+add_test(
+    NAME runtime_configuration_host_test
+    COMMAND runtime_configuration_host_test
+)
+
 add_executable(digital_output_bank_host_test
     digital_output_bank_host_test.c
     ${FIRMWARE_ROOT}/app/src/digital_output_bank.c
@@ -218,6 +245,7 @@ add_test(
 
 add_executable(can_telemetry_host_test
     can_telemetry_host_test.c
+    ${FIRMWARE_ROOT}/app/src/can_addressing.c
     ${FIRMWARE_ROOT}/app/src/can_telemetry.c
 )
 
@@ -261,6 +289,7 @@ add_test(NAME can_service_host_test COMMAND can_service_host_test)
 
 add_executable(can_protocol_host_test
     can_protocol_host_test.c
+    ${FIRMWARE_ROOT}/app/src/can_addressing.c
     ${FIRMWARE_ROOT}/app/src/can_protocol.c
 )
 
@@ -518,6 +547,7 @@ add_test(
 
 add_executable(can_update_transport_host_test
     can_update_transport_host_test.c
+    ${FIRMWARE_ROOT}/app/src/can_addressing.c
     ${FIRMWARE_ROOT}/app/src/can_update_transport.c
 )
 
