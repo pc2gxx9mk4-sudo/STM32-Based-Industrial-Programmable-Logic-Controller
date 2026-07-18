@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/can-update-transport` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/firmware-update-transport` |
+| Completed feature branch | `feature/can-update-transport` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration tip | `a95ca8f merge: integrate firmware update coordinator` |
-| Current milestone | Update coordinator integrated; wire transport is next |
+| Current milestone | CAN update transport verified; integration pending |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -27,6 +27,39 @@ enclosure, cables, development tools, and test equipment. Reliability,
 galvanic isolation, field protection, reset-safe outputs, and procurement from
 authorized distributors are design gates and shall not be removed merely to
 meet the target. Cost exceptions require an explicit trade-off review.
+
+## CAN Update Transport
+
+The feature adds a separate classic-CAN application-staging protocol on node-1
+IDs `0x301` (control), `0x321` (data), and `0x341` (response). Normal CAN 1.0
+layouts and `CAN_PROTOCOL_VERSION = 0x10` are unchanged; bootloader range
+`0x600–0x67F` remains unused. The wire specification is
+`docs/protocols/can-firmware-update.md`.
+
+Version 1.0 uses stop-and-wait, four data bytes, a 24-bit block index, exact
+latest duplicate replay, conflict rejection, a four-frame response queue, a
+114-byte descriptor buffer, and one 256-byte image-page buffer. Image pages
+flush through the authorized coordinator; the transport never owns NOR/SPI or
+CAN RX FIFO consumption. A successful finalization is only a structural staged
+commit, not an authenticity or bootability claim.
+
+Normal-mode CanService filtering now uses one exact 16-bit list bank for normal
+control plus the two update request IDs. Duplicate/invalid configuration and
+remote frames fail closed. Internal loopback retains its accept-all diagnostic
+filter. CanDispatcher remains the only receive consumer.
+
+All 26 host executables passed. Focused evidence includes 2,878 transport and
+158 CAN-service assertions. The warning-free build uses 120,616 bytes Flash
+and 10,560 bytes RAM. The final ELF was programmed and verified on the uniquely
+identified STM32F446RE. UART showed the update transport idle with zero
+requests, the coordinator unauthorized, no NOR commands, and safe outputs.
+Raw CAN loopback passed in 1 ms. Details are in
+`docs/test-results/can-update-transport-2026-07-18.md`.
+
+No CubeMX change was needed. External transfer, electrical filtering/timing,
+throughput, interruption, and bus-off remain HIL REQUIRED. A host downloader,
+cryptographic verifier, and boot/recovery policy remain separate software
+modules.
 
 ## Firmware Update Coordinator
 

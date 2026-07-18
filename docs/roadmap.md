@@ -173,7 +173,9 @@ staging and power-interruption evidence remains HIL REQUIRED.
 Status: STAGED-IMAGE STORAGE COMPLETE. The transport-independent authorized
 update coordinator is software-complete and target-verified on
 `feature/firmware-update-transport` and merged with `--no-ff` into
-`integration/io-platform` at `a95ca8f`. Wire transport,
+`integration/io-platform` at `a95ca8f`. The separate CAN application-staging
+wire transport is software-complete and target-verified on
+`feature/can-update-transport`; integration is pending. A host downloader,
 cryptographic image verification, anti-rollback, boot selection, confirmation,
 and rollback remain.
 
