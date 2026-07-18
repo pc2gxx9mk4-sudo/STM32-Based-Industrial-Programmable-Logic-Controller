@@ -10,12 +10,23 @@
 | Completed feature branch | `feature/analog-input-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration tip | `f1ae235 merge: integrate industrial analog input platform` |
-| Current milestone | RS-485 / Modbus RTU — requirements/design freeze |
+| Current milestone | RS-485 / Modbus RTU — target integration and verification |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
+| Cost target | CAD 150–200 for the controller electronics BOM; provisional accounting basis |
+
+## Cost Target
+
+The user has set a CAD 150–200 target for the controller electronics. Until
+PCB planning freezes the accounting boundary, engineering shall track the
+component BOM separately from PCB fabrication, assembly, shipping, taxes,
+enclosure, cables, development tools, and test equipment. Reliability,
+galvanic isolation, field protection, reset-safe outputs, and procurement from
+authorized distributors are design gates and shall not be removed merely to
+meet the target. Cost exceptions require an explicit trade-off review.
 
 ## Completed Digital Output Bank Module
 

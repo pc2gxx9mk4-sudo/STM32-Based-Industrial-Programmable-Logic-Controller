@@ -268,14 +268,14 @@ consuming the TIM8 PC8/PC9 PWM pins and reduces LQFP64 routing pressure.
 | Peripheral class | Allocated | Remaining / note |
 |---|---|---|
 | Advanced timers | TIM8 bank A, TIM1 bank B | Both four-channel banks consumed |
-| General timers | None fixed for PWM baseline | TIM2/3/4/5/9–14 remain available, subject to pin mux |
+| General timers | TIM2 1 MHz Modbus RTU time base | TIM3/4/5/9–14 remain available, subject to pin mux |
 | ADC | ADC1 channels 0 and 1 | ADC2/ADC3 and other channels remain available |
 | CAN | CAN1 | CAN2 remains silicon-available but pin-conflicted |
 | UART/USART | USART2, USART3 | USART1, USART6, UART4, UART5 remain available subject to pins |
 | SPI | SPI2 shared storage | SPI1/SPI3 alternatives remain, SPI4 package access must be checked |
 | USB | None | Native USB FS intentionally sacrificed by PA11 PWM allocation |
 | SWD/SWO | PA13/PA14/PB3 | Preserved |
-| DMA | None required by baseline PWM | Available for later acquisition/waveform features |
+| DMA | None required by PWM or initial Modbus profile | Available for later acquisition/waveform features |
 
 ## Power, Protection, and Startup Rules
 

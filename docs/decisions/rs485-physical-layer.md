@@ -7,6 +7,11 @@ Status: PROVISIONAL HARDWARE BASELINE
 Inventory snapshot: 2026-07-17. Inventory is volatile and must be rechecked at
 schematic freeze and immediately before procurement.
 
+Project cost target: CAD 150–200 for the controller electronics BOM under the
+provisional accounting basis in `docs/project-status.md`. Isolation and field
+protection remain mandatory; lower-cost non-isolated substitutions are not
+approved merely to meet the cost target.
+
 ## Decision
 
 Use a separately powered isolated half-duplex RS-485 interface:
