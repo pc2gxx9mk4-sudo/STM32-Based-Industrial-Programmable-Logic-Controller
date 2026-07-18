@@ -385,6 +385,20 @@ static void TestRecoveryOrderingAndConflicts(void)
     HOST_EXPECT(snapshot.next_slot_index == 0U);
     HOST_EXPECT(snapshot.next_sequence == 43U);
     HOST_EXPECT(snapshot.boot_session_id == 1U);
+
+    FaultHistoryRecord wrapped_append = HostRecord(
+        400U,
+        FAULT_OUTPUT_CONTROL,
+        FAULT_HISTORY_EVENT_ACTIVATED,
+        SYSTEM_STATE_FAULT
+    );
+    HOST_EXPECT(PersistentFaultHistory_QueueRecord(&wrapped_append));
+    HostProcessAppend();
+    HOST_EXPECT(HostDecodeU32(&HostSlot(0U)[8]) == 43U);
+    HOST_EXPECT(HostDecodeU32(&HostSlot(0U)[12]) == 1U);
+    HOST_EXPECT(PersistentFaultHistory_GetSnapshot(&snapshot));
+    HOST_EXPECT(snapshot.next_slot_index == 1U);
+    HOST_EXPECT(snapshot.next_sequence == 44U);
 }
 
 static void TestCorruptionClassification(void)
@@ -407,6 +421,54 @@ static void TestCorruptionClassification(void)
     HOST_EXPECT(snapshot.scan_semantic_failures == 1U);
     HOST_EXPECT(snapshot.scan_crc_failures == 1U);
     HOST_EXPECT(snapshot.scanned_uncommitted_records == 2U);
+
+    for (uint8_t variant = 0U; variant < 5U; variant++)
+    {
+        HostResetMedia();
+        HostCreateRecord(0U, 1U, 1U, 10U, 1U, 1U, 3U);
+
+        switch (variant)
+        {
+            case 0U:
+                HostSlot(0U)[4] = 2U;
+                break;
+
+            case 1U:
+                HostSlot(0U)[6] = 31U;
+                break;
+
+            case 2U:
+                memset(&HostSlot(0U)[12], 0, 4U);
+                break;
+
+            case 3U:
+                HostSlot(0U)[23] = 1U;
+                break;
+
+            case 4U:
+            default:
+                HostSlot(0U)[21] = 2U;
+                HostSlot(0U)[22] = 3U;
+                HostEncodeU32(
+                    &HostSlot(0U)[24],
+                    HostCalculateCrc32(HostSlot(0U), 24U)
+                );
+                break;
+        }
+
+        HOST_EXPECT(PersistentFaultHistory_Init());
+        HOST_EXPECT(PersistentFaultHistory_GetSnapshot(&snapshot));
+        HOST_EXPECT(snapshot.valid_record_count == 0U);
+
+        if (variant < 4U)
+        {
+            HOST_EXPECT(snapshot.scan_format_failures == 1U);
+        }
+        else
+        {
+            HOST_EXPECT(snapshot.scan_semantic_failures == 1U);
+        }
+    }
 }
 
 static void TestBackfillQueueAndAppend(void)
