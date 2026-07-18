@@ -437,6 +437,32 @@ target_compile_definitions(nor_flash_device_host_test PRIVATE
 
 add_test(NAME nor_flash_device_host_test COMMAND nor_flash_device_host_test)
 
+add_executable(staged_image_storage_host_test
+    staged_image_storage_host_test.c
+    ${FIRMWARE_ROOT}/app/src/staged_image_storage.c
+)
+
+target_include_directories(staged_image_storage_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(staged_image_storage_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(staged_image_storage_host_test PRIVATE
+    STAGED_IMAGE_STORAGE_COUNTER_MAX=2U
+)
+
+add_test(
+    NAME staged_image_storage_host_test
+    COMMAND staged_image_storage_host_test
+)
+
 add_executable(fault_history_host_test
     fault_history_host_test.c
     ${FIRMWARE_ROOT}/app/src/fault_history.c
