@@ -201,3 +201,13 @@ executing destructive power-cut and raw-media tests. Keep all loads
 disconnected, use the maintenance interlock, and capture power, F-RAM chip
 select, SPI clock/data, and reset timing. Current evidence must not be used to
 claim external F-RAM, external CAN, EMC, or industrial safety certification.
+
+## Integration Merge Verification
+
+- Feature tip: `e8be788`
+- No-fast-forward integration merge: `13f5e1f`
+- Integration branch: `integration/io-platform`
+- Post-merge Arm GCC build: PASS, same 97,844 B Flash and 8,168 B RAM
+- Post-merge `git diff --check`: PASS
+- `main`: unchanged at `1b5656f`
+- `AGENTS.md`: remained untracked and was not committed
