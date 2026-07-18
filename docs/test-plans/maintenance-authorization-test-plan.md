@@ -34,3 +34,19 @@
   clear faults, authorize updates, or set nonzero outputs.
 - No GPIO/CubeMX file is modified in this feature.
 - MAU-T021–T022 remain HIL REQUIRED until the custom profile and hardware exist.
+
+## Execution Status — 2026-07-18
+
+Evidence: `docs/test-results/maintenance-authorization-2026-07-18.md`.
+
+| Test IDs | Status | Evidence |
+|---|---|---|
+| MAU-T001–T014 | PASS | `maintenance_authorization_host_test`; exact boundaries, seven health gates, safe-stop failure, session lifecycle, wraparound, and saturated counters. |
+| MAU-T015 | PASS | Manager unit coverage plus coordinator authorization-callback regression and source integration review. |
+| MAU-T016 | PASS | `can_protocol_host_test` rejects protected RUN with `INVALID_STATE` while inhibited and accepts after inhibition clears. |
+| MAU-T017 | PASS (review) | UART RUN handler checks the same manager query before submitting the state event. No target RUN was requested. |
+| MAU-T018 | PASS (review) | Main-loop call order and repository search confirm pre-command processing, no GPIO access, and no forbidden action in the module. `CanDispatcher` remains the only application receive owner. |
+| MAU-T019 | PASS | `git diff --check`; clean 39/39 CTest; direct, relocated, and bootloader clean builds; three ELF layout gates. |
+| MAU-T020 | PASS | Unique NUCLEO-F446RE flashed with direct image; read-only UART `e`, `p`, `v`, and `o` evidence captured. |
+| MAU-T021 | HIL REQUIRED | Custom-PCB CubeMX PC13 input and reviewed button circuit do not exist. |
+| MAU-T022 | HIL REQUIRED | External CAN transceiver, FRAM, NOR, trusted key, and maintenance fixture are not fitted. |
