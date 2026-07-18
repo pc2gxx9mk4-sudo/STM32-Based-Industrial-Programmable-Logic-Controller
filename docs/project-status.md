@@ -9,8 +9,8 @@
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/analog-input-platform` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `f1ae235 merge: integrate industrial analog input platform` |
-| Current milestone | RS-485 / Modbus RTU — target integration and verification |
+| Integration tip | `4b71c93 merge: integrate RS-485 Modbus RTU server` |
+| Current milestone | RS-485 / Modbus RTU software complete; external HIL pending |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -46,6 +46,10 @@ and PWM request/applied value at zero.
 External A/B signaling, DE timing at the transceiver, termination, bias,
 protection, two-node interoperability, and noise/error recovery remain HIL
 work because the current board has no RS-485 transceiver.
+
+The complete feature history was merged with `--no-ff` into
+`integration/io-platform` at `4b71c93`. The merged tree passed another clean
+ARM build and all 15 host executables. `main` remains unchanged.
 
 ## Completed Digital Output Bank Module
 
