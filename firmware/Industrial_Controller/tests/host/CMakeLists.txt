@@ -320,3 +320,26 @@ target_compile_definitions(rs485_service_host_test PRIVATE
 )
 
 add_test(NAME rs485_service_host_test COMMAND rs485_service_host_test)
+
+add_executable(modbus_application_host_test
+    modbus_application_host_test.c
+    ${FIRMWARE_ROOT}/app/src/modbus_application.c
+    ${FIRMWARE_ROOT}/app/src/modbus_rtu_server.c
+)
+
+target_include_directories(modbus_application_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(modbus_application_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME modbus_application_host_test
+    COMMAND modbus_application_host_test
+)
