@@ -168,6 +168,20 @@ abort behavior, newest-candidate preservation, and scheduler ownership. All
 zero-write diagnostics, safe outputs, and raw CAN loopback passed. Physical
 staging and power-interruption evidence remains HIL REQUIRED.
 
+The sixth storage feature applies an exact 84-byte runtime schema before any
+communication or analog consumer starts. It provides one immutable CAN node,
+Modbus unit, telemetry schedule, and bounded analog profile; direct builds use
+reviewed degraded defaults when F-RAM is absent, while relocated production
+builds remain fail-closed in INITIALIZING. The feature passed 40/40 clean host
+tests, three build/layout gates, target flash/verify, zero-output inspection,
+and the 25-case safe CAN diagnostic. It is integrated at `2634294`. Physical
+F-RAM and two-channel analog HIL remain open.
+
+Factory provisioning and release packaging are the next software scope. They
+shall create deterministic runtime-configuration media, initial boot metadata,
+confirmed recovery content, and public trust material without placing release
+private keys in firmware or repository artifacts.
+
 ## Milestone F: Boot and Recovery
 
 Status: SOFTWARE COMPLETE ON `integration/io-platform`; FITTED-MEMORY,

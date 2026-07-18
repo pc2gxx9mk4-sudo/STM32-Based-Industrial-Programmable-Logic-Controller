@@ -7,16 +7,44 @@
 | Date | 2026-07-18 |
 | Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/maintenance-authorization` |
+| Completed feature branch | `feature/runtime-configuration` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `44e9529 merge: integrate maintenance authorization` |
-| Current milestone | Physical maintenance authorization complete; runtime configuration next |
+| Integration tip | `2634294 merge: integrate runtime configuration` |
+| Current milestone | Runtime configuration complete; factory provisioning/release tooling next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
 | Cost target | CAD 150–200 for the controller electronics BOM; provisional accounting basis |
+
+## Runtime Configuration
+
+The integrated startup owner now decodes one exact 84-byte little-endian F-RAM
+schema containing CAN node ID, Modbus unit address, three telemetry periods,
+and bounded analog calibration/range/timing records. All application and update
+CAN identifiers derive from one immutable startup node. Modbus matching and
+register 0x0001 use the same unit, while telemetry and the PA0 analog adapter
+receive validated configured values before they start.
+
+The direct image safely falls back to reviewed node/unit 1 defaults when F-RAM
+is unavailable and reports a degraded source. The relocated image requires a
+valid persistent record and otherwise remains in INITIALIZING. No live reload,
+configuration-write command, CubeMX change, or output-changing diagnostic was
+added.
+
+Clean regression passed 40/40 CTest executables. Direct, relocated, and
+bootloader images passed exact ELF gates at 189,056 bytes, 97,416 bytes, and
+34,756 bytes of Flash. The unique NUCLEO-F446RE was flashed with only the
+direct image; UART showed the expected default/degraded source, STANDBY, node
+1, unit 1, all PWM/output values zero, and the safe CAN protocol diagnostic
+passed 25/25. Evidence is in
+`docs/test-results/runtime-configuration-2026-07-18.md`.
+
+The feature was merged with `--no-ff` at `2634294`; the merged integration
+tree passed another 40/40 CTest run and all three builds. Fitted-FRAM and
+two-channel industrial analog tests remain HIL REQUIRED. `main` remains
+unchanged.
 
 ## Physical Maintenance Authorization
 
