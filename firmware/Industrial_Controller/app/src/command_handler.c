@@ -14,11 +14,14 @@
 #include "digital_output_bank.h"
 #include "fault_history.h"
 #include "fault_manager.h"
+#include "fram_device.h"
 #include "modbus_application.h"
 #include "modbus_rtu_server.h"
 #include "output_control.h"
+#include "persistent_configuration.h"
 #include "pwm_control.h"
 #include "rs485_service.h"
+#include "storage_spi_bus.h"
 #include "system_state_machine.h"
 #include "tim.h"
 #include "uart_console.h"
@@ -145,6 +148,7 @@ static void CommandHandler_PrintHelp(void)
         "a=analog measurement, "
         "t=CAN telemetry status, "
         "m=RS-485/Modbus status, "
+        "e=external storage status, "
         "i=digital inputs, "
         "o=digital outputs\r\n"
         "n=select next PWM channel, "
@@ -152,6 +156,140 @@ static void CommandHandler_PrintHelp(void)
         "u0..u100+Enter=arbitrary PWM duty, "
         "v=PWM status\r\n"
     );
+}
+
+/**
+ * @brief Prints cached external-storage diagnostics without accessing media.
+ */
+static void CommandHandler_PrintStorageStatus(void)
+{
+    StorageSpiBusSnapshot bus_snapshot;
+    FramDeviceSnapshot device_snapshot;
+    PersistentConfigurationSnapshot configuration_snapshot;
+    char output_line[360];
+    int output_length;
+
+    if (!StorageSpiBus_GetSnapshot(&bus_snapshot) ||
+        !FramDevice_GetSnapshot(&device_snapshot) ||
+        !PersistentConfiguration_GetSnapshot(
+            &configuration_snapshot))
+    {
+        (void)UartConsole_Write(
+            "STORAGE: SNAPSHOT UNAVAILABLE\r\n"
+        );
+        return;
+    }
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "STORAGE_SPI: ready=%s active=%s transaction=%s "
+        "begin=%lu complete=%lu transfers=%lu bytes=%lu "
+        "invalid=%lu nested=%lu hal_fail=%lu aborted=%lu\r\n",
+        bus_snapshot.ready ? "YES" : "NO",
+        StorageSpiBus_DeviceToString(
+            bus_snapshot.active_device
+        ),
+        bus_snapshot.transaction_active ? "ACTIVE" : "IDLE",
+        (unsigned long)bus_snapshot.begin_count,
+        (unsigned long)bus_snapshot.completed_transaction_count,
+        (unsigned long)bus_snapshot.transfer_count,
+        (unsigned long)bus_snapshot.bytes_transferred,
+        (unsigned long)bus_snapshot.invalid_argument_count,
+        (unsigned long)bus_snapshot.nested_begin_count,
+        (unsigned long)bus_snapshot.hal_failure_count,
+        (unsigned long)bus_snapshot.aborted_transaction_count
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "STORAGE_SPI: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "FRAM: initialized=%s ready=%s "
+        "id=%02X-%02X-%02X-%02X-%02X-%02X-%02X-%02X-%02X "
+        "status=0x%02X reads=%lu writes=%lu "
+        "identity_fail=%lu status_fail=%lu bounds_fail=%lu "
+        "transport_fail=%lu write_enable_fail=%lu\r\n",
+        device_snapshot.initialized ? "YES" : "NO",
+        device_snapshot.ready ? "YES" : "NO",
+        (unsigned int)device_snapshot.device_id[0],
+        (unsigned int)device_snapshot.device_id[1],
+        (unsigned int)device_snapshot.device_id[2],
+        (unsigned int)device_snapshot.device_id[3],
+        (unsigned int)device_snapshot.device_id[4],
+        (unsigned int)device_snapshot.device_id[5],
+        (unsigned int)device_snapshot.device_id[6],
+        (unsigned int)device_snapshot.device_id[7],
+        (unsigned int)device_snapshot.device_id[8],
+        (unsigned int)device_snapshot.status_register,
+        (unsigned long)device_snapshot.successful_reads,
+        (unsigned long)device_snapshot.successful_writes,
+        (unsigned long)device_snapshot.identity_failures,
+        (unsigned long)device_snapshot.status_failures,
+        (unsigned long)device_snapshot.bounds_failures,
+        (unsigned long)device_snapshot.transport_failures,
+        (unsigned long)device_snapshot.write_enable_failures
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "FRAM: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "PERSISTENT_CONFIG: ready=%s slot_a=%s slot_b=%s "
+        "active=%s generation=%lu schema=%u length=%u "
+        "loads=%lu/%lu stores=%lu/%lu recovery=%lu "
+        "format_fail=%lu crc_fail=%lu io_fail=%lu "
+        "verify_fail=%lu\r\n",
+        configuration_snapshot.ready ? "YES" : "NO",
+        configuration_snapshot.slot_a_valid ? "VALID" : "INVALID",
+        configuration_snapshot.slot_b_valid ? "VALID" : "INVALID",
+        PersistentConfiguration_SlotToString(
+            configuration_snapshot.active_slot
+        ),
+        (unsigned long)configuration_snapshot.active_generation,
+        (unsigned int)configuration_snapshot.active_schema_version,
+        (unsigned int)configuration_snapshot.active_payload_length,
+        (unsigned long)configuration_snapshot.successful_loads,
+        (unsigned long)configuration_snapshot.load_attempts,
+        (unsigned long)configuration_snapshot.successful_stores,
+        (unsigned long)configuration_snapshot.store_attempts,
+        (unsigned long)configuration_snapshot.recovery_loads,
+        (unsigned long)configuration_snapshot.format_failures,
+        (unsigned long)configuration_snapshot.crc_failures,
+        (unsigned long)configuration_snapshot.io_failures,
+        (unsigned long)configuration_snapshot.verification_failures
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "PERSISTENT_CONFIG: FORMAT ERROR\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
 }
 
 /**
@@ -1623,6 +1761,11 @@ void CommandHandler_Process(void)
         case 'm':
         case 'M':
             CommandHandler_PrintModbusStatus();
+            break;
+
+        case 'e':
+        case 'E':
+            CommandHandler_PrintStorageStatus();
             break;
 
         case 'i':

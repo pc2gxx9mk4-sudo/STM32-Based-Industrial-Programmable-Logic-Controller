@@ -21,6 +21,7 @@
 #include "adc.h"
 #include "can.h"
 #include "iwdg.h"
+#include "spi.h"
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
@@ -39,12 +40,15 @@
 #include "command_handler.h"
 #include "fault_history.h"
 #include "fault_manager.h"
+#include "fram_device.h"
 #include "modbus_application.h"
 #include "output_control.h"
+#include "persistent_configuration.h"
 #include "pwm_control.h"
 #include "reset_diagnostics.h"
 #include "safety_input.h"
 #include "status_indicator.h"
+#include "storage_spi_bus.h"
 #include "system_monitor.h"
 #include "system_state_machine.h"
 #include "uart_console.h"
@@ -103,6 +107,10 @@ int main(void)
   bool output_control_ready;
   bool analog_monitor_ready;
   bool modbus_application_ready;
+  bool storage_spi_ready;
+  bool fram_device_ready = false;
+  bool persistent_configuration_ready;
+  FramDeviceBus fram_bus = {0};
   const CanServiceConfiguration can_service_configuration =
   {
     .normal_mode_standard_id =
@@ -141,8 +149,9 @@ int main(void)
   MX_CAN1_Init();
   MX_ADC1_Init();
   MX_TIM8_Init();
-  MX_TIM2_Init();
   MX_USART3_UART_Init();
+  MX_TIM2_Init();
+  MX_SPI2_Init();
 
   /*
    * MX_IWDG_Init() is intentionally not called here.
@@ -246,6 +255,50 @@ int main(void)
   {
     (void)UartConsole_Write(
       "PWM: READY channels=4 frequency=20kHz\r\n"
+    );
+  }
+
+  /*
+   * Initialize exclusive SPI2 ownership before probing optional external
+   * storage. Initialization is read-only: no media write is performed.
+   */
+  storage_spi_ready = StorageSpiBus_Init();
+
+  if (storage_spi_ready &&
+      StorageSpiBus_GetFramBus(&fram_bus))
+  {
+    fram_device_ready = FramDevice_Init(&fram_bus);
+  }
+
+  persistent_configuration_ready =
+      PersistentConfiguration_Init();
+
+  if (storage_spi_ready)
+  {
+    (void)UartConsole_Write(
+        "STORAGE_SPI: READY bus=SPI2 frequency=5.25MHz mode=0 "
+        "FRAM_CS=PA4 NOR_CS=PC4\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "STORAGE_SPI: INIT FAILED devices=DISABLED\r\n"
+    );
+  }
+
+  if (fram_device_ready &&
+      persistent_configuration_ready)
+  {
+    (void)UartConsole_Write(
+        "FRAM: READY device=CY15B256Q configuration=READY\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "FRAM: NOT READY configuration=DISABLED "
+        "diagnostic=e\r\n"
     );
   }
 

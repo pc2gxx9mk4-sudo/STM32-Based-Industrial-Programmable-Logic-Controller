@@ -343,3 +343,74 @@ add_test(
     NAME modbus_application_host_test
     COMMAND modbus_application_host_test
 )
+
+add_executable(fram_device_host_test
+    fram_device_host_test.c
+    ${FIRMWARE_ROOT}/services/src/fram_device.c
+)
+
+target_include_directories(fram_device_host_test PRIVATE
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(fram_device_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(fram_device_host_test PRIVATE
+    FRAM_DEVICE_COUNTER_MAX=2U
+)
+
+add_test(NAME fram_device_host_test COMMAND fram_device_host_test)
+
+add_executable(persistent_configuration_host_test
+    persistent_configuration_host_test.c
+    ${FIRMWARE_ROOT}/app/src/persistent_configuration.c
+)
+
+target_include_directories(persistent_configuration_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(persistent_configuration_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(persistent_configuration_host_test PRIVATE
+    PERSISTENT_CONFIGURATION_COUNTER_MAX=2U
+)
+
+add_test(
+    NAME persistent_configuration_host_test
+    COMMAND persistent_configuration_host_test
+)
+
+add_executable(storage_spi_bus_host_test
+    storage_spi_bus_host_test.c
+    ${FIRMWARE_ROOT}/services/src/storage_spi_bus.c
+)
+
+target_include_directories(storage_spi_bus_host_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fakes/storage
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(storage_spi_bus_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(storage_spi_bus_host_test PRIVATE
+    STORAGE_SPI_BUS_COUNTER_MAX=2U
+)
+
+add_test(NAME storage_spi_bus_host_test COMMAND storage_spi_bus_host_test)

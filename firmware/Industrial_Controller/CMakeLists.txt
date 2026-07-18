@@ -57,6 +57,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/modbus_rtu_server.c
     app/src/modbus_register_map.c
     app/src/modbus_application.c
+    app/src/persistent_configuration.c
 
     app/src/can_control_lease.c
     app/src/can_loopback_diagnostic.c
@@ -68,6 +69,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     services/src/uart_console.c
     services/src/can_service.c
     services/src/rs485_service.c
+    services/src/fram_device.c
+    services/src/storage_spi_bus.c
 )
 
 # Add user-defined include paths.
