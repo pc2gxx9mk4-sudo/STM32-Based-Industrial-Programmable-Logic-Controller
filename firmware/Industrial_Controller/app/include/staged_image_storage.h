@@ -98,10 +98,12 @@ typedef struct
     bool recovery_conflict;
     bool abort_requested;
     bool low_level_operation_pending;
+    bool read_lease_active;
     StagedImagePhase phase;
     StagedImageResult last_result;
     StagedImageSlot target_slot;
     StagedImageSlot newest_slot;
+    StagedImageSlot read_lease_slot;
     uint32_t newest_generation;
     uint32_t next_generation;
     uint32_t expected_length;
@@ -133,6 +135,10 @@ typedef struct
     uint32_t media_failures;
     uint32_t abort_requests;
     uint32_t successful_aborts;
+    uint32_t read_lease_requests;
+    uint32_t successful_read_leases;
+    uint32_t read_lease_rejections;
+    uint32_t read_lease_releases;
 } StagedImageStorageSnapshot;
 
 /**
@@ -195,6 +201,28 @@ void StagedImageStorage_Process(uint32_t now_ms);
 
 /** @brief Returns true while a staged operation requires scheduler service. */
 bool StagedImageStorage_HasPendingWork(void);
+
+/**
+ * @brief Acquires exclusive read ownership of one committed image slot.
+ *
+ * While held, a new staged-image preparation cannot start.
+ */
+bool StagedImageStorage_AcquireReadLease(StagedImageSlot slot);
+
+/** @brief Releases exclusive read ownership held for the selected slot. */
+bool StagedImageStorage_ReleaseReadLease(StagedImageSlot slot);
+
+/** @brief Reports whether the selected slot currently owns the read lease. */
+bool StagedImageStorage_IsReadLeaseHeld(StagedImageSlot slot);
+
+/**
+ * @brief Returns the stable image address and length for a leased valid slot.
+ */
+bool StagedImageStorage_GetLeasedImageRange(
+    StagedImageSlot slot,
+    uint32_t *address,
+    uint32_t *length
+);
 
 /**
  * @brief Copies cached information for one slot without media access.

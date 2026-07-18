@@ -63,6 +63,12 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/persistent_storage_scheduler.c
     app/src/staged_image_storage.c
     app/src/firmware_update_coordinator.c
+    app/src/firmware_trust_store.c
+    app/src/signed_image_verifier.c
+
+    security/src/sha256.c
+    security/third_party/monocypher-4.0.3/monocypher.c
+    security/third_party/monocypher-4.0.3/monocypher-ed25519.c
 
     app/src/can_control_lease.c
     app/src/can_loopback_diagnostic.c
@@ -84,6 +90,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     app/include
     services/include
+    security/include
+    security/third_party/monocypher-4.0.3
 )
 
 # Add user-defined library search paths.

@@ -5,18 +5,53 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/signed-image-verification` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/can-update-client` |
+| Completed feature branch | `feature/signed-image-verification` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `045d56f merge: integrate CAN update host client` |
-| Current milestone | Host update client integrated; signed-image verification is next |
+| Integration tip | `bf93a27 docs: record CAN update client integration` |
+| Current milestone | Signed-image verification complete; boot metadata and rollback policy next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
 | Cost target | CAD 150–200 for the controller electronics BOM; provisional accounting basis |
+
+## Signed Image Verification
+
+The feature freezes signed-image policy 1.0: a 66-byte canonical message with
+the `ICUP-SIGN-V1` domain, explicit little-endian descriptor fields, SHA-256,
+and RFC 8032 Ed25519. Monocypher 4.0.3 is vendored from the checksum-verified
+official archive with exact file hashes and license provenance. A cooperative
+target verifier checks the signature before any image read, then rescans NOR
+in at most 256-byte steps while holding an exclusive staged-storage read lease.
+
+The host tool now creates signed descriptors through OpenSSL 3 and an external
+encrypted Ed25519 PEM. It never generates or commits a private key, reads an
+optional passphrase only from a named environment variable, verifies its own
+signature, and writes atomically. The checked-in target trust store contains
+zero public keys, so the development build deliberately fails closed until a
+release-process review provisions public bytes.
+
+All 29 host CTest executables passed, including 1,001,018 SHA-256 assertions,
+2,181 verifier assertions, maximum-image scanning, cross-implementation
+vectors, lease conflicts, media/digest failures, and 30 Python signer/bundle/
+client cases. The warning-free ARM build uses 168,544 bytes Flash and 11,256
+bytes RAM; ELF SHA-256 is
+`5465fe91e7fbd7390c52726631c15250034e880f74f64949c9bc08cbf1236585`.
+
+The uniquely identified STM32F446RE was programmed, verified, and reset. UART
+reported `NO_TRUSTED_KEY`, zero verifier reads/bytes, absent NOR, and no lease.
+The real analog fault remained active; all four PWM requested/applied values
+and CCRs were zero, and the digital output applied mask was zero. Instrumented
+crypto timing/stack and fitted-NOR signed/tamper/power-loss tests remain HIL
+REQUIRED. Details are in
+`docs/test-results/signed-image-verification-2026-07-18.md`.
+
+No CubeMX change was required. Authentication does not imply bootability;
+anti-rollback, persistent boot metadata, confirmation, rollback, and the
+bootloader remain separate modules. `main` remains unchanged.
 
 ## CAN Update Host Client
 

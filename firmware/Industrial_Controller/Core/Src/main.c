@@ -41,6 +41,7 @@
 #include "command_handler.h"
 #include "fault_history.h"
 #include "fault_manager.h"
+#include "firmware_trust_store.h"
 #include "firmware_update_coordinator.h"
 #include "fram_device.h"
 #include "modbus_application.h"
@@ -53,6 +54,7 @@
 #include "pwm_control.h"
 #include "reset_diagnostics.h"
 #include "safety_input.h"
+#include "signed_image_verifier.h"
 #include "status_indicator.h"
 #include "staged_image_storage.h"
 #include "storage_spi_bus.h"
@@ -133,11 +135,13 @@ int main(void)
   bool nor_flash_ready = false;
   bool staged_image_storage_ready = false;
   bool firmware_update_coordinator_initialized = false;
+  bool signed_image_verifier_initialized = false;
   bool persistent_configuration_ready;
   bool persistent_fault_history_ready;
   bool persistent_operating_counters_ready;
   FramDeviceBus fram_bus = {0};
   NorFlashDeviceBus nor_bus = {0};
+  SignedImageVerifierConfiguration signed_image_configuration = {0};
   const FirmwareUpdateCoordinatorConfiguration
       firmware_update_configuration =
   {
@@ -330,6 +334,13 @@ int main(void)
   staged_image_storage_ready =
       StagedImageStorage_Init();
 
+  if (FirmwareTrustStore_GetConfiguration(
+          &signed_image_configuration))
+  {
+    signed_image_verifier_initialized =
+        SignedImageVerifier_Init(&signed_image_configuration);
+  }
+
   firmware_update_coordinator_initialized =
       FirmwareUpdateCoordinator_Init(
           &firmware_update_configuration
@@ -376,6 +387,26 @@ int main(void)
   {
     (void)UartConsole_Write(
         "FIRMWARE_UPDATE: INIT FAILED\r\n"
+    );
+  }
+
+  if (signed_image_verifier_initialized &&
+      SignedImageVerifier_IsReady())
+  {
+    (void)UartConsole_Write(
+        "IMAGE_VERIFY: READY algorithm=ED25519 diagnostic=e\r\n"
+    );
+  }
+  else if (signed_image_verifier_initialized)
+  {
+    (void)UartConsole_Write(
+        "IMAGE_VERIFY: LOCKED trusted_keys=0 diagnostic=e\r\n"
+    );
+  }
+  else
+  {
+    (void)UartConsole_Write(
+        "IMAGE_VERIFY: INIT FAILED diagnostic=e\r\n"
     );
   }
 
@@ -693,6 +724,7 @@ int main(void)
      * counter checkpoint.
      */
     const uint32_t persistence_tick_ms = HAL_GetTick();
+    SignedImageVerifier_Process();
     FirmwareUpdateCoordinator_Process(
         persistence_tick_ms
     );
