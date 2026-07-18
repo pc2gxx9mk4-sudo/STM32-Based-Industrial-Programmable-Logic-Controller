@@ -170,7 +170,7 @@ staging and power-interruption evidence remains HIL REQUIRED.
 
 ## Milestone F: Boot and Recovery
 
-Status: SIGNED-IMAGE VERIFICATION SOFTWARE COMPLETE. The transport-independent authorized
+Status: BOOT METADATA AND ROLLBACK POLICY SOFTWARE COMPLETE. The transport-independent authorized
 update coordinator is software-complete and target-verified on
 `feature/firmware-update-transport` and merged with `--no-ff` into
 `integration/io-platform` at `a95ca8f`. The separate CAN application-staging
@@ -186,13 +186,17 @@ clean build, host regression, flash/verify, and read-only UART validation all
 passed. The preserved feature history was merged with `--no-ff` into
 `integration/io-platform` at `0dfe753`; the merged tree passed 29/29 CTest
 executables and rebuilt warning-free. Instrumented crypto and fitted-NOR
-testing remain HIL REQUIRED. Anti-rollback, boot selection, confirmation, and
-rollback remain.
+testing remain HIL REQUIRED. The separate boot-policy feature adds the exact
+F-RAM journal, monotonic candidate acceptance, durable trial attempts,
+confirmation/rollback transitions, exhaustive power-loss host tests, target
+flash, and fail-closed absent-media diagnostics. The immutable bootloader
+executor, relocated application, internal-Flash programming, verified recovery
+copy, vector jump, and application health gate remain.
 
 - Flash/RAM budget
 - Signed image format
-- Anti-rollback and interrupted-update policy
-- Boot confirmation and rollback
+- Anti-rollback and interrupted-update policy — software policy complete
+- Boot confirmation and rollback — metadata transitions complete; executor pending
 - Safe outputs throughout recovery
 
 ## Independent I/O Allocation Gate

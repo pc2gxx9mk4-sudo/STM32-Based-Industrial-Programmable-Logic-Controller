@@ -43,3 +43,14 @@
   enter RUNNING, clear a fault, or set a nonzero output.
 - BPR-T025 and BPR-T026 remain HIL REQUIRED until fitted memories, a relocated
   application, and the immutable bootloader exist.
+
+## Execution Status — 2026-07-18
+
+- BPR-T001–T023 and BPR-T027: PASS in warning-as-error host tests, full
+  32/32 CTest regression, review, and clean ARM build.
+- BPR-T024: PASS on uniquely identified NUCLEO-F446RE. UART reported absent
+  F-RAM, metadata `NOT_READY`, zero metadata I/O, and safe outputs.
+- BPR-T025–T026: HIL REQUIRED. External F-RAM/NOR and the immutable
+  bootloader/relocated application are not present.
+- Complete commands and actual output are recorded in
+  `docs/test-results/boot-policy-2026-07-18.md`.

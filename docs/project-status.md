@@ -5,18 +5,48 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `integration/io-platform` |
+| Active branch | `feature/boot-policy` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/signed-image-verification` |
+| Completed feature branch | `feature/boot-policy` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `0dfe753 merge: integrate signed image verification` |
-| Current milestone | Signed-image verification complete; boot metadata and rollback policy next |
+| Integration tip | `5b8d197 docs: record signed image integration` |
+| Current milestone | Boot metadata/rollback policy complete; immutable bootloader executor next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
 | Cost target | CAD 150–200 for the controller electronics BOM; provisional accounting basis |
+
+## Boot Metadata and Rollback Policy
+
+The feature freezes an exact eight-record, commit-last F-RAM journal in
+`0x0800–0x0BFF`, pure anti-rollback state transitions, exact image-identity
+binding, three durably counted trial jumps, rollback/recovery states, and a
+store gate that accepts only an initial confirmed record, an exact approved
+successor, or an identical redundancy copy. Current application startup is
+read-only and cannot install, confirm, reset, jump, or write metadata.
+
+All 32 host CTest executables passed. Focused coverage includes 130 policy and
+1,507 store assertions, counter saturation, generation wrap/conflict, exact
+media bytes, and 135 exhaustive write-prefix interruption points. The
+warning-free ARM build uses 173,376 bytes Flash and 13,376 bytes RAM; ELF
+SHA-256 is
+`91a8997a3dd6ce5cb53aae680343239e98e7dfdc7a6ac357bd38f14e4495f179`.
+
+The uniquely identified STM32F446RE was programmed, verified, and reset. UART
+reported metadata `NOT_READY` with zero I/O because F-RAM is not fitted. The
+real analog fault remained active; all four PWM requested/applied duties and
+CCRs were zero and the digital-output applied mask was zero. No CubeMX change
+was needed. Fitted-memory interruption and real install/trial/rollback remain
+HIL REQUIRED. Details are in
+`docs/test-results/boot-policy-2026-07-18.md`.
+
+The provisional final internal layout remains a 64 KiB immutable bootloader at
+`0x08000000–0x0800FFFF` and a 448 KiB application at
+`0x08010000–0x0807FFFF`; it is not approved until the next module proves the
+separate bootloader link budget, internal-Flash transaction safety, recovery
+copy, vector jump, and health-confirmation path. `main` remains unchanged.
 
 ## Signed Image Verification
 
