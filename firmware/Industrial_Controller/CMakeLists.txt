@@ -70,6 +70,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     services/src/can_service.c
     services/src/rs485_service.c
     services/src/fram_device.c
+    services/src/storage_spi_bus.c
 )
 
 # Add user-defined include paths.
