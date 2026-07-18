@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-18 |
-| Active branch | `feature/can-update-transport` |
+| Active branch | `integration/io-platform` |
 | Parent integration branch | `integration/io-platform` |
 | Completed feature branch | `feature/can-update-transport` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `a95ca8f merge: integrate firmware update coordinator` |
-| Current milestone | CAN update transport verified; integration pending |
+| Integration tip | `2353ec5 merge: integrate CAN update transport` |
+| Current milestone | CAN update transport integrated; host update client is next |
 | Target board | NUCLEO-F446RE |
 | Target MCU | STM32F446RET6 |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -60,6 +60,12 @@ No CubeMX change was needed. External transfer, electrical filtering/timing,
 throughput, interruption, and bus-off remain HIL REQUIRED. A host downloader,
 cryptographic verifier, and boot/recovery policy remain separate software
 modules.
+
+The preserved feature history was merged with `--no-ff` into
+`integration/io-platform` at `2353ec5`. The merged tree retained the verified
+ELF SHA-256 value
+`0282675983c14784e4877ef0149f3b56dd8f746109fc45987f97209a55213d09`
+and passed all 26 host executables. `main` remains unchanged.
 
 ## Firmware Update Coordinator
 
