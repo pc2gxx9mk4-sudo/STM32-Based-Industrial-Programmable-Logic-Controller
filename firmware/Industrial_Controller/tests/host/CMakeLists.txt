@@ -463,6 +463,32 @@ add_test(
     COMMAND staged_image_storage_host_test
 )
 
+add_executable(firmware_update_coordinator_host_test
+    firmware_update_coordinator_host_test.c
+    ${FIRMWARE_ROOT}/app/src/firmware_update_coordinator.c
+)
+
+target_include_directories(firmware_update_coordinator_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+    ${FIRMWARE_ROOT}/services/include
+)
+
+target_compile_options(firmware_update_coordinator_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+target_compile_definitions(firmware_update_coordinator_host_test PRIVATE
+    FIRMWARE_UPDATE_COUNTER_MAX=4U
+)
+
+add_test(
+    NAME firmware_update_coordinator_host_test
+    COMMAND firmware_update_coordinator_host_test
+)
+
 add_executable(fault_history_host_test
     fault_history_host_test.c
     ${FIRMWARE_ROOT}/app/src/fault_history.c
