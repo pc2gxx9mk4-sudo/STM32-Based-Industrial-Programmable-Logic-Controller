@@ -4,9 +4,9 @@
 
 This is the exact user-operated generation checklist for the ordered PCB.
 Do not edit `gpio.c`, `adc.c`, `dma.c`, `tim.c`, `can.c`, or their generated
-headers by hand. Start from a copy of the project only after the application
-profile adapter commit is available, then let CubeMX generate the complete
-diff for review.
+headers by hand. Create a separate CubeMX project in
+`firmware/Industrial_Controller/board/stm32f446ve_custom`; do not overwrite the
+existing NUCLEO `Industrial_Controller.ioc` or `Core` directory.
 
 ## Device and Clock
 
@@ -106,13 +106,21 @@ At PCLK1 42 MHz this is `42 MHz / (6 * (1 + 11 + 2)) = 500 kbit/s`.
 
 ## Code Generation
 
-1. Preserve separate `.c/.h` files per peripheral.
-2. Keep all existing `USER CODE` blocks.
-3. Generate with the same STM32CubeF4 HAL version already in the repository;
+1. Set the CubeMX project location to
+   `firmware/Industrial_Controller/board/stm32f446ve_custom` and keep its `.ioc`
+   there. Generate a normal `Core/Inc` and `Core/Src` tree.
+2. Preserve separate `.c/.h` files per peripheral.
+3. The custom generated `main.c` is retained for CubeMX ownership/review but is
+   not compiled; the application uses the repository's shared
+   `Core/Src/main.c` with the custom generated headers and peripheral sources.
+4. Generate with the same STM32CubeF4 HAL version already in the repository;
    do not upgrade the HAL during this migration.
-4. Do not let CubeMX overwrite application CMake sources or remove custom
+5. Do not let CubeMX overwrite application CMake sources or remove custom
    linker settings.
-5. After generation, stop and provide the complete repository diff for review
+6. Do not commit the duplicate generated `Drivers/` tree; CMake deliberately
+   reuses the existing reviewed HAL/CMSIS tree and `.gitignore` excludes the
+   duplicate directory.
+7. After generation, stop and provide the complete repository diff for review
    before building or flashing.
 
 ## Post-Generation Gate

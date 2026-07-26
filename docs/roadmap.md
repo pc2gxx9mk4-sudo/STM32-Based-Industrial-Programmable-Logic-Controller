@@ -178,11 +178,13 @@ and the 25-case safe CAN diagnostic. It is integrated at `2634294`. Physical
 F-RAM and two-channel analog HIL remain open.
 
 Factory provisioning and release packaging are SOFTWARE COMPLETE on
-`feature/factory-provisioning`. The offline tool creates deterministic
+`integration/io-platform` at merge `e630a1f`. The offline tool creates deterministic
 runtime-configuration media, initial CONFIRMED boot metadata, confirmed
 recovery content, manifest/programming-plan evidence, and generated public
-trust headers without accepting a private key. Sixteen focused tests, the
-42/42 complete host regression, five default/provisioned ARM builds, all ELF
+trust headers without accepting a private key. The custom-profile extension
+supports both the RET6 development record and the ordered VET6 two-channel
+record. Nineteen focused tests, the 47/47 complete host regression, five
+default/provisioned ARM builds, all ELF
 layout gates, and a temporary signed package plus independent inspection
 passed. No device was accessed. Factory programmer, fitted-memory power-cut,
 production key/HSM/MES, option-byte, and traceability gates remain HIL/RELEASE
@@ -227,9 +229,29 @@ fixture exist.
 - Boot confirmation and rollback — software executor and application gate complete
 - Safe outputs throughout recovery — software path complete; reset/install pin timing HIL required
 
+## Custom STM32F446VET6 Firmware Profile
+
+Status: APPLICATION SOFTWARE COMPLETE; USER CUBEMX GENERATION, CUSTOM ARM
+BUILD, AND FINAL-BOARD HIL OPEN
+
+The profile feature preserves the NUCLEO generated tree and adds one explicit
+custom-board boundary for 4 DI, 2 DO plus DRV8803 enable/fault, 2 ADC inputs,
+8 PWM outputs, service input, two indicators, and normal-mode CAN. It also
+extends factory media to the exact VET6/two-channel runtime identity. Custom
+output requests default off, channel-one analog data does not invent a global
+RUN interlock, CAN protocol 1.0 remains unchanged, and all automatic diagnostics
+remain non-actuating.
+
+Custom and development paths passed 47/47 host tests, 19/19 focused factory
+tests, `git diff --check`, and the default direct/relocated/bootloader ARM and
+ELF gates. CMake intentionally refuses `INDUSTRIAL_CUSTOM_BOARD=ON` until the
+user generates `board/stm32f446ve_custom/Core` from the frozen checklist. No
+custom ELF, flash, or final-board result is claimed before that gate.
+
 ## Independent I/O Allocation Gate
 
-Status: IMPLEMENTED; LOGIC-ANALYZER HIL PASSED
+Status: PIN PLAN FROZEN AND PURCHASED; DEVELOPMENT LOGIC-ANALYZER HIL PASSED;
+FINAL CUBEMX/HIL OPEN
 
 Before custom PCB approval, complete a dedicated `feature/io-pin-allocation`
 branch covering:
@@ -243,11 +265,10 @@ branch covering:
 - Input, output, communication, and power protection review
 
 The frozen design allocates four TIM8 channels for the current damaged-PA8
-development board and eight TIM8/TIM1 channels for the future PCB. Requirements,
+development board and eight TIM8/TIM1 channels for the purchased PCB. Requirements,
 design, pin plan, CubeMX generation, generated-code review, indexed application
 integration, host tests, clean build, and zero-output target validation are
 complete. Logic-analyzer-only nonzero waveform testing passed on PC6–PC9.
 Physical shutdown-latency measurement, loaded output-driver validation, and
-future-PCB electrical review remain open controlled-HIL/design gates.
-
-The current I/O and pin plan remains `PROVISIONAL` until this gate is complete.
+final-PCB electrical review remain open controlled-HIL gates. PCB nets and
+footprints are now frozen by procurement; software shall not redesign them.

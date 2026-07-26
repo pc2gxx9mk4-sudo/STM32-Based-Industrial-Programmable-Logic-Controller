@@ -42,6 +42,15 @@
 
 ## Current Execution Status
 
-All entries are `NOT RUN` for this feature until implementation begins.
-Hardware items CBF-T015 through CBF-T021 remain `HIL REQUIRED` even after host
-and build verification succeeds.
+Execution date: 2026-07-26
+
+| Test IDs | Status | Evidence boundary |
+|---|---|---|
+| CBF-T001–T011 | PASS | Custom and development code paths compiled with warnings as errors where host-testable; 47/47 CTest and 19/19 focused factory tests passed. |
+| CBF-T012 | PASS | Missing generated custom profile stops CMake with an English error; fake wrong ADC/timer/CAN mode/timing values fail startup validation; required labels are compile gates. |
+| CBF-T013 | PASS | `git diff --check`, clean host tests, default direct/relocated/bootloader builds, and all three exact ELF layout gates passed. |
+| CBF-T014 | BLOCKED — USER CUBEMX REQUIRED | `board/stm32f446ve_custom/Core` and the VET6 `.ioc` do not exist yet, so no custom ARM ELF was built. |
+| CBF-T015–T021 | HIL REQUIRED | No final board or serial device was connected; no flash, field I/O, external CAN, storage, update, or power-cut test ran. |
+
+Detailed command output and image sizes are recorded in
+`docs/test-results/custom-board-firmware-profile-2026-07-26.md`.

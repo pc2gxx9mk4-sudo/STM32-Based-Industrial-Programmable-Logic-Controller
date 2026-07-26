@@ -11,7 +11,7 @@
 | FPR-T005 | 004 | Generated one-key header | Clean relocated and bootloader builds | Both compile, key count present, exact ELF gates pass | Build | Test-only key |
 | FPR-T006 | 005–008 | Signed bundle, matching public key, valid vectors | Package | Signature/vector/identity accepted | Host integration | No devices |
 | FPR-T007 | 006–008 | Valid base inputs | Wrong key/ID/target/release/image/hash/signature/vector/length | Each rejected before destination publication | Host fault injection | Temp only |
-| FPR-T008 | 009 | Valid runtime JSON | Unknown/missing/type/bool/profile/count and below/at/above every bound | Exact acceptance/rejection | Host table-driven | No media |
+| FPR-T008 | 009 | Valid development and custom runtime JSON | Unknown/missing/type/bool/profile/count/unit/order and below/at/above every profile/channel bound | Exact acceptance/rejection and exact two-channel offsets | Host table-driven | No media |
 | FPR-T009 | 010–014 | Valid package | Decode F-RAM/NOR | Exact locations, erased remainder, identities and recovery bytes | Host integration | Full in-memory media |
 | FPR-T010 | 012 | Valid package | Decode boot metadata | CONFIRMED, generation 1, no candidate/recovery flag, identity exact | Host unit | No target |
 | FPR-T011 | 015–017 | Valid package | Inspect JSON/header/artifacts | All hashes, offsets, fingerprints, programming gates exact | Host integration | Read-only |
@@ -53,7 +53,7 @@ Detailed commands and immutable artifact hashes are recorded in
 | FPR-T005 | PASS | Test-only one-key relocated application and bootloader builds contained the provisioned immutable key and passed exact ELF gates. |
 | FPR-T006 | PASS | A real provisioned ARM application/bootloader pair was signed with an ephemeral key, packaged, self-inspected, and independently inspected. |
 | FPR-T007 | PASS | Bundle structure/CRC/hash, target, signature, application vector, bootloader vector, and input length corruptions were rejected without publication. Existing signed-bundle tests cover descriptor semantic boundaries. |
-| FPR-T008 | PASS | Table-driven below/at/above tests covered every runtime numeric bound plus exact key/type/profile/channel rules. |
+| FPR-T008 | PASS | Table-driven tests covered exact RET6 and VET6 profile identity, channel count/order/unit, payload offsets, and every numeric bound. |
 | FPR-T009 | PASS | Full-device F-RAM/NOR images decoded exactly and byte changes in meaningful or erased regions were rejected. |
 | FPR-T010 | PASS | Initial record decoded as generation-1 CONFIRMED with zero candidate/trial/recovery state and exact image identity. |
 | FPR-T011 | PASS | Derived JSON/header/hash/address/fingerprint/programming gates matched; any changed claim was rejected. |
@@ -63,7 +63,7 @@ Detailed commands and immutable artifact hashes are recorded in
 | FPR-T015 | PASS | Truncation, symlink entry, and unexpected package entry were rejected. Reads are bounded and recheck length after reading. |
 | FPR-T016 | PASS | Private/malformed key and unavailable OpenSSL returned stable English errors without publishing output. |
 | FPR-T017 | PASS (REVIEW) | Production tool source contains only bounded filesystem operations and OpenSSL public-key verification; no device transport/programmer API. |
-| FPR-T018 | PASS | `git diff --check`, 16 factory tests, 42/42 full CTest, five clean ARM builds, and five ELF layout gates passed. |
+| FPR-T018 | PASS | Original factory verification passed 16 focused tests, 42/42 CTest, and five build/layout gates; the VET6 extension passed 19 focused tests, 47/47 CTest, and the three current default build/layout gates. |
 | FPR-T019 | PASS (REVIEW) | CLI explicitly says generated/inspected is not programmed; package plan retains HIL/release gates; all keys/packages used were temporary. |
 | FPR-T020 | FACTORY HIL REQUIRED | No fitted custom PCB or approved external programmer exists. |
 | FPR-T021 | RELEASE PROCESS REQUIRED | No production HSM/MES, key ceremony, option-byte approval, or revocation exercise exists. |

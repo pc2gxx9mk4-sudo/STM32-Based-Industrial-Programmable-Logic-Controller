@@ -31,6 +31,14 @@ CMake defines `INDUSTRIAL_CUSTOM_BOARD` as exactly `0` or `1`.
 identity from that definition. The default remains the NUCLEO profile so the
 existing board and tests stay usable.
 
+The two CubeMX outputs are kept separate. The development profile remains in
+`firmware/Industrial_Controller/Core`, while the custom generated `Core`
+directory and `.ioc` live under
+`firmware/Industrial_Controller/board/stm32f446ve_custom`. Custom CMake builds
+select those peripheral headers/sources but continue to compile the shared
+application-owned `Core/Src/main.c`. Generated custom `main.c` is not compiled.
+Both profiles reuse the same checked-in HAL/CMSIS version.
+
 `controller_hardware_profile.c` is the only application source that maps
 logical GPIO functions to CubeMX labels. It validates generated peripheral
 shape after every `MX_*_Init()` call. It does not initialize a GPIO, change an
@@ -224,9 +232,9 @@ fault sampling and all business policy occur in main context.
 - All arrays use compile-time maxima: 4 DI, 2 DO, 2 analog, 8 PWM.
 - Invalid indices/configuration fail without partial mutation.
 - Counters saturate; tick math is wrap-safe.
-- Custom startup validation returns false on wrong ADC rank/DMA shape, timer
-  instances/periods, or CAN mode/policy. Main records the failure and does not
-  claim board-profile readiness.
+- Custom startup validation returns false on wrong frozen GPIO label/port/pin,
+  ADC rank/DMA shape, timer instance/period, CAN mode/policy, or CAN bit timing.
+  Main records the failure and does not claim board-profile readiness.
 - No heap, recursion, semaphore, RTOS object, or unbounded work is introduced.
 
 ## Diagnostics

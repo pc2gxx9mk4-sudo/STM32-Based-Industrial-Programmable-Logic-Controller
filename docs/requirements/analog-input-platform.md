@@ -10,6 +10,11 @@ Current profile: one ADC1_IN0 development input on PA0
 
 Future profile: protected 0–10 V on PA0 and protected 4–20 mA on PA1
 
+2026-07-26 extension: the custom-board software adapter for that future profile
+is now implemented under `INDUSTRIAL_CUSTOM_BOARD`; CubeMX generation and
+physical-channel claims remain governed by
+`docs/requirements/custom-board-firmware-profile.md` and remain open.
+
 ## Problem Statement
 
 The existing `AnalogMonitor` combines ADC1 scheduling, one-channel filtering,

@@ -79,7 +79,7 @@ Out of scope:
 | CBF-SR-003 | A custom output-driver fault sample or read failure shall disable the driver, command both inputs low, latch the output-control fault path, and prevent fault clear until the sample is valid and inactive. |
 | CBF-SR-004 | No diagnostic shall automatically enter RUNNING, clear a real fault, assert a digital output, or request nonzero PWM on the custom board. |
 | CBF-SR-005 | The interlock shall fail safe: low, unpowered/open field loop, invalid bank, or unavailable adapter shall prevent or terminate RUNNING through the existing safety fault path. |
-| CBF-SR-006 | The custom application shall fail its build when required generated symbols are absent and shall fail startup validation when ADC/timer/CAN mode or channel counts differ from the frozen profile. |
+| CBF-SR-006 | The custom application shall fail its build when required generated symbols are absent and shall fail startup validation when frozen GPIO labels/pins, ADC/DMA shape, timer shape, CAN mode, CAN 500 kbit/s timing, or channel counts differ from the frozen profile. |
 | CBF-SR-007 | The application shall never enable both the development automatic-output behavior and custom independent-output behavior in one build. |
 | CBF-SR-008 | ADC/DMA interrupt work shall only publish a bounded two-sample record and counters. Filtering, scaling, faults, UART, and protocol processing remain in main context. |
 | CBF-SR-009 | CAN internal-loopback diagnostics shall refuse to start when the custom normal-mode CAN profile is active. |
