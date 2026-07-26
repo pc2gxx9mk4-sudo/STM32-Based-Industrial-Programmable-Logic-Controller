@@ -29,8 +29,12 @@ typedef struct
     uint32_t SyncJumpWidth;
     uint32_t TimeSeg1;
     uint32_t TimeSeg2;
+    uint32_t TimeTriggeredMode;
     uint32_t AutoBusOff;
+    uint32_t AutoWakeUp;
     uint32_t AutoRetransmission;
+    uint32_t ReceiveFifoLocked;
+    uint32_t TransmitFifoPriority;
 } CAN_InitTypeDef;
 
 typedef struct

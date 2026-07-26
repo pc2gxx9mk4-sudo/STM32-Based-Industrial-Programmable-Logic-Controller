@@ -19,6 +19,7 @@ GPIO_TypeDef host_gpio_a;
 GPIO_TypeDef host_gpio_b;
 GPIO_TypeDef host_gpio_c;
 ADC_TypeDef host_adc1_instance;
+DMA_Stream_TypeDef host_dma2_stream0_instance;
 DMA_HandleTypeDef host_adc_dma;
 ADC_HandleTypeDef hadc1;
 CAN_TypeDef host_can1_instance;
@@ -101,19 +102,46 @@ static void HostResetGeneratedConfiguration(void)
     high_pins_c = SERVICE_INPUT_Pin;
 
     hadc1.Instance = ADC1;
+    hadc1.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4;
+    hadc1.Init.Resolution = ADC_RESOLUTION_12B;
     hadc1.Init.ScanConvMode = ENABLE;
     hadc1.Init.ContinuousConvMode = DISABLE;
+    hadc1.Init.DiscontinuousConvMode = DISABLE;
+    hadc1.Init.ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_NONE;
+    hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
+    hadc1.Init.DataAlign = ADC_DATAALIGN_RIGHT;
     hadc1.Init.NbrOfConversion = 2U;
     hadc1.Init.DMAContinuousRequests = DISABLE;
     hadc1.Init.EOCSelection = ADC_EOC_SEQ_CONV;
     hadc1.DMA_Handle = &host_adc_dma;
+    host_adc_dma.Instance = DMA2_Stream0;
+    host_adc_dma.Init.Channel = DMA_CHANNEL_0;
+    host_adc_dma.Init.Direction = DMA_PERIPH_TO_MEMORY;
+    host_adc_dma.Init.PeriphInc = DMA_PINC_DISABLE;
+    host_adc_dma.Init.MemInc = DMA_MINC_ENABLE;
+    host_adc_dma.Init.PeriphDataAlignment = DMA_PDATAALIGN_HALFWORD;
+    host_adc_dma.Init.MemDataAlignment = DMA_MDATAALIGN_HALFWORD;
+    host_adc_dma.Init.Mode = DMA_NORMAL;
+    host_adc_dma.Init.Priority = DMA_PRIORITY_LOW;
+    host_adc_dma.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
+    host_adc_dma.Init.FIFOThreshold = DMA_FIFO_THRESHOLD_FULL;
+    host_adc_dma.Init.MemBurst = DMA_MBURST_SINGLE;
+    host_adc_dma.Init.PeriphBurst = DMA_PBURST_SINGLE;
 
     htim8.Instance = TIM8;
     htim8.Init.Prescaler = 0U;
+    htim8.Init.CounterMode = TIM_COUNTERMODE_UP;
     htim8.Init.Period = 4199U;
+    htim8.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+    htim8.Init.RepetitionCounter = 0U;
+    htim8.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
     htim1.Instance = TIM1;
     htim1.Init.Prescaler = 0U;
+    htim1.Init.CounterMode = TIM_COUNTERMODE_UP;
     htim1.Init.Period = 4199U;
+    htim1.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+    htim1.Init.RepetitionCounter = 0U;
+    htim1.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
 
     hcan1.Instance = CAN1;
     hcan1.Init.Prescaler = 6U;
@@ -121,8 +149,12 @@ static void HostResetGeneratedConfiguration(void)
     hcan1.Init.SyncJumpWidth = CAN_SJW_1TQ;
     hcan1.Init.TimeSeg1 = CAN_BS1_11TQ;
     hcan1.Init.TimeSeg2 = CAN_BS2_2TQ;
+    hcan1.Init.TimeTriggeredMode = DISABLE;
     hcan1.Init.AutoBusOff = ENABLE;
+    hcan1.Init.AutoWakeUp = DISABLE;
     hcan1.Init.AutoRetransmission = ENABLE;
+    hcan1.Init.ReceiveFifoLocked = DISABLE;
+    hcan1.Init.TransmitFifoPriority = DISABLE;
 }
 
 static void TestIdentityConfigurationAndValidation(void)
@@ -149,10 +181,19 @@ static void TestIdentityConfigurationAndValidation(void)
     hadc1.DMA_Handle = NULL;
     EXPECT(!ControllerHardwareProfile_ValidateGeneratedConfiguration());
     hadc1.DMA_Handle = &host_adc_dma;
+    host_adc_dma.Init.Mode = DMA_CIRCULAR;
+    EXPECT(!ControllerHardwareProfile_ValidateGeneratedConfiguration());
+    host_adc_dma.Init.Mode = DMA_NORMAL;
+    htim8.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+    EXPECT(!ControllerHardwareProfile_ValidateGeneratedConfiguration());
+    htim8.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
     hcan1.Init.Mode = CAN_MODE_LOOPBACK;
     EXPECT(!ControllerHardwareProfile_ValidateGeneratedConfiguration());
     hcan1.Init.Mode = CAN_MODE_NORMAL;
     hcan1.Init.Prescaler = 7U;
+    EXPECT(!ControllerHardwareProfile_ValidateGeneratedConfiguration());
+    hcan1.Init.Prescaler = 6U;
+    hcan1.Init.AutoWakeUp = ENABLE;
     EXPECT(!ControllerHardwareProfile_ValidateGeneratedConfiguration());
 }
 

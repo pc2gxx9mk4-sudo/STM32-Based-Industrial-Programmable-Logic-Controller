@@ -29,7 +29,11 @@ typedef struct
 typedef struct
 {
     uint32_t Prescaler;
+    uint32_t CounterMode;
     uint32_t Period;
+    uint32_t ClockDivision;
+    uint32_t RepetitionCounter;
+    uint32_t AutoReloadPreload;
 } TIM_Base_InitTypeDef;
 
 typedef struct
@@ -42,6 +46,10 @@ typedef struct
 #define TIM_CHANNEL_2  4U
 #define TIM_CHANNEL_3  8U
 #define TIM_CHANNEL_4  12U
+#define TIM_COUNTERMODE_UP              0U
+#define TIM_CLOCKDIVISION_DIV1          0U
+#define TIM_AUTORELOAD_PRELOAD_DISABLE  0U
+#define TIM_AUTORELOAD_PRELOAD_ENABLE   1U
 
 extern TIM_HandleTypeDef htim8;
 extern TIM_HandleTypeDef htim1;
