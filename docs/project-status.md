@@ -10,7 +10,7 @@
 | Latest integrated feature | Factory provisioning at merge `e630a1f` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration tip | `e630a1f merge: integrate factory provisioning` |
-| Current milestone | Custom-board direct HAL configuration in progress; final-board HIL remains |
+| Current milestone | Custom-board direct HAL software complete; final-board HIL remains |
 | Development target | NUCLEO-F446RE / STM32F446RET6 |
 | Frozen custom target | STM32F446VET6 LQFP100 PCB and purchased BOM |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -32,8 +32,16 @@ plan. Both targets now use one checked-in `Core` tree with
 values. This avoids a duplicate `.ioc`, `Core`, and `Drivers` hierarchy while
 preserving the default NUCLEO build. The detailed LQFP100 configuration remains
 frozen in `docs/io/stm32f446ve-cubemx-checklist.md` as the static HAL source
-specification. Custom direct, relocated, and bootloader ELFs must pass their
-build and layout gates before this paragraph can claim implementation complete.
+specification.
+
+The direct, relocated, and bootloader custom ELFs now pass clean ARM builds and
+exact partition/vector gates. The default NUCLEO versions also pass, 47/47 host
+CTest and 19/19 factory tests pass, and negative host tests reject altered
+ADC/DMA, PWM-timer, and CAN configuration. No serial device or final assembled
+board was connected, so flash, startup UART, field I/O, external CAN/RS-485,
+memory, update/recovery, and electrical safe-state evidence remain HIL or
+factory required. Evidence is in
+`docs/test-results/custom-board-direct-hal-2026-07-26.md`.
 
 ## Factory Provisioning and Release Packaging
 
@@ -643,8 +651,9 @@ controlled HIL work.
 The `.ioc` peripheral and pin records correctly select TIM8 and omit TIM1, but
 CubeMX 6.16.1 retained an obsolete `MX_TIM1_Init` entry in its
 `ProjectManager.functionlistsort` metadata. Generated declarations and startup
-code correctly call `MX_TIM8_Init`; the metadata is recorded for review on the
-next user-driven CubeMX generation and was not hand-edited.
+code correctly call `MX_TIM8_Init`; the historical metadata was not hand-edited.
+The shared Core is now direct-HAL owned, so no further CubeMX regeneration is
+planned unless the board design is explicitly reopened.
 
 ## Repository Audit
 

@@ -48,10 +48,12 @@ Execution date: 2026-07-26
 | Test IDs | Status | Evidence boundary |
 |---|---|---|
 | CBF-T001–T011 | PASS | Custom and development code paths compiled with warnings as errors where host-testable; 47/47 CTest and 19/19 focused factory tests passed. |
-| CBF-T012 | PASS | Missing generated custom profile stops CMake with an English error; fake wrong ADC/timer/CAN mode/timing values fail startup validation; required labels are compile gates. |
-| CBF-T013 | PASS | `git diff --check`, clean host tests, default direct/relocated/bootloader builds, and all three exact ELF layout gates passed. |
-| CBF-T014 | IN PROGRESS — DIRECT HAL AUTHORIZED | The earlier CubeMX blocker was removed by user authorization; custom direct/relocated/boot builds must be rerun after single-tree implementation. |
+| CBF-T012 | PASS | Required board labels remain compile gates; fake wrong ADC/DMA, TIM1/TIM8, and CAN mode/timing/recovery values all fail startup validation. |
+| CBF-T013 | PASS | `git diff --check`, 47/47 clean CTest, 19/19 factory tests, six ARM builds, and six exact ELF layout gates passed. |
+| CBF-T014 | PASS — BUILD/STATIC | The shared Core directly defines every frozen pin and peripheral. Custom direct/relocated/boot builds and default regression builds passed; custom-only DMA/TIM1 symbols and compile definitions were confirmed. |
 | CBF-T015–T021 | HIL REQUIRED | No final board or serial device was connected; no flash, field I/O, external CAN, storage, update, or power-cut test ran. |
 
 Detailed command output and image sizes are recorded in
-`docs/test-results/custom-board-firmware-profile-2026-07-26.md`.
+`docs/test-results/custom-board-direct-hal-2026-07-26.md`. The earlier
+`custom-board-firmware-profile-2026-07-26.md` record remains the historical
+pre-authorization baseline.

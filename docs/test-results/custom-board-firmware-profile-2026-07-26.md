@@ -118,3 +118,10 @@ disable the shared driver and command both outputs safe.
 The user must generate the exact separate CubeMX project described in
 `docs/io/stm32f446ve-cubemx-checklist.md`. The complete generated diff must be
 reviewed before the custom ARM builds, first flash, or HIL matrix can proceed.
+
+## Historical Supersession
+
+Later on 2026-07-26, the user explicitly authorized checked-in direct HAL
+configuration and rejected a second CubeMX project. This record remains an
+accurate pre-authorization baseline; its CubeMX blocker and follow-up are
+superseded by `custom-board-direct-hal-2026-07-26.md`.

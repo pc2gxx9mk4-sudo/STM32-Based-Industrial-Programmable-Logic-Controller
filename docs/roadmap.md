@@ -231,8 +231,8 @@ fixture exist.
 
 ## Custom STM32F446VET6 Firmware Profile
 
-Status: APPLICATION SOFTWARE COMPLETE; USER CUBEMX GENERATION, CUSTOM ARM
-BUILD, AND FINAL-BOARD HIL OPEN
+Status: DIRECT HAL SOFTWARE AND CUSTOM ARM BUILDS COMPLETE; FINAL-BOARD HIL
+OPEN
 
 The profile feature preserves the NUCLEO generated tree and adds one explicit
 custom-board boundary for 4 DI, 2 DO plus DRV8803 enable/fault, 2 ADC inputs,
@@ -242,16 +242,19 @@ output requests default off, channel-one analog data does not invent a global
 RUN interlock, CAN protocol 1.0 remains unchanged, and all automatic diagnostics
 remain non-actuating.
 
-Custom and development paths passed 47/47 host tests, 19/19 focused factory
-tests, `git diff --check`, and the default direct/relocated/bootloader ARM and
-ELF gates. CMake intentionally refuses `INDUSTRIAL_CUSTOM_BOARD=ON` until the
-user generates `board/stm32f446ve_custom/Core` from the frozen checklist. No
-custom ELF, flash, or final-board result is claimed before that gate.
+The user authorized one shared checked-in Core tree instead of a second CubeMX
+project. The custom branch now directly configures every frozen VET6 pin,
+two-rank ADC1 DMA, TIM1/TIM8 PWM, CAN normal mode, UARTs, SPI2, safe GPIO
+levels, and interrupt priorities. Custom and development paths passed 47/47
+host tests, 19/19 focused factory tests, `git diff --check`, all six
+direct/relocated/bootloader ARM builds, and all six ELF gates. No custom flash
+or final-board result is claimed; those gates require the assembled board and
+controlled HIL setup.
 
 ## Independent I/O Allocation Gate
 
-Status: PIN PLAN FROZEN AND PURCHASED; DEVELOPMENT LOGIC-ANALYZER HIL PASSED;
-FINAL CUBEMX/HIL OPEN
+Status: PIN PLAN AND DIRECT HAL CONFIGURATION FROZEN; DEVELOPMENT
+LOGIC-ANALYZER HIL PASSED; FINAL-BOARD HIL OPEN
 
 Before custom PCB approval, complete a dedicated `feature/io-pin-allocation`
 branch covering:
@@ -265,10 +268,11 @@ branch covering:
 - Input, output, communication, and power protection review
 
 The frozen design allocates four TIM8 channels for the current damaged-PA8
-development board and eight TIM8/TIM1 channels for the purchased PCB. Requirements,
-design, pin plan, CubeMX generation, generated-code review, indexed application
-integration, host tests, clean build, and zero-output target validation are
-complete. Logic-analyzer-only nonzero waveform testing passed on PC6–PC9.
+development board and eight TIM8/TIM1 channels for the purchased PCB.
+Requirements, design, pin plan, static HAL source configuration/review, indexed
+application integration, host tests, clean builds, and development-board
+zero-output validation are complete. Logic-analyzer-only nonzero waveform
+testing passed on PC6–PC9.
 Physical shutdown-latency measurement, loaded output-driver validation, and
 final-PCB electrical review remain open controlled-HIL gates. PCB nets and
 footprints are now frozen by procurement; software shall not redesign them.
