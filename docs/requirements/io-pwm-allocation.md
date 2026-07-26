@@ -2,7 +2,7 @@
 
 ## Document Status
 
-Status: FROZEN FOR IMPLEMENTATION
+Status: IMPLEMENTED; SOFTWARE VERIFIED; FINAL HARDWARE HIL OPEN
 
 The pin allocation is still subject to STM32CubeMX conflict validation and
 custom-PCB electrical review. It is not an authorization to order a PCB.

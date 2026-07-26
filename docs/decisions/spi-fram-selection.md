@@ -2,33 +2,39 @@
 
 ## Decision Status
 
-Status: APPROVED FOR SOFTWARE BASELINE; SCHEMATIC AND HIL PENDING
+Status: PROCUREMENT BASELINE UPDATED; SCHEMATIC AND HIL PENDING
 
-Decision date: 2026-07-17
+Decision date: 2026-07-17; procurement update: 2026-07-18
 
-Selected ordering code: `CY15B256Q-SXE`
+Selected ordering code: `FM25V02A-G` (tube) or `FM25V02A-GTR` (cut tape)
+
+Approved footprint-compatible alternate: `CY15B256Q-SXE`
 
 ## Decision
 
-Use the Infineon `CY15B256Q-SXE` as the baseline nonvolatile F-RAM for the
-custom controller PCB. It is a 256-Kbit (32 KiB) SPI F-RAM in an SOIC-8
-package, operated from the controller 3.3 V rail in SPI mode 0.
+Use the Infineon `FM25V02A-G` as the procurement baseline nonvolatile F-RAM
+for the custom controller PCB. It is a 256-Kbit (32 KiB) SPI F-RAM in an
+SOIC-8 package, operated from the controller 3.3 V rail in SPI mode 0. The
+previous `CY15B256Q-SXE` remains an exact-identity, footprint-compatible
+firmware alternate but is not the normal DigiKey purchase line.
 
 This selection is separate from the future SPI NOR device. The two memories
 share SPI2 signals and use independent, externally biased chip selects.
 
 ## Selection Evidence
 
-Evidence checked on 2026-07-17:
+Evidence rechecked on 2026-07-18:
 
-- Infineon marks the device active and preferred, with planned availability
-  through at least 2033.
-- The manufacturer specifies 32 KiB, 33 MHz SPI, 2.7-3.6 V operation,
-  -40 to +125 degrees Celsius, mode 0/mode 3 support, 10^13 read/write
-  endurance, and 121-year retention at 85 degrees Celsius.
-- Mouser Canada listed 1,595 units in stock at approximately CAD 17.48 each.
+- Infineon specifies 32 KiB, up to 40 MHz SPI, 2.0-3.6 V operation,
+  -40 to +85 degrees Celsius, mode 0/mode 3 support, `10^14` read/write
+  endurance, and device ID `7F 7F 7F 7F 7F 7F C2 22 08`.
+- DigiKey Canada listed more than 3,300 tube parts and more than 13,800
+  cut-tape/reel parts in stock. The observed single-unit CAD price was
+  approximately 14-16 depending on packaging and page refresh.
 - The SOIC-8 tube ordering code is suitable for prototype hand assembly and
-  inspection.
+  inspection; the GTR cut-tape line is suitable for assembly-house supply.
+- The earlier `CY15B256Q-SXE` remained manufacturer-supported but was not a
+  stocked DigiKey Canada line in this review.
 
 Inventory and price are time-dependent evidence, not a purchasing guarantee.
 They shall be rechecked at schematic freeze and immediately before ordering.
@@ -66,22 +72,23 @@ from the routed PCB and signal-integrity evidence, not assumed here.
 
 ## Software Identity Gate
 
-The driver shall issue RDID (`0x9F`) before permitting reads or writes. The
-expected nine bytes are:
+The driver issues RDID (`0x9F`) before permitting reads or writes. It accepts
+only these complete nine-byte identities:
 
 ```text
-7F 7F 7F 7F 7F 7F C2 22 88
+FM25V02A-G:    7F 7F 7F 7F 7F 7F C2 22 08
+CY15B256Q-SXE: 7F 7F 7F 7F 7F 7F C2 22 88
 ```
 
-An absent device, floating MISO, alternate part, or unexpected revision shall
-leave persistence not ready and shall not issue WREN or WRITE.
+An absent device, floating MISO, other part, or unexpected revision leaves
+persistence not ready and does not issue WREN or WRITE.
 
 ## Rejected Alternatives
 
 - I2C F-RAM: rejected because the pin plan already reserves SPI2 for both
   external memories and SPI provides deterministic shared-bus ownership.
-- `CY15B256Q-SXA`: electrically suitable but only rated to +85 degrees
-  Celsius and observed with weaker normal-stock availability.
+- `CY15B256Q-SXA`: electrically suitable but observed with weaker normal-stock
+  availability than the selected FM25V02A line.
 - 4-Mbit `CY15B104Q`: excessive cost/capacity for controller metadata; the
   observed legacy ordering code was also marked NRND by the distributor.
 - Marketplace-only or unknown-brand parts: rejected for traceability and
@@ -89,6 +96,7 @@ leave persistence not ready and shall not issue WREN or WRITE.
 
 ## Authoritative References
 
+- [Infineon FM25V02A datasheet](https://www.infineon.com/assets/row/public/documents/10/49/infineon-fm25v02a-256-kbit-32k-8-serial-spi-f-ram-datasheet-en.pdf)
+- [DigiKey Canada FM25V02A-GTR](https://www.digikey.ca/en/products/detail/infineon-technologies/FM25V02A-GTR/5977808)
 - [Infineon CY15B256Q-SXE product page](https://www.infineon.com/part/CY15B256Q-SXE)
 - [Infineon CY15B256Q datasheet](https://www.infineon.com/assets/row/public/documents/10/49/infineon-cy15b256q-256-kbit-32k-x-8-automotive-e-serial-spi-f-ram-datasheet-en-09018a90808bc6bf.pdf)
-- [Mouser Canada SPI F-RAM listing](https://www.mouser.ca/c/semiconductors/memory-ics/f-ram/?interface%20type=SPI)

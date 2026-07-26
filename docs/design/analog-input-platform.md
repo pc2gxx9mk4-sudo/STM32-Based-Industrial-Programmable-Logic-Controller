@@ -2,7 +2,7 @@
 
 ## Status and Scope
 
-Status: FROZEN BEFORE IMPLEMENTATION
+Status: IMPLEMENTED; CURRENT PA0 PROFILE VERIFIED; INDUSTRIAL FRONTEND HIL OPEN
 
 This design introduces a HAL-independent two-channel `AnalogInputBank` and
 turns `AnalogMonitor` into the current ADC1_IN0 adapter. It does not configure

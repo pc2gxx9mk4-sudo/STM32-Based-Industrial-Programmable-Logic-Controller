@@ -29,6 +29,10 @@ compile_commands.json
 .venv/
 __pycache__/
 
+# Local analysis and document-tool scratch data
+/node_modules/
+/tmp/
+
 # clangd index cache
 .cache/
 **/.cache/

@@ -6,7 +6,7 @@ Status: IMPLEMENTED; SOFTWARE VERIFIED; PHYSICAL HIL OPEN
 
 Target: STM32F446RET6 cooperative main loop
 
-Media: Infineon `CY15B256Q-SXE` through the existing `FramDevice`
+Media: approved 32 KiB SPI F-RAM through the existing `FramDevice`
 
 Allocated range: `0x1000-0x7FFF` (28 KiB)
 

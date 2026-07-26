@@ -766,9 +766,19 @@ int main(void)
 
   if (fram_device_ready)
   {
+    FramDeviceSnapshot fram_snapshot;
+
     (void)UartConsole_Write(
-        "FRAM: READY device=CY15B256Q configuration="
+        "FRAM: READY device="
     );
+
+    (void)UartConsole_Write(
+        FramDevice_GetSnapshot(&fram_snapshot) ?
+        FramDevice_ModelToString(fram_snapshot.model) :
+        "UNKNOWN"
+    );
+
+    (void)UartConsole_Write(" configuration=");
 
     (void)UartConsole_Write(
         persistent_configuration_ready ? "READY" : "NOT_READY"

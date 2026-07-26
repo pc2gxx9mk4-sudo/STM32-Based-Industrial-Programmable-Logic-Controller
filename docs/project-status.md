@@ -4,19 +4,63 @@
 
 | Item | Value |
 |---|---|
-| Date | 2026-07-18 |
-| Active branch | `integration/io-platform` |
+| Date | 2026-07-26 |
+| Active branch | `feature/factory-provisioning` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/runtime-configuration` |
+| Completed feature branch | `feature/factory-provisioning` (software verified and committed; integration pending) |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `2634294 merge: integrate runtime configuration` |
-| Current milestone | Runtime configuration complete; factory provisioning/release tooling next |
-| Target board | NUCLEO-F446RE |
-| Target MCU | STM32F446RET6 |
+| Integration tip | `5db7843 docs: record runtime configuration integration` |
+| Current milestone | Runtime architecture and factory packaging complete; final STM32F446VET6 CubeMX/application adapter remains |
+| Development target | NUCLEO-F446RE / STM32F446RET6 |
+| Frozen custom target | STM32F446VET6 LQFP100 PCB and purchased BOM |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
-| Cost target | CAD 150–200 for the controller electronics BOM; provisional accounting basis |
+| Procurement status | User reports PCB and complete material order placed; footprint/net choices are frozen |
+
+## Final Custom-Board Integration Gate
+
+The ordered PCB uses `STM32F446VET6` in LQFP100. The repository still contains
+the CubeMX-generated NUCLEO-F446RE/LQFP64 profile and therefore does not yet
+configure PA1, PC0–PC5, PB4/PB6/PB7, or TIM1 PA8–PA11 for the final board.
+The package-independent banks already support two analog inputs, four digital
+inputs, two digital outputs, and the required state/fault safety rules, but the
+target adapters and PWM bank must be integrated after the user generates the
+frozen VET6 CubeMX profile. No hand-written GPIO initialization will be used.
+
+Until that generated diff is supplied and reviewed, the current ELF is a
+verified development-profile build, not a directly validated custom-PCB
+release image. Factory media generation must also be updated from the current
+one-channel NUCLEO runtime profile to the final two-channel VET6 profile.
+
+## Factory Provisioning and Release Packaging
+
+The completed host-only feature generates deterministic public firmware-trust
+headers and consumes an already signed update bundle, a matching bootloader,
+and exact runtime JSON. It creates full 32 KiB F-RAM and 16 MiB NOR programmer
+images, generation-1 configuration and CONFIRMED boot metadata, confirmed
+recovery content, a derived manifest, and an ordered programming plan. A
+separate inspector rederives every format, signature, hash, vector, erased
+range, and cross-artifact identity without trusting JSON claims.
+
+Factory commands accept public Ed25519 PEM only; private PEM is explicitly
+rejected. The checked-in build remains fail closed with zero keys. An absolute
+`FIRMWARE_TRUST_CONFIG_DIR` can supply the same generated public header to the
+relocated application and immutable bootloader without editing firmware
+source.
+
+Sixteen focused Python tests and the complete 42/42 CTest suite passed. Five
+clean ARM builds covered default direct/relocated/bootloader and provisioned
+relocated/bootloader profiles; every exact ELF partition gate passed. The real
+provisioned ELFs were converted to binaries, signed with an ephemeral test key,
+packaged, self-inspected, and independently inspected. No target, programmer,
+CubeMX, CAN, or serial operation occurred. Evidence is in
+`docs/test-results/factory-provisioning-2026-07-18.md`.
+
+Real external-memory programming, power interruption, option-byte policy,
+production HSM/key ceremony, per-unit traceability, and release approval remain
+FACTORY HIL or RELEASE PROCESS REQUIRED. A generated package is not evidence
+that hardware was programmed or is electrically safe.
 
 ## Runtime Configuration
 
@@ -367,10 +411,9 @@ and all 23 host executables. `main` remains unchanged.
 ## Completed F-RAM Persistence Software Module
 
 The feature establishes the external nonvolatile-memory foundation
-without mixing in SPI NOR or bootloader work. The selected baseline is the
-active/preferred Infineon `CY15B256Q-SXE`, a 32 KiB, -40 to +125 degrees
-Celsius SPI F-RAM. Mouser Canada showed 1,595 units at approximately CAD 17.48
-on 2026-07-17; availability and price require recheck before procurement.
+without mixing in SPI NOR or bootloader work. The original software baseline
+at completion was the Infineon `CY15B256Q-SXE`, a 32 KiB SPI F-RAM. The later
+procurement-compatible update is recorded below.
 
 The implemented software scope is one shared SPI2 owner, exact F-RAM identity and
 status gating, explicit little-endian media serialization, two 256-byte
@@ -397,6 +440,14 @@ PA0 entered a real `ANALOG_UNDERVOLTAGE` fault. The firmware did not clear the
 fault or bypass its STANDBY precondition; digital and PWM outputs remained
 zero and Modbus remained read-only/RX-safe. Full protocol target regression
 therefore remains blocked until the analog input has a valid test stimulus.
+
+Procurement was rechecked on 2026-07-18. Because the original
+`CY15B256Q-SXE` was not a stocked DigiKey Canada line, the in-stock
+`FM25V02A-G` became the procurement baseline. It preserves the 32 KiB SOIC-8
+electrical interface and media map but has a different exact RDID. The driver
+now supports both reviewed identities and reports the detected model; all
+other identities remain fail-closed. Physical validation of either device is
+still HIL REQUIRED.
 
 No physical F-RAM exists on the current NUCLEO board, so exact-device electrical
 read/write, power-loss, retention, and signal-integrity evidence remain HIL

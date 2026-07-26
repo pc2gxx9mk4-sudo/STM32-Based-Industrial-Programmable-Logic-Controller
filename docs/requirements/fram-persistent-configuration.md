@@ -6,7 +6,9 @@ Status: IMPLEMENTED; SOFTWARE VERIFIED; PHYSICAL HIL OPEN
 
 Target: STM32F446RET6 cooperative main loop
 
-Selected memory: Infineon `CY15B256Q-SXE`, 32 KiB SPI F-RAM
+Selected procurement memory: Infineon `FM25V02A-G`, 32 KiB SPI F-RAM
+
+Approved exact-identity alternate: Infineon `CY15B256Q-SXE`
 
 Current-board limitation: no physical F-RAM is fitted
 
@@ -26,7 +28,7 @@ communications behavior.
 ### In scope
 
 - Shared SPI2 bus ownership for the F-RAM and future SPI NOR chip selects.
-- `CY15B256Q-SXE` identity, status, bounds, read, and write handling.
+- exact approved-device identity, status, bounds, read, and write handling.
 - Explicit little-endian on-media encoding independent of C structure layout.
 - Two 256-byte configuration slots with generation, schema, CRC32, and a
   commit marker written last.
@@ -50,9 +52,10 @@ communications behavior.
 
 ### FRAM-HR-001 — Device and supply
 
-The baseline device shall be `CY15B256Q-SXE`, powered from regulated 3.3 V,
-with a local 100 nF X7R decoupling capacitor. Procurement status and authorized
-stock shall be rechecked at schematic freeze and before purchase.
+The procurement baseline device shall be `FM25V02A-G`, powered from regulated
+3.3 V, with a local 100 nF X7R decoupling capacitor. `CY15B256Q-SXE` is an
+approved exact-identity alternate. Procurement status and authorized stock
+shall be rechecked at schematic freeze and before purchase.
 
 ### FRAM-HR-002 — Fixed pins
 
@@ -96,9 +99,9 @@ one selected chip Low.
 
 ### FRAM-FR-002 — Exact identity gate
 
-`FramDevice` shall read and compare the complete nine-byte RDID response before
-becoming ready. It shall not issue WREN, WRSR, or WRITE after an identity
-mismatch or bus failure.
+`FramDevice` shall read and compare the complete nine-byte RDID response against
+the explicit approved-device table before becoming ready. It shall not issue
+WREN, WRSR, or WRITE after an identity mismatch or bus failure.
 
 ### FRAM-FR-003 — Status gate
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Status: FROZEN FOR IMPLEMENTATION
+Status: IMPLEMENTED; SOFTWARE VERIFIED; PHYSICAL HIL OPEN
 
 Module: `PersistentOperatingCounters`
 
@@ -140,8 +140,8 @@ paths.
 
 ## Assumptions and Open Questions
 
-- F-RAM is the approved `CY15B256Q-SXE` connected to the existing SPI2 pin
-  allocation; no CubeMX change is required.
+- F-RAM is an exact-identity model approved by `FramDevice` and connected to
+  the existing SPI2 pin allocation; no CubeMX change is required.
 - Millisecond RUN time is an operating statistic, not a calibrated real-time
   clock.
 - A later product requirement may add service-maintenance reset commands, but

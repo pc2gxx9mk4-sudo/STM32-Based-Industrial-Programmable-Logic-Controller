@@ -1,6 +1,6 @@
 /**
  * @file fram_device.c
- * @brief Implements bounded CY15B256Q SPI F-RAM access.
+ * @brief Implements bounded access to approved 32 KiB SPI F-RAM devices.
  */
 
 #include "fram_device.h"
@@ -27,10 +27,30 @@
 #define FRAM_DEVICE_HEADER_LENGTH \
     (FRAM_DEVICE_COMMAND_LENGTH + FRAM_DEVICE_ADDRESS_LENGTH)
 
-static const uint8_t expected_device_id[FRAM_DEVICE_ID_LENGTH] =
+typedef struct
 {
-    0x7FU, 0x7FU, 0x7FU, 0x7FU, 0x7FU,
-    0x7FU, 0xC2U, 0x22U, 0x88U
+    FramDeviceModel model;
+    uint8_t device_id[FRAM_DEVICE_ID_LENGTH];
+} FramDeviceIdentity;
+
+static const FramDeviceIdentity supported_devices[] =
+{
+    {
+        .model = FRAM_DEVICE_MODEL_CY15B256Q_SXE,
+        .device_id =
+        {
+            0x7FU, 0x7FU, 0x7FU, 0x7FU, 0x7FU,
+            0x7FU, 0xC2U, 0x22U, 0x88U
+        }
+    },
+    {
+        .model = FRAM_DEVICE_MODEL_FM25V02A_G,
+        .device_id =
+        {
+            0x7FU, 0x7FU, 0x7FU, 0x7FU, 0x7FU,
+            0x7FU, 0xC2U, 0x22U, 0x08U
+        }
+    }
 };
 
 static FramDeviceBus device_bus;
@@ -38,12 +58,17 @@ static FramDeviceSnapshot device_snapshot;
 
 _Static_assert(
     FRAM_DEVICE_CAPACITY_BYTES == 0x8000U,
-    "CY15B256Q capacity must match its 15-bit address space"
+    "Supported F-RAM capacity must match its 15-bit address space"
 );
 
 _Static_assert(
-    sizeof(expected_device_id) == FRAM_DEVICE_ID_LENGTH,
-    "Expected F-RAM identity length must match the public definition"
+    sizeof(supported_devices[0].device_id) == FRAM_DEVICE_ID_LENGTH,
+    "Supported F-RAM identity length must match the public definition"
+);
+
+_Static_assert(
+    (sizeof(supported_devices) / sizeof(supported_devices[0])) == 2U,
+    "The approved F-RAM model table must remain explicit"
 );
 
 static void FramDevice_Increment(uint32_t *counter)
@@ -199,6 +224,32 @@ static void FramDevice_DisableWriteBestEffort(void)
     );
 }
 
+static FramDeviceModel FramDevice_DetectModel(
+    const uint8_t device_id[FRAM_DEVICE_ID_LENGTH]
+)
+{
+    if (device_id == NULL)
+    {
+        return FRAM_DEVICE_MODEL_UNKNOWN;
+    }
+
+    for (size_t index = 0U;
+         index < (sizeof(supported_devices) /
+                  sizeof(supported_devices[0]));
+         index++)
+    {
+        if (memcmp(
+                device_id,
+                supported_devices[index].device_id,
+                FRAM_DEVICE_ID_LENGTH) == 0)
+        {
+            return supported_devices[index].model;
+        }
+    }
+
+    return FRAM_DEVICE_MODEL_UNKNOWN;
+}
+
 bool FramDevice_Init(const FramDeviceBus *bus)
 {
     memset(&device_bus, 0, sizeof(device_bus));
@@ -244,10 +295,11 @@ bool FramDevice_Init(const FramDeviceBus *bus)
         return false;
     }
 
-    if (memcmp(
-            device_snapshot.device_id,
-            expected_device_id,
-            FRAM_DEVICE_ID_LENGTH) != 0)
+    device_snapshot.model = FramDevice_DetectModel(
+        device_snapshot.device_id
+    );
+
+    if (device_snapshot.model == FRAM_DEVICE_MODEL_UNKNOWN)
     {
         FramDevice_Increment(
             &device_snapshot.identity_failures
@@ -441,4 +493,20 @@ bool FramDevice_GetSnapshot(FramDeviceSnapshot *snapshot)
 
     *snapshot = device_snapshot;
     return true;
+}
+
+const char *FramDevice_ModelToString(FramDeviceModel model)
+{
+    switch (model)
+    {
+        case FRAM_DEVICE_MODEL_CY15B256Q_SXE:
+            return "CY15B256Q-SXE";
+
+        case FRAM_DEVICE_MODEL_FM25V02A_G:
+            return "FM25V02A-G";
+
+        case FRAM_DEVICE_MODEL_UNKNOWN:
+        default:
+            return "UNKNOWN";
+    }
 }

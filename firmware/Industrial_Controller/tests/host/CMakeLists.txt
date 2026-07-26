@@ -675,6 +675,41 @@ add_test(
         -v
 )
 
+set(FACTORY_PROVISION_TOOL_ROOT
+    "${FIRMWARE_ROOT}/../../tools/factory_provision")
+
+add_test(
+    NAME factory_provisioning_host_test
+    COMMAND
+        ${CMAKE_COMMAND} -E env
+        "PYTHONPATH=${FACTORY_PROVISION_TOOL_ROOT}"
+        ${Python3_EXECUTABLE} -m unittest discover
+        -s "${FACTORY_PROVISION_TOOL_ROOT}/tests"
+        -t "${FACTORY_PROVISION_TOOL_ROOT}"
+        -v
+)
+
+add_executable(firmware_trust_store_host_test
+    firmware_trust_store_host_test.c
+    ${FIRMWARE_ROOT}/app/src/firmware_trust_store.c
+)
+
+target_include_directories(firmware_trust_store_host_test PRIVATE
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_options(firmware_trust_store_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME firmware_trust_store_host_test
+    COMMAND firmware_trust_store_host_test
+)
+
 add_executable(sha256_host_test
     sha256_host_test.c
     ${FIRMWARE_ROOT}/security/src/sha256.c
