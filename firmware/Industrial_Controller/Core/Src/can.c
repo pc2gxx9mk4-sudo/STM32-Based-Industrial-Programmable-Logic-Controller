@@ -39,14 +39,29 @@ void MX_CAN1_Init(void)
   /* USER CODE END CAN1_Init 1 */
   hcan1.Instance = CAN1;
   hcan1.Init.Prescaler = 6;
-  hcan1.Init.Mode = CAN_MODE_LOOPBACK;
+  hcan1.Init.Mode =
+#if INDUSTRIAL_CUSTOM_BOARD
+      CAN_MODE_NORMAL;
+#else
+      CAN_MODE_LOOPBACK;
+#endif
   hcan1.Init.SyncJumpWidth = CAN_SJW_1TQ;
   hcan1.Init.TimeSeg1 = CAN_BS1_11TQ;
   hcan1.Init.TimeSeg2 = CAN_BS2_2TQ;
   hcan1.Init.TimeTriggeredMode = DISABLE;
-  hcan1.Init.AutoBusOff = DISABLE;
+  hcan1.Init.AutoBusOff =
+#if INDUSTRIAL_CUSTOM_BOARD
+      ENABLE;
+#else
+      DISABLE;
+#endif
   hcan1.Init.AutoWakeUp = DISABLE;
-  hcan1.Init.AutoRetransmission = DISABLE;
+  hcan1.Init.AutoRetransmission =
+#if INDUSTRIAL_CUSTOM_BOARD
+      ENABLE;
+#else
+      DISABLE;
+#endif
   hcan1.Init.ReceiveFifoLocked = DISABLE;
   hcan1.Init.TransmitFifoPriority = DISABLE;
   if (HAL_CAN_Init(&hcan1) != HAL_OK)

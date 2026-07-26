@@ -31,7 +31,7 @@ option(
 
 option(
     INDUSTRIAL_CUSTOM_BOARD
-    "Build against the user-generated STM32F446VET6 custom-PCB profile"
+    "Build the shared direct-HAL STM32F446VET6 custom-PCB profile"
     OFF
 )
 
@@ -149,7 +149,6 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add project-wide compile definitions.
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     INDUSTRIAL_RELOCATED_APPLICATION=$<BOOL:${INDUSTRIAL_RELOCATED_APPLICATION}>
-    INDUSTRIAL_CUSTOM_BOARD=$<BOOL:${INDUSTRIAL_CUSTOM_BOARD}>
 )
 
 if(INDUSTRIAL_RELOCATED_APPLICATION)

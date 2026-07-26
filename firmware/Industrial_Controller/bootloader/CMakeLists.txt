@@ -9,7 +9,7 @@ project(${CMAKE_PROJECT_NAME} C ASM)
 
 option(
     INDUSTRIAL_CUSTOM_BOARD
-    "Build against the user-generated STM32F446VET6 custom-PCB profile"
+    "Build the shared direct-HAL STM32F446VET6 custom-PCB profile"
     OFF
 )
 
@@ -22,19 +22,7 @@ set(
 set(FIRMWARE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 set(HAL_ROOT "${FIRMWARE_ROOT}/Drivers/STM32F4xx_HAL_Driver")
 
-if(INDUSTRIAL_CUSTOM_BOARD)
-    set(
-        GENERATED_CORE_ROOT
-        "${FIRMWARE_ROOT}/board/stm32f446ve_custom/Core"
-    )
-    if(NOT EXISTS "${GENERATED_CORE_ROOT}/Inc/main.h")
-        message(FATAL_ERROR
-            "The STM32F446VET6 custom CubeMX profile is not generated. "
-            "Follow docs/io/stm32f446ve-cubemx-checklist.md.")
-    endif()
-else()
-    set(GENERATED_CORE_ROOT "${FIRMWARE_ROOT}/Core")
-endif()
+set(CORE_ROOT "${FIRMWARE_ROOT}/Core")
 
 if(NOT STM32_FLASH_ORIGIN STREQUAL "0x08000000" OR
    NOT STM32_FLASH_LENGTH STREQUAL "0x00010000")
@@ -51,9 +39,9 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 
     ${FIRMWARE_ROOT}/startup_stm32f446xx.s
     ${FIRMWARE_ROOT}/Core/Src/system_stm32f4xx.c
-    ${GENERATED_CORE_ROOT}/Src/gpio.c
-    ${GENERATED_CORE_ROOT}/Src/spi.c
-    ${GENERATED_CORE_ROOT}/Src/stm32f4xx_hal_msp.c
+    ${CORE_ROOT}/Src/gpio.c
+    ${CORE_ROOT}/Src/spi.c
+    ${CORE_ROOT}/Src/stm32f4xx_hal_msp.c
 
     ${HAL_ROOT}/Src/stm32f4xx_hal.c
     ${HAL_ROOT}/Src/stm32f4xx_hal_cortex.c
@@ -88,7 +76,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     include
-    ${GENERATED_CORE_ROOT}/Inc
+    ${CORE_ROOT}/Inc
     ${HAL_ROOT}/Inc
     ${HAL_ROOT}/Inc/Legacy
     ${FIRMWARE_ROOT}/Drivers/CMSIS/Device/ST/STM32F4xx/Include

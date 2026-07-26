@@ -41,12 +41,12 @@ const char *ControllerHardwareProfile_GetName(void);
 bool ControllerHardwareProfile_IsCustomBoard(void);
 
 /**
- * @brief Validates the CubeMX-generated peripheral configuration.
+ * @brief Validates the selected static HAL peripheral configuration.
  *
  * This function must be called after every required MX_*_Init() function. It
  * is read-only and never repairs or reconfigures generated hardware.
  *
- * @return true when the generated configuration matches the selected profile.
+ * @return true when the static configuration matches the selected profile.
  */
 bool ControllerHardwareProfile_ValidateGeneratedConfiguration(void);
 

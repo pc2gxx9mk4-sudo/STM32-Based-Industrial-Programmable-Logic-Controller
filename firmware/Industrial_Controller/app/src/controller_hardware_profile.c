@@ -1,6 +1,6 @@
 /**
  * @file controller_hardware_profile.c
- * @brief Maps logical controller resources to CubeMX-generated board symbols.
+ * @brief Maps logical controller resources to static board symbols.
  */
 
 #include "controller_hardware_profile.h"
@@ -21,111 +21,179 @@
 #define CONTROLLER_PWM_PERIOD              4199U
 
 #if INDUSTRIAL_CUSTOM_BOARD
+static bool ControllerHardwareProfile_AdcConfigurationIsValid(void)
+{
+    const DMA_HandleTypeDef *dma = hadc1.DMA_Handle;
+
+    return
+        (hadc1.Instance == ADC1) &&
+        (hadc1.Init.ClockPrescaler == ADC_CLOCK_SYNC_PCLK_DIV4) &&
+        (hadc1.Init.Resolution == ADC_RESOLUTION_12B) &&
+        (hadc1.Init.ScanConvMode == ENABLE) &&
+        (hadc1.Init.ContinuousConvMode == DISABLE) &&
+        (hadc1.Init.DiscontinuousConvMode == DISABLE) &&
+        (hadc1.Init.ExternalTrigConvEdge ==
+            ADC_EXTERNALTRIGCONVEDGE_NONE) &&
+        (hadc1.Init.ExternalTrigConv == ADC_SOFTWARE_START) &&
+        (hadc1.Init.DataAlign == ADC_DATAALIGN_RIGHT) &&
+        (hadc1.Init.NbrOfConversion == 2U) &&
+        (hadc1.Init.DMAContinuousRequests == DISABLE) &&
+        (hadc1.Init.EOCSelection == ADC_EOC_SEQ_CONV) &&
+        (dma != NULL) &&
+        (dma->Instance == DMA2_Stream0) &&
+        (dma->Init.Channel == DMA_CHANNEL_0) &&
+        (dma->Init.Direction == DMA_PERIPH_TO_MEMORY) &&
+        (dma->Init.PeriphInc == DMA_PINC_DISABLE) &&
+        (dma->Init.MemInc == DMA_MINC_ENABLE) &&
+        (dma->Init.PeriphDataAlignment == DMA_PDATAALIGN_HALFWORD) &&
+        (dma->Init.MemDataAlignment == DMA_MDATAALIGN_HALFWORD) &&
+        (dma->Init.Mode == DMA_NORMAL) &&
+        (dma->Init.Priority == DMA_PRIORITY_LOW) &&
+        (dma->Init.FIFOMode == DMA_FIFOMODE_DISABLE) &&
+        (dma->Init.MemBurst == DMA_MBURST_SINGLE) &&
+        (dma->Init.PeriphBurst == DMA_PBURST_SINGLE);
+}
+
+static bool ControllerHardwareProfile_PwmTimerIsValid(
+    const TIM_HandleTypeDef *timer,
+    const TIM_TypeDef *instance
+)
+{
+    return
+        (timer->Instance == instance) &&
+        (timer->Init.Prescaler == 0U) &&
+        (timer->Init.CounterMode == TIM_COUNTERMODE_UP) &&
+        (timer->Init.Period == CONTROLLER_PWM_PERIOD) &&
+        (timer->Init.ClockDivision == TIM_CLOCKDIVISION_DIV1) &&
+        (timer->Init.RepetitionCounter == 0U) &&
+        (timer->Init.AutoReloadPreload ==
+            TIM_AUTORELOAD_PRELOAD_ENABLE);
+}
+
+static bool ControllerHardwareProfile_CanConfigurationIsValid(void)
+{
+    return
+        (hcan1.Instance == CAN1) &&
+        (hcan1.Init.Prescaler == 6U) &&
+        (hcan1.Init.Mode == CAN_MODE_NORMAL) &&
+        (hcan1.Init.SyncJumpWidth == CAN_SJW_1TQ) &&
+        (hcan1.Init.TimeSeg1 == CAN_BS1_11TQ) &&
+        (hcan1.Init.TimeSeg2 == CAN_BS2_2TQ) &&
+        (hcan1.Init.TimeTriggeredMode == DISABLE) &&
+        (hcan1.Init.AutoBusOff == ENABLE) &&
+        (hcan1.Init.AutoWakeUp == DISABLE) &&
+        (hcan1.Init.AutoRetransmission == ENABLE) &&
+        (hcan1.Init.ReceiveFifoLocked == DISABLE) &&
+        (hcan1.Init.TransmitFifoPriority == DISABLE);
+}
+#endif
+
+#if INDUSTRIAL_CUSTOM_BOARD
 
 #ifndef INTERLOCK_INPUT_Pin
-#error "Configure INTERLOCK_INPUT on PC0 in STM32CubeMX"
+#error "Static board symbol INTERLOCK_INPUT must map to PC0"
 #endif
 #ifndef INTERLOCK_INPUT_GPIO_Port
-#error "Configure INTERLOCK_INPUT on PC0 in STM32CubeMX"
+#error "Static board symbol INTERLOCK_INPUT must map to PC0"
 #endif
 #ifndef DIGITAL_INPUT_2_Pin
-#error "Configure DIGITAL_INPUT_2 on PC1 in STM32CubeMX"
+#error "Static board symbol DIGITAL_INPUT_2 must map to PC1"
 #endif
 #ifndef DIGITAL_INPUT_2_GPIO_Port
-#error "Configure DIGITAL_INPUT_2 on PC1 in STM32CubeMX"
+#error "Static board symbol DIGITAL_INPUT_2 must map to PC1"
 #endif
 #ifndef DIGITAL_INPUT_3_Pin
-#error "Configure DIGITAL_INPUT_3 on PC2 in STM32CubeMX"
+#error "Static board symbol DIGITAL_INPUT_3 must map to PC2"
 #endif
 #ifndef DIGITAL_INPUT_3_GPIO_Port
-#error "Configure DIGITAL_INPUT_3 on PC2 in STM32CubeMX"
+#error "Static board symbol DIGITAL_INPUT_3 must map to PC2"
 #endif
 #ifndef DIGITAL_INPUT_4_Pin
-#error "Configure DIGITAL_INPUT_4 on PC3 in STM32CubeMX"
+#error "Static board symbol DIGITAL_INPUT_4 must map to PC3"
 #endif
 #ifndef DIGITAL_INPUT_4_GPIO_Port
-#error "Configure DIGITAL_INPUT_4 on PC3 in STM32CubeMX"
+#error "Static board symbol DIGITAL_INPUT_4 must map to PC3"
 #endif
 #ifndef SERVICE_INPUT_Pin
-#error "Configure SERVICE_INPUT on PC13 in STM32CubeMX"
+#error "Static board symbol SERVICE_INPUT must map to PC13"
 #endif
 #ifndef SERVICE_INPUT_GPIO_Port
-#error "Configure SERVICE_INPUT on PC13 in STM32CubeMX"
+#error "Static board symbol SERVICE_INPUT must map to PC13"
 #endif
 #ifndef OUTPUT_DRIVER_NFAULT_Pin
-#error "Configure OUTPUT_DRIVER_NFAULT on PB4 in STM32CubeMX"
+#error "Static board symbol OUTPUT_DRIVER_NFAULT must map to PB4"
 #endif
 #ifndef OUTPUT_DRIVER_NFAULT_GPIO_Port
-#error "Configure OUTPUT_DRIVER_NFAULT on PB4 in STM32CubeMX"
+#error "Static board symbol OUTPUT_DRIVER_NFAULT must map to PB4"
 #endif
 #ifndef OUTPUT_DRIVER_NENBL_Pin
-#error "Configure OUTPUT_DRIVER_NENBL on PB5 in STM32CubeMX"
+#error "Static board symbol OUTPUT_DRIVER_NENBL must map to PB5"
 #endif
 #ifndef OUTPUT_DRIVER_NENBL_GPIO_Port
-#error "Configure OUTPUT_DRIVER_NENBL on PB5 in STM32CubeMX"
+#error "Static board symbol OUTPUT_DRIVER_NENBL must map to PB5"
 #endif
 #ifndef LOW_SIDE_OUTPUT_1_Pin
-#error "Configure LOW_SIDE_OUTPUT_1 on PB6 in STM32CubeMX"
+#error "Static board symbol LOW_SIDE_OUTPUT_1 must map to PB6"
 #endif
 #ifndef LOW_SIDE_OUTPUT_1_GPIO_Port
-#error "Configure LOW_SIDE_OUTPUT_1 on PB6 in STM32CubeMX"
+#error "Static board symbol LOW_SIDE_OUTPUT_1 must map to PB6"
 #endif
 #ifndef LOW_SIDE_OUTPUT_2_Pin
-#error "Configure LOW_SIDE_OUTPUT_2 on PB7 in STM32CubeMX"
+#error "Static board symbol LOW_SIDE_OUTPUT_2 must map to PB7"
 #endif
 #ifndef LOW_SIDE_OUTPUT_2_GPIO_Port
-#error "Configure LOW_SIDE_OUTPUT_2 on PB7 in STM32CubeMX"
+#error "Static board symbol LOW_SIDE_OUTPUT_2 must map to PB7"
 #endif
 #ifndef STATUS_LED_Pin
-#error "Configure STATUS_LED on PA5 in STM32CubeMX"
+#error "Static board symbol STATUS_LED must map to PA5"
 #endif
 #ifndef STATUS_LED_GPIO_Port
-#error "Configure STATUS_LED on PA5 in STM32CubeMX"
+#error "Static board symbol STATUS_LED must map to PA5"
 #endif
 #ifndef FAULT_LED_Pin
-#error "Configure FAULT_LED on PC5 in STM32CubeMX"
+#error "Static board symbol FAULT_LED must map to PC5"
 #endif
 #ifndef FAULT_LED_GPIO_Port
-#error "Configure FAULT_LED on PC5 in STM32CubeMX"
+#error "Static board symbol FAULT_LED must map to PC5"
 #endif
 #ifndef FRAM_CS_Pin
-#error "Configure FRAM_CS on PA4 in STM32CubeMX"
+#error "Static board symbol FRAM_CS must map to PA4"
 #endif
 #ifndef FRAM_CS_GPIO_Port
-#error "Configure FRAM_CS on PA4 in STM32CubeMX"
+#error "Static board symbol FRAM_CS must map to PA4"
 #endif
 #ifndef NOR_CS_Pin
-#error "Configure NOR_CS on PC4 in STM32CubeMX"
+#error "Static board symbol NOR_CS must map to PC4"
 #endif
 #ifndef NOR_CS_GPIO_Port
-#error "Configure NOR_CS on PC4 in STM32CubeMX"
+#error "Static board symbol NOR_CS must map to PC4"
 #endif
 #ifndef RS485_DE_RE_Pin
-#error "Configure RS485_DE_RE on PC12 in STM32CubeMX"
+#error "Static board symbol RS485_DE_RE must map to PC12"
 #endif
 #ifndef RS485_DE_RE_GPIO_Port
-#error "Configure RS485_DE_RE on PC12 in STM32CubeMX"
+#error "Static board symbol RS485_DE_RE must map to PC12"
 #endif
 
 #else
 
 #ifndef SAFETY_INPUT_Pin
-#error "Configure SAFETY_INPUT in STM32CubeMX"
+#error "Static development-board symbol SAFETY_INPUT is missing"
 #endif
 #ifndef SAFETY_INPUT_GPIO_Port
-#error "Configure SAFETY_INPUT in STM32CubeMX"
+#error "Static development-board symbol SAFETY_INPUT is missing"
 #endif
 #ifndef OUTPUT_ENABLE_Pin
-#error "Configure OUTPUT_ENABLE in STM32CubeMX"
+#error "Static development-board symbol OUTPUT_ENABLE is missing"
 #endif
 #ifndef OUTPUT_ENABLE_GPIO_Port
-#error "Configure OUTPUT_ENABLE in STM32CubeMX"
+#error "Static development-board symbol OUTPUT_ENABLE is missing"
 #endif
 #ifndef LD2_Pin
-#error "Configure LD2 in STM32CubeMX"
+#error "Static development-board symbol LD2 is missing"
 #endif
 #ifndef LD2_GPIO_Port
-#error "Configure LD2 in STM32CubeMX"
+#error "Static development-board symbol LD2 is missing"
 #endif
 
 #endif
@@ -361,18 +429,10 @@ bool ControllerHardwareProfile_ValidateGeneratedConfiguration(void)
     }
 
 #if INDUSTRIAL_CUSTOM_BOARD
-    if ((hadc1.Init.ScanConvMode != ENABLE) ||
-        (hadc1.Init.NbrOfConversion != 2U) ||
-        (hadc1.Init.ContinuousConvMode != DISABLE) ||
-        (hadc1.Init.DMAContinuousRequests != DISABLE) ||
-        (hadc1.Init.EOCSelection != ADC_EOC_SEQ_CONV) ||
-        (hadc1.DMA_Handle == NULL) ||
-        (htim1.Instance != TIM1) ||
-        (htim1.Init.Prescaler != 0U) ||
-        (htim1.Init.Period != CONTROLLER_PWM_PERIOD) ||
-        (hcan1.Init.Mode != CAN_MODE_NORMAL) ||
-        (hcan1.Init.AutoBusOff != ENABLE) ||
-        (hcan1.Init.AutoRetransmission != ENABLE))
+    if (!ControllerHardwareProfile_AdcConfigurationIsValid() ||
+        !ControllerHardwareProfile_PwmTimerIsValid(&htim1, TIM1) ||
+        !ControllerHardwareProfile_PwmTimerIsValid(&htim8, TIM8) ||
+        !ControllerHardwareProfile_CanConfigurationIsValid())
     {
         return false;
     }

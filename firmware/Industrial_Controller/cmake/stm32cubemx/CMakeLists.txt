@@ -3,25 +3,12 @@ cmake_minimum_required(VERSION 3.22)
 enable_language(C ASM)
 
 set(MX_FIRMWARE_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
-
-if(INDUSTRIAL_CUSTOM_BOARD)
-    set(
-        MX_GENERATED_CORE
-        ${MX_FIRMWARE_ROOT}/board/stm32f446ve_custom/Core
-    )
-    if(NOT EXISTS ${MX_GENERATED_CORE}/Inc/main.h OR
-       NOT EXISTS ${MX_GENERATED_CORE}/Src/dma.c)
-        message(FATAL_ERROR
-            "The STM32F446VET6 custom CubeMX profile is not generated. "
-            "Follow docs/io/stm32f446ve-cubemx-checklist.md.")
-    endif()
-else()
-    set(MX_GENERATED_CORE ${MX_FIRMWARE_ROOT}/Core)
-endif()
+set(MX_GENERATED_CORE ${MX_FIRMWARE_ROOT}/Core)
 # STM32CubeMX generated symbols (macros)
 set(MX_Defines_Syms 
 	USE_HAL_DRIVER 
 	STM32F446xx
+    INDUSTRIAL_CUSTOM_BOARD=$<BOOL:${INDUSTRIAL_CUSTOM_BOARD}>
     $<$<CONFIG:Debug>:DEBUG>
 )
 

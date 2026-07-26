@@ -114,8 +114,8 @@ void SystemClock_Config(void);
 /**
  * @brief Reports current physical maintenance authority to the coordinator.
  *
- * The current NUCLEO profile initializes the authority manager with no input,
- * so this remains false until a reviewed custom-PCB adapter is generated.
+ * The NUCLEO profile has no maintenance input. The custom static board profile
+ * supplies the reviewed PC13 adapter.
  */
 static bool Main_FirmwareUpdateIsAuthorized(void *context)
 {
@@ -993,7 +993,7 @@ int main(void)
   }
 
   /*
-   * Start the CAN transport service after CubeMX peripheral initialization.
+   * Start the CAN transport service after static HAL peripheral initialization.
    * CanService validates the generated mode and mode-specific safety policy.
    */
   can_service_ready =

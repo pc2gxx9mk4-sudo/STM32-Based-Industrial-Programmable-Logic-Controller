@@ -170,7 +170,7 @@ static CanServiceMode CanService_DetectMode(void)
 }
 
 /**
- * @brief Validates application policy and CubeMX-generated CAN settings.
+ * @brief Validates application policy and static HAL CAN settings.
  */
 static bool CanService_IsConfigurationValid(
     const CanServiceConfiguration *configuration,

@@ -57,16 +57,12 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define SAFETY_INPUT_Pin GPIO_PIN_13
-#define SAFETY_INPUT_GPIO_Port GPIOC
 #define USART_TX_Pin GPIO_PIN_2
 #define USART_TX_GPIO_Port GPIOA
 #define USART_RX_Pin GPIO_PIN_3
 #define USART_RX_GPIO_Port GPIOA
 #define FRAM_CS_Pin GPIO_PIN_4
 #define FRAM_CS_GPIO_Port GPIOA
-#define LD2_Pin GPIO_PIN_5
-#define LD2_GPIO_Port GPIOA
 #define NOR_CS_Pin GPIO_PIN_4
 #define NOR_CS_GPIO_Port GPIOC
 #define TMS_Pin GPIO_PIN_13
@@ -77,8 +73,37 @@ void Error_Handler(void);
 #define RS485_DE_RE_GPIO_Port GPIOC
 #define SWO_Pin GPIO_PIN_3
 #define SWO_GPIO_Port GPIOB
+#if INDUSTRIAL_CUSTOM_BOARD
+#define INTERLOCK_INPUT_Pin GPIO_PIN_0
+#define INTERLOCK_INPUT_GPIO_Port GPIOC
+#define DIGITAL_INPUT_2_Pin GPIO_PIN_1
+#define DIGITAL_INPUT_2_GPIO_Port GPIOC
+#define DIGITAL_INPUT_3_Pin GPIO_PIN_2
+#define DIGITAL_INPUT_3_GPIO_Port GPIOC
+#define DIGITAL_INPUT_4_Pin GPIO_PIN_3
+#define DIGITAL_INPUT_4_GPIO_Port GPIOC
+#define SERVICE_INPUT_Pin GPIO_PIN_13
+#define SERVICE_INPUT_GPIO_Port GPIOC
+#define STATUS_LED_Pin GPIO_PIN_5
+#define STATUS_LED_GPIO_Port GPIOA
+#define FAULT_LED_Pin GPIO_PIN_5
+#define FAULT_LED_GPIO_Port GPIOC
+#define OUTPUT_DRIVER_NFAULT_Pin GPIO_PIN_4
+#define OUTPUT_DRIVER_NFAULT_GPIO_Port GPIOB
+#define OUTPUT_DRIVER_NENBL_Pin GPIO_PIN_5
+#define OUTPUT_DRIVER_NENBL_GPIO_Port GPIOB
+#define LOW_SIDE_OUTPUT_1_Pin GPIO_PIN_6
+#define LOW_SIDE_OUTPUT_1_GPIO_Port GPIOB
+#define LOW_SIDE_OUTPUT_2_Pin GPIO_PIN_7
+#define LOW_SIDE_OUTPUT_2_GPIO_Port GPIOB
+#else
+#define SAFETY_INPUT_Pin GPIO_PIN_13
+#define SAFETY_INPUT_GPIO_Port GPIOC
+#define LD2_Pin GPIO_PIN_5
+#define LD2_GPIO_Port GPIOA
 #define OUTPUT_ENABLE_Pin GPIO_PIN_5
 #define OUTPUT_ENABLE_GPIO_Port GPIOB
+#endif
 
 /* USER CODE BEGIN Private defines */
 
