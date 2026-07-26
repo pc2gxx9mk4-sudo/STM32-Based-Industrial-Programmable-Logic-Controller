@@ -4,7 +4,8 @@
 
 Status: CONFIGURATION, OPERATING-COUNTER, AND FAULT-JOURNAL FORMAT VERSION 1 FROZEN
 
-Device: Infineon `CY15B256Q-SXE`
+Device: approved 32 KiB `FM25V02A-G` procurement baseline or
+`CY15B256Q-SXE` alternate
 
 Address range: `0x0000-0x7FFF`
 

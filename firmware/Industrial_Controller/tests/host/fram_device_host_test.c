@@ -1,6 +1,6 @@
 /**
  * @file fram_device_host_test.c
- * @brief Host-unit coverage for the CY15B256Q F-RAM device driver.
+ * @brief Host-unit coverage for approved 32 KiB F-RAM device models.
  */
 
 #include "fram_device.h"
@@ -78,6 +78,22 @@ static void HostResetBus(HostFramBus *bus)
         expected_identity,
         sizeof(expected_identity)
     );
+}
+
+static void HostSetFm25v02aIdentity(HostFramBus *bus)
+{
+    static const uint8_t identity[FRAM_DEVICE_ID_LENGTH] =
+    {
+        0x7FU, 0x7FU, 0x7FU, 0x7FU, 0x7FU,
+        0x7FU, 0xC2U, 0x22U, 0x08U
+    };
+
+    HOST_EXPECT(bus != NULL);
+
+    if (bus != NULL)
+    {
+        memcpy(bus->identity, identity, sizeof(identity));
+    }
 }
 
 static bool HostBegin(void *context)
@@ -306,9 +322,38 @@ static void TestInitialization(void)
     HOST_EXPECT(FramDevice_GetSnapshot(&snapshot));
     HOST_EXPECT(snapshot.initialized);
     HOST_EXPECT(snapshot.ready);
+    HOST_EXPECT(snapshot.model ==
+                FRAM_DEVICE_MODEL_CY15B256Q_SXE);
     HOST_EXPECT(snapshot.status_register == 0U);
     HOST_EXPECT(snapshot.initialization_attempts == 1U);
     HOST_EXPECT(!FramDevice_GetSnapshot(NULL));
+
+    HostResetBus(&bus);
+    HostSetFm25v02aIdentity(&bus);
+    configuration = HostConfiguration(&bus);
+    HOST_EXPECT(FramDevice_Init(&configuration));
+    HOST_EXPECT(FramDevice_GetSnapshot(&snapshot));
+    HOST_EXPECT(snapshot.ready);
+    HOST_EXPECT(snapshot.model == FRAM_DEVICE_MODEL_FM25V02A_G);
+    HOST_EXPECT(bus.opcode_count == 2U);
+    HOST_EXPECT(bus.opcode_log[0] == HOST_OPCODE_RDID);
+    HOST_EXPECT(bus.opcode_log[1] == HOST_OPCODE_RDSR);
+
+    HOST_EXPECT(strcmp(
+                    FramDevice_ModelToString(
+                        FRAM_DEVICE_MODEL_CY15B256Q_SXE),
+                    "CY15B256Q-SXE") == 0);
+    HOST_EXPECT(strcmp(
+                    FramDevice_ModelToString(
+                        FRAM_DEVICE_MODEL_FM25V02A_G),
+                    "FM25V02A-G") == 0);
+    HOST_EXPECT(strcmp(
+                    FramDevice_ModelToString(
+                        FRAM_DEVICE_MODEL_UNKNOWN),
+                    "UNKNOWN") == 0);
+    HOST_EXPECT(strcmp(
+                    FramDevice_ModelToString((FramDeviceModel)99),
+                    "UNKNOWN") == 0);
 }
 
 static void TestIdentityAndStatusGates(void)
@@ -329,6 +374,24 @@ static void TestIdentityAndStatusGates(void)
         HOST_EXPECT(bus.opcode_log[0] == HOST_OPCODE_RDID);
         HOST_EXPECT(FramDevice_GetSnapshot(&snapshot));
         HOST_EXPECT(!snapshot.ready);
+        HOST_EXPECT(snapshot.model == FRAM_DEVICE_MODEL_UNKNOWN);
+        HOST_EXPECT(snapshot.identity_failures == 1U);
+    }
+
+    for (size_t index = 0U;
+         index < FRAM_DEVICE_ID_LENGTH;
+         index++)
+    {
+        HostResetBus(&bus);
+        HostSetFm25v02aIdentity(&bus);
+        bus.identity[index] ^= 0x01U;
+        configuration = HostConfiguration(&bus);
+        HOST_EXPECT(!FramDevice_Init(&configuration));
+        HOST_EXPECT(bus.opcode_count == 1U);
+        HOST_EXPECT(bus.opcode_log[0] == HOST_OPCODE_RDID);
+        HOST_EXPECT(FramDevice_GetSnapshot(&snapshot));
+        HOST_EXPECT(!snapshot.ready);
+        HOST_EXPECT(snapshot.model == FRAM_DEVICE_MODEL_UNKNOWN);
         HOST_EXPECT(snapshot.identity_failures == 1U);
     }
 
@@ -406,6 +469,36 @@ static void TestWriteSequence(void)
     HOST_EXPECT(FramDevice_GetSnapshot(&snapshot));
     HOST_EXPECT(snapshot.successful_writes == 1U);
     HOST_EXPECT(snapshot.bytes_written == 2U);
+}
+
+static void TestFm25v02aReadWrite(void)
+{
+    HostFramBus bus;
+    FramDeviceBus configuration;
+    FramDeviceSnapshot snapshot;
+    const uint8_t payload[] = {0x12U, 0x34U, 0x56U};
+    uint8_t received[sizeof(payload)] = {0U};
+
+    HostResetBus(&bus);
+    HostSetFm25v02aIdentity(&bus);
+    configuration = HostConfiguration(&bus);
+
+    HOST_EXPECT(FramDevice_Init(&configuration));
+    HOST_EXPECT(FramDevice_Write(
+        0x3456U,
+        payload,
+        sizeof(payload)
+    ));
+    HOST_EXPECT(FramDevice_Read(
+        0x3456U,
+        received,
+        sizeof(received)
+    ));
+    HOST_EXPECT(memcmp(received, payload, sizeof(payload)) == 0);
+    HOST_EXPECT(FramDevice_GetSnapshot(&snapshot));
+    HOST_EXPECT(snapshot.model == FRAM_DEVICE_MODEL_FM25V02A_G);
+    HOST_EXPECT(snapshot.ready);
+    HOST_EXPECT(!bus.transaction_active);
 }
 
 static void TestWriteEnableFailures(void)
@@ -499,6 +592,7 @@ int main(void)
     TestIdentityAndStatusGates();
     TestReadAndBounds();
     TestWriteSequence();
+    TestFm25v02aReadWrite();
     TestWriteEnableFailures();
     TestTransportCleanup();
     TestCounterSaturation();

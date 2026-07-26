@@ -1,6 +1,6 @@
 /**
  * @file fram_device.h
- * @brief Provides bounded access to the selected CY15B256Q SPI F-RAM.
+ * @brief Provides bounded access to approved 32 KiB SPI F-RAM devices.
  */
 
 #ifndef FRAM_DEVICE_H
@@ -10,11 +10,19 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/** @brief CY15B256Q storage capacity in bytes. */
+/** @brief Supported F-RAM storage capacity in bytes. */
 #define FRAM_DEVICE_CAPACITY_BYTES 32768U
 
-/** @brief Number of bytes returned by the CY15B256Q RDID command. */
+/** @brief Number of bytes returned by each supported RDID command. */
 #define FRAM_DEVICE_ID_LENGTH 9U
+
+/** @brief Exact F-RAM models approved for persistent storage. */
+typedef enum
+{
+    FRAM_DEVICE_MODEL_UNKNOWN = 0,
+    FRAM_DEVICE_MODEL_CY15B256Q_SXE,
+    FRAM_DEVICE_MODEL_FM25V02A_G
+} FramDeviceModel;
 
 /**
  * @brief Synchronous transaction callbacks supplied by the SPI bus owner.
@@ -40,6 +48,7 @@ typedef struct
 {
     bool initialized;
     bool ready;
+    FramDeviceModel model;
     uint8_t device_id[FRAM_DEVICE_ID_LENGTH];
     uint8_t status_register;
     uint32_t initialization_attempts;
@@ -100,5 +109,13 @@ bool FramDevice_Write(
  * @return true for a non-null destination; otherwise false.
  */
 bool FramDevice_GetSnapshot(FramDeviceSnapshot *snapshot);
+
+/**
+ * @brief Returns a stable English diagnostic name for a device model.
+ *
+ * @param model Model value to convert.
+ * @return Static string valid for the lifetime of the firmware.
+ */
+const char *FramDevice_ModelToString(FramDeviceModel model);
 
 #endif /* FRAM_DEVICE_H */

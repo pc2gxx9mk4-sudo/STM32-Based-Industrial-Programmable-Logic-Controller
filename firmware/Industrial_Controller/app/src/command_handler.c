@@ -710,13 +710,14 @@ static void CommandHandler_PrintStorageStatus(void)
     output_length = snprintf(
         output_line,
         sizeof(output_line),
-        "FRAM: initialized=%s ready=%s "
+        "FRAM: initialized=%s ready=%s model=%s "
         "id=%02X-%02X-%02X-%02X-%02X-%02X-%02X-%02X-%02X "
         "status=0x%02X reads=%lu writes=%lu "
         "identity_fail=%lu status_fail=%lu bounds_fail=%lu "
         "transport_fail=%lu write_enable_fail=%lu\r\n",
         device_snapshot.initialized ? "YES" : "NO",
         device_snapshot.ready ? "YES" : "NO",
+        FramDevice_ModelToString(device_snapshot.model),
         (unsigned int)device_snapshot.device_id[0],
         (unsigned int)device_snapshot.device_id[1],
         (unsigned int)device_snapshot.device_id[2],

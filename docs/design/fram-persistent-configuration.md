@@ -4,9 +4,11 @@
 
 Status: IMPLEMENTED; SOFTWARE VERIFIED; PHYSICAL HIL OPEN
 
-This design adds a bounded shared SPI owner, an exact-device F-RAM driver, and
-a dual-slot persistent configuration store. It does not apply stored data to
-runtime modules and does not implement SPI NOR or persistent fault history.
+This design adds a bounded shared SPI owner, an exact-approved-device F-RAM
+driver, and a dual-slot persistent configuration store. It does not apply
+stored data to runtime modules and does not implement SPI NOR or persistent
+fault history. Exact procurement compatibility is extended by
+`docs/design/fram-procurement-compatibility.md`.
 
 ## Architecture Position
 
@@ -129,8 +131,8 @@ bool FramDevice_Write(uint16_t address, const uint8_t *data, size_t length);
 bool FramDevice_GetSnapshot(FramDeviceSnapshot *snapshot);
 ```
 
-Initialization executes RDID, exact comparison, and RDSR. Read and write APIs
-remain unavailable until the identity/status gate succeeds.
+Initialization executes RDID, exact approved-table comparison, and RDSR. Read
+and write APIs remain unavailable until the identity/status gate succeeds.
 
 Every opcode uses a distinct CS-low transaction where required by the device.
 READ/WRITE send one opcode plus a two-byte big-endian memory address. Stored
