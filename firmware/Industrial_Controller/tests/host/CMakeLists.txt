@@ -31,6 +31,13 @@ target_compile_options(pwm_control_host_test PRIVATE
 enable_testing()
 add_test(NAME pwm_control_host_test COMMAND pwm_control_host_test)
 
+add_test(
+    NAME application_runtime_structure_test
+    COMMAND
+        ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/application_runtime_structure_test.py
+)
+
 add_executable(pwm_control_custom_host_test
     pwm_control_custom_host_test.c
     ${FIRMWARE_ROOT}/app/src/pwm_control.c
