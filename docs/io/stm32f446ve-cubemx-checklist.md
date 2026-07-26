@@ -1,8 +1,8 @@
-# STM32F446VET6 Custom-Board CubeMX Configuration
+# STM32F446VET6 Custom-Board Static HAL Configuration
 
 ## Document Status
 
-Status: FROZEN USER-OPERATED CUBEMX INPUT; GENERATION NOT YET REVIEWED
+Status: FROZEN DIRECT HAL SOURCE SPECIFICATION
 
 Target: ordered `STM32F446VET6`, LQFP100 controller PCB
 
@@ -16,43 +16,37 @@ Authority:
 
 ## Purpose and Ownership Boundary
 
-This document is the exact user-operated generation checklist for the ordered
+This document is the exact checked-in source specification for the ordered
 PCB. It defines every LQFP100 package pin, every enabled peripheral parameter,
-the interrupt policy, safe output levels, and the generated-file review gate.
+the interrupt policy, safe output levels, and the source review gate.
 
-Do not edit `gpio.c`, `adc.c`, `dma.c`, `tim.c`, `can.c`, `spi.c`, `usart.c`,
-`iwdg.c`, `stm32f4xx_hal_msp.c`, `stm32f4xx_it.c`, or their generated headers
-by hand. The user applies this configuration in STM32CubeMX. Codex reviews the
-generated diff before any custom-board build or flash.
+The user's 2026-07-26 authorization explicitly replaces the earlier
+user-operated CubeMX generation plan. Do not create
+`board/stm32f446ve_custom`, do not duplicate `Core` or `Drivers`, and do not
+regenerate the shared initialization files with CubeMX. The existing
+`firmware/Industrial_Controller/Core` files directly implement both board
+profiles through `INDUSTRIAL_CUSTOM_BOARD` conditionals.
 
-Create a separate CubeMX project at:
+The existing NUCLEO `.ioc` remains historical input for the development
+profile only. It targets a different package, retains NUCLEO oscillator
+assignments, and uses CAN internal loopback; it is not authoritative for the
+custom build.
 
-```text
-firmware/Industrial_Controller/board/stm32f446ve_custom
-```
+## Single-Tree Implementation Rules
 
-Do not overwrite or convert the existing NUCLEO
-`firmware/Industrial_Controller/Industrial_Controller.ioc`. It targets a
-different package, retains NUCLEO oscillator assignments, and uses CAN internal
-loopback.
+1. The exact target remains `STM32F446VET6`, LQFP100, 512 KiB Flash, and
+   128 KiB SRAM.
+2. Board-specific constants use `#if INDUSTRIAL_CUSTOM_BOARD`; do not fork an
+   application module, HAL driver, startup file, or linker script.
+3. Default builds retain the reviewed STM32F446RET6 NUCLEO behavior.
+4. Custom builds use the pin/peripheral values in this document and add only
+   the required ADC DMA source to the existing build.
+5. STM32CubeF4 HAL remains V1.28.3. HAL migration is a separate decision.
+6. Three apparently free pins are routed to CN11, two are reserved timer-break
+   candidates, four are oscillator reservations, and three are debug pins.
+   Never apply an indiscriminate free-pin rewrite.
 
-Do not use CubeMX **Set all free pins as analog**. Three apparently free pins
-are routed to CN11, two are reserved timer-break candidates, four are reserved
-oscillator pins, and three are required debug pins. Apply the dispositions in
-the full package table below.
-
-## CubeMX Project Creation
-
-1. Select **File -> New STM32 Project -> MCU/MPU Selector**.
-2. Search for and select the exact part number `STM32F446VET6`.
-3. Confirm that CubeMX shows package `LQFP100`, 512 KiB Flash, and 128 KiB
-   SRAM before selecting **Start Project**.
-4. Set the project name to `Industrial_Controller_Custom` and the project
-   location to `firmware/Industrial_Controller/board/stm32f446ve_custom`.
-5. Select STM32CubeF4 HAL `V1.28.3`, matching the repository. Do not migrate or
-   upgrade the HAL as part of board generation.
-
-## Pin-Configuration Legend
+## Static Pin-Configuration Legend
 
 The table uses these exact terms:
 
@@ -60,8 +54,8 @@ The table uses these exact terms:
 - `GPIO_Output PP`: push-pull output;
 - `GPIO_Analog`: analog mode with the digital input buffer disabled;
 - `AFx PP`: alternate-function push-pull with the stated AF number;
-- `Unassigned`: no GPIO or peripheral selection in CubeMX;
-- `Hardware only`: package power, reset, boot, or regulator pin that CubeMX
+- `Unassigned`: no GPIO or peripheral initialization in the HAL board branch;
+- `Hardware only`: package power, reset, boot, or regulator pin that firmware
   does not configure.
 
 All GPIO and alternate-function pins use `No pull` unless a row explicitly
@@ -74,7 +68,7 @@ This table covers every package pad. `NC` means the frozen V3 netlist has no
 functional connection to the MCU pad. An NC GPIO is deliberately placed in
 `GPIO_Analog`, `No pull` to prevent a floating digital input buffer.
 
-| Pin | MCU pad | Frozen PCB net / role | CubeMX selection | User label | Pull | Speed / initial state / restriction |
+| Pin | MCU pad | Frozen PCB net / role | Static HAL selection | Pin macro | Pull | Speed / initial state / restriction |
 |---:|---|---|---|---|---|---|
 | 1 | PE2 | NC | `GPIO_Analog` | none | No pull | Do not use |
 | 2 | PE3 | NC | `GPIO_Analog` | none | No pull | Do not use |
@@ -179,13 +173,14 @@ functional connection to the MCU pad. An NC GPIO is deliberately placed in
 
 The CN11 spares are raw MCU pins, not protected PLC digital inputs. Their
 current analog/high-impedance configuration is intentional. Using them later
-requires a new software requirement, an electrical-level review, CubeMX
-regeneration, and a firmware adapter; never apply 5 V or 24 V directly.
+requires a new software requirement, an electrical-level review, static HAL
+configuration review, and a firmware adapter; never apply 5 V or 24 V directly.
 
 ## Required GPIO Labels and Safe Levels
 
-CubeMX creates the application GPIO macros from these exact, case-sensitive
-user labels. Do not abbreviate them or retain the NUCLEO labels.
+The custom branch of `Core/Inc/main.h` creates the application GPIO macros from
+these exact, case-sensitive names. Do not abbreviate them or retain the NUCLEO
+symbols in the custom branch.
 
 | Exact user label | Pin | Mode | Initial output level |
 |---|---|---|---|
@@ -204,7 +199,7 @@ user labels. Do not abbreviate them or retain the NUCLEO labels.
 | `NOR_CS` | PC4 | push-pull output, low speed | **High** |
 | `RS485_DE_RE` | PC12 | push-pull output, low speed | **Low** |
 
-CubeMX must emit the initial `HAL_GPIO_WritePin()` calls before each
+`MX_GPIO_Init()` must issue the initial `HAL_GPIO_WritePin()` calls before each
 corresponding `HAL_GPIO_Init()` call. This order keeps both memories
 deselected, the DRV8803 disabled, both low-side commands inactive, the RS-485
 transceiver in receive mode, and both LEDs off while the pins change from reset
@@ -215,7 +210,7 @@ all of them in the bounded cooperative main loop.
 
 ## RCC, SYS, and Clock Configuration
 
-### Pinout & Configuration -> System Core -> RCC
+### RCC settings
 
 | Parameter | Exact setting |
 |---|---|
@@ -225,7 +220,7 @@ all of them in the bounded cooperative main loop.
 Do not select crystal, ceramic resonator, or bypass. The ordered HSE/LSE
 footprints are DNP.
 
-### Pinout & Configuration -> System Core -> SYS
+### SYS settings
 
 | Parameter | Exact setting |
 |---|---|
@@ -254,14 +249,13 @@ PA15 is routed to CN11.
 | Voltage regulator scale | Scale 3 | Matches compiled clock function |
 | Flash latency | 2 wait states | Matches compiled clock function |
 
-The custom generated `main.c` is retained for CubeMX ownership but is not
-compiled. The shared application `Core/Src/main.c` owns the compiled
-`SystemClock_Config()`, so the custom `.ioc` must mirror the values above. Do
-not enable USB, RNG, SDIO, Ethernet, RTC, MCO, I2S, SAI, or an external clock.
+The shared application `Core/Src/main.c` owns the compiled
+`SystemClock_Config()` for both profiles. Do not enable USB, RNG, SDIO,
+Ethernet, RTC, MCO, I2S, SAI, or an external clock.
 
 ## ADC1 Configuration
 
-### ADC1 -> Parameter Settings
+### ADC1 parameter settings
 
 | Parameter | Exact setting |
 |---|---|
@@ -277,7 +271,7 @@ not enable USB, RNG, SDIO, Ethernet, RTC, MCO, I2S, SAI, or an external clock.
 | External Trigger Conversion Edge | None |
 | DMA Continuous Requests | Disable |
 
-### ADC1 -> Regular Conversion
+### ADC1 regular conversion
 
 | Rank | Channel | Pin | Sampling time |
 |---:|---|---|---|
@@ -287,7 +281,7 @@ not enable USB, RNG, SDIO, Ethernet, RTC, MCO, I2S, SAI, or an external clock.
 Do not reverse the ranks. The DMA buffer is interpreted as `[0-10 V,
 4-20 mA]` in that order.
 
-### ADC1 -> DMA Settings
+### ADC1 DMA settings
 
 Add `ADC1` on `DMA2 Stream0 Channel0` with:
 
@@ -304,7 +298,7 @@ Add `ADC1` on `DMA2 Stream0 Channel0` with:
 | Peripheral Burst | Single |
 | Memory Burst | Single |
 
-CubeMX must generate `dma.c`, `dma.h`, `hdma_adc1`, `MX_DMA_Init()`, the DMA2
+The shared tree must contain `dma.c`, `dma.h`, `hdma_adc1`, `MX_DMA_Init()`, the DMA2
 clock enable, `__HAL_LINKDMA(adcHandle, DMA_Handle, hdma_adc1)`, and
 `DMA2_Stream0_IRQHandler()` calling `HAL_DMA_IRQHandler(&hdma_adc1)`.
 
@@ -377,7 +371,7 @@ All eight CCR values must be zero before the application starts PWM. External
 
 ## CAN1 Configuration
 
-Select CAN1 RX on PB8 and CAN1 TX on PB9, both AF9.
+Configure CAN1 RX on PB8 and CAN1 TX on PB9, both AF9.
 
 ### CAN1 -> Parameter Settings
 
@@ -413,7 +407,7 @@ ownership.
 
 ## USART2 Diagnostic Console
 
-Select **USART2 -> Asynchronous** on PA2/PA3 AF7.
+Configure USART2 asynchronous mode on PA2/PA3 AF7.
 
 | Parameter | Exact setting |
 |---|---|
@@ -431,14 +425,14 @@ zero-timeout polling receive in main context.
 
 ## USART3 RS-485 Port
 
-Select **USART3 -> Asynchronous** on PC10/PC11 AF7. Do not select CubeMX
-hardware RS-485 driver-enable mode because PC12 is the reviewed software-owned
-combined DE/nRE signal.
+Configure USART3 asynchronous mode on PC10/PC11 AF7. Do not enable hardware
+RS-485 driver-enable mode because PC12 is the reviewed software-owned combined
+DE/nRE signal.
 
 | Parameter | Exact setting |
 |---|---|
 | Baud Rate | 38400 bit/s |
-| Word Length | 9 bits in CubeMX (`8 data bits + parity`) |
+| Word Length | HAL 9-bit setting (`8 data bits + parity`) |
 | Parity | Even |
 | Stop Bits | 1 |
 | Data Direction | Receive and Transmit |
@@ -451,7 +445,7 @@ the USART3 global interrupt; do not add USART3 DMA.
 
 ## TIM2 Modbus Timestamp
 
-Select TIM2 internal clock and configure:
+Configure TIM2 with its internal clock:
 
 | Parameter | Exact setting |
 |---|---|
@@ -469,7 +463,7 @@ channel, DMA request, or interrupt.
 
 ## SPI2 Shared Storage Bus
 
-Select **SPI2 -> Full-Duplex Master** on PB13/PB14/PB15 AF5.
+Configure SPI2 full-duplex master mode on PB13/PB14/PB15 AF5.
 
 | Parameter | Exact setting |
 |---|---|
@@ -500,8 +494,8 @@ Enable IWDG with:
 | Reload | 4095 |
 
 The nominal timeout is approximately 2.048 seconds at a nominal 32 kHz LSI;
-actual tolerance follows the MCU LSI specification. CubeMX must generate
-`MX_IWDG_Init()` in `iwdg.c`, but the shared application `main.c` must not call
+actual tolerance follows the MCU LSI specification. Shared `iwdg.c` must define
+`MX_IWDG_Init()`, but the shared application `main.c` must not call
 it during peripheral startup. `WatchdogManager` starts the hardware only after
 required module initialization completes.
 
@@ -524,38 +518,24 @@ In **System Core -> NVIC**, select priority grouping
 | EXTI lines | No | n/a | n/a | all application GPIO inputs are polled |
 
 Do not print, filter analog data, process Modbus frames, consume CAN frames, or
-execute control policy in an ISR. Generated handlers shall only call the HAL
+execute control policy in an ISR. Interrupt handlers shall only call the HAL
 handler; existing callbacks perform bounded handoff.
 
-## Project Manager and Code Generation
+## Source and Build Policy
 
-### Project Manager -> Project
+- Toolchain remains CMake plus Arm GCC and STM32Cube FW_F4 V1.28.3.
+- `Core/Inc/main.h` owns the conditional pin symbols.
+- Existing peripheral `.c/.h` pairs remain separated by peripheral.
+- `Core/Src/dma.c` and `Core/Inc/dma.h` exist only to provide the custom ADC
+  DMA resource; CMake includes `dma.c` only for custom application builds.
+- The bootloader reuses shared safe `gpio.c`, `spi.c`, and MSP files.
+- No duplicate `Drivers`, `Core`, `.ioc`, startup, system, or linker tree is
+  allowed.
+- CubeMX regeneration is prohibited because it could erase the reviewed board
+  conditionals. Any future regeneration requires a dedicated migration plan
+  and full two-profile diff review.
 
-| Parameter | Exact setting |
-|---|---|
-| Project Name | `Industrial_Controller_Custom` |
-| Toolchain / IDE | CMake |
-| Firmware Package | STM32Cube FW_F4 V1.28.3 |
-| Application Structure | Basic |
-| Minimum Heap Size | `0x200` |
-| Minimum Stack Size | `0x400` |
-
-### Project Manager -> Code Generator
-
-- Enable **Keep User Code when re-generating**.
-- Enable generation of peripheral initialization as separate `.c/.h` pairs.
-- Generate a normal `Core/Inc` and `Core/Src` tree.
-- Keep the duplicate generated `Drivers/` tree local; `.gitignore` excludes it
-  and the build reuses the repository's reviewed HAL/CMSIS tree.
-- Do not let CubeMX overwrite the application CMake files or linker scripts.
-- Do not copy a NUCLEO board support package into the custom directory.
-
-The generated custom `main.c` is retained for CubeMX review but is not compiled.
-The application builds the shared repository `Core/Src/main.c` with custom
-generated headers and peripheral sources. Do not manually move generated
-initialization code into the shared `main.c`.
-
-## Expected Generated Initialization Order
+## Expected Initialization Order
 
 The compiled shared main performs this order:
 
@@ -582,13 +562,13 @@ levels. `MX_DMA_Init()` precedes `MX_ADC1_Init()` so the DMA clock/NVIC path is
 ready before the ADC handle links to DMA. IWDG intentionally does not appear in
 the early `MX_*` list.
 
-## Generated-File Review Gate
+## Source Review Gate
 
-After pressing **Generate Code**, do not flash. Stop and provide the entire
-repository diff. Review must prove all of the following:
+After direct implementation, do not flash. Review the entire repository diff
+and prove all of the following:
 
-1. `main.h` contains every exact required GPIO label and no obsolete NUCLEO
-   `SAFETY_INPUT`, `OUTPUT_ENABLE`, or `LD2` dependency in the custom tree.
+1. The custom `main.h` branch contains every exact required GPIO symbol while
+   the default branch retains `SAFETY_INPUT`, `OUTPUT_ENABLE`, and `LD2`.
 2. `gpio.c` writes PA4/PC4/PB5 High and PA5/PC5/PB6/PB7/PC12 Low before GPIO
    output initialization.
 3. `gpio.c` sets only confirmed NC and currently unused CN11 pins to analog;
@@ -598,7 +578,7 @@ repository diff. Review must prove all of the following:
    end-of-sequence EOC, software trigger, and 84-cycle sampling.
 5. `dma.c` contains DMA2 Stream0 Channel0, halfword/halfword, memory increment,
    Normal mode, and the exact NVIC priority.
-6. ADC MSP code links `hadc1.DMA_Handle` to `hdma_adc1`; generated IRQ code
+6. ADC MSP code links `hadc1.DMA_Handle` to `hdma_adc1`; shared IRQ code
    calls both `HAL_DMA_IRQHandler(&hdma_adc1)` and
    `HAL_ADC_IRQHandler(&hadc1)` from their respective handlers.
 7. `tim.c` defines both `htim8` and `htim1`, eight PWM channels, PSC 0, ARR
@@ -608,14 +588,15 @@ repository diff. Review must prove all of the following:
 9. `usart.c` uses USART2 115200 8N1 without IRQ and USART3 38400 8E1 with the
    USART3 IRQ only.
 10. `spi.c`, `tim.c`, and `iwdg.c` contain the exact settings in this document.
-11. `stm32f4xx_hal_msp.c` selects `NVIC_PRIORITYGROUP_4`; the generated HAL
+11. `stm32f4xx_hal_msp.c` selects `NVIC_PRIORITYGROUP_4`; the HAL
     configuration uses SysTick priority 15.
-12. No pin is duplicated and CubeMX reports no conflict or unresolved clock
-    warning.
+12. No pin is duplicated and the static pin/clock audit has no unresolved
+    conflict.
 13. No USB, Ethernet, SDIO, RTC, HSE, LSE, MCO, or unintended interrupt was
     enabled.
-14. The existing NUCLEO source tree and `.ioc` are unchanged.
+14. A default clean build proves the NUCLEO branch remains intact; the
+    historical NUCLEO `.ioc` is not rewritten.
 
-Only after this review passes shall Codex run the custom direct, relocated, and
-bootloader clean builds. Flashing remains blocked until the assembled-board
+Only after this review passes shall the custom direct, relocated, and
+bootloader clean builds be accepted. Flashing remains blocked until the assembled-board
 power, rail, reset, SWD, and safe-output bring-up checks pass.

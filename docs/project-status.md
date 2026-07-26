@@ -10,7 +10,7 @@
 | Latest integrated feature | Factory provisioning at merge `e630a1f` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration tip | `e630a1f merge: integrate factory provisioning` |
-| Current milestone | Custom-board application adapters software-verified; VET6 CubeMX generation and final-board HIL remain |
+| Current milestone | Custom-board direct HAL configuration in progress; final-board HIL remains |
 | Development target | NUCLEO-F446RE / STM32F446RET6 |
 | Frozen custom target | STM32F446VET6 LQFP100 PCB and purchased BOM |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -26,13 +26,14 @@ driver enable/fault, two ADC channels, eight PWM channels, service input,
 status/fault indicators, and normal-mode CAN. The final factory runtime profile
 now encodes the ordered millivolt/microamp records and identifies the VET6.
 
-The NUCLEO generated tree remains separate and buildable. A custom build
-expects user-owned CubeMX output at
-`firmware/Industrial_Controller/board/stm32f446ve_custom/Core`; that directory
-does not yet exist. CMake therefore fails closed instead of silently using the
-RET6 pins. Until the VET6 `.ioc` is generated, reviewed, and built, the current
-ELFs remain verified development-profile images rather than custom-PCB release
-images. No GPIO/peripheral initialization was hand-written.
+The user's 2026-07-26 authorization replaced the earlier second-CubeMX-project
+plan. Both targets now use one checked-in `Core` tree with
+`INDUSTRIAL_CUSTOM_BOARD` selecting board-specific HAL pin and peripheral
+values. This avoids a duplicate `.ioc`, `Core`, and `Drivers` hierarchy while
+preserving the default NUCLEO build. The detailed LQFP100 configuration remains
+frozen in `docs/io/stm32f446ve-cubemx-checklist.md` as the static HAL source
+specification. Custom direct, relocated, and bootloader ELFs must pass their
+build and layout gates before this paragraph can claim implementation complete.
 
 ## Factory Provisioning and Release Packaging
 

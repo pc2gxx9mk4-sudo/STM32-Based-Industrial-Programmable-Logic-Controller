@@ -2,12 +2,12 @@
 
 ## Status
 
-Status: FROZEN FOR IMPLEMENTATION; USER CUBEMX GENERATION REQUIRED
+Status: FROZEN FOR DIRECT HAL IMPLEMENTATION
 
 ## Architecture Position
 
 ```text
-CubeMX-generated VET6 peripheral/GPIO layer
+Compile-time-selected shared HAL peripheral/GPIO layer
                  |
                  v
 ControllerHardwareProfile (single board boundary)
@@ -31,18 +31,19 @@ CMake defines `INDUSTRIAL_CUSTOM_BOARD` as exactly `0` or `1`.
 identity from that definition. The default remains the NUCLEO profile so the
 existing board and tests stay usable.
 
-The two CubeMX outputs are kept separate. The development profile remains in
-`firmware/Industrial_Controller/Core`, while the custom generated `Core`
-directory and `.ioc` live under
-`firmware/Industrial_Controller/board/stm32f446ve_custom`. Custom CMake builds
-select those peripheral headers/sources but continue to compile the shared
-application-owned `Core/Src/main.c`. Generated custom `main.c` is not compiled.
-Both profiles reuse the same checked-in HAL/CMSIS version.
+There is one checked-in `firmware/Industrial_Controller/Core` tree. Its board-
+dependent pin definitions and HAL initialization values use
+`INDUSTRIAL_CUSTOM_BOARD` conditionals. Custom CMake builds compile the same
+headers, startup, shared `main.c`, HAL/CMSIS version, and peripheral source
+files as the development build, with `dma.c` added only for the custom ADC
+path. No second `.ioc`, `Core`, or `Drivers` tree exists.
 
-`controller_hardware_profile.c` is the only application source that maps
-logical GPIO functions to CubeMX labels. It validates generated peripheral
-shape after every `MX_*_Init()` call. It does not initialize a GPIO, change an
-alternate function, or write a timer/CAN configuration register.
+`controller_hardware_profile.c` remains the only application source that maps
+logical GPIO functions to board symbols. The shared `Core/Src` HAL files own
+register-facing initialization and the profile validates their peripheral
+shape after every `MX_*_Init()` call. Application modules still do not
+initialize GPIOs or alter alternate functions, clocks, timer shape, or CAN bit
+timing.
 
 ## Public API
 
@@ -66,9 +67,9 @@ bool ControllerHardwareProfile_UsesAutomaticOutputRequest(void);
 All callbacks are static inside the profile source. Returned configurations are
 copied by their bank owners, so the profile exposes no mutable shared object.
 
-## Generated Symbol Contract
+## Shared Pin Symbol Contract
 
-The custom CubeMX profile supplies these labels:
+The custom branch of `Core/Inc/main.h` supplies these labels:
 
 ```text
 INTERLOCK_INPUT       PC0 input
@@ -91,7 +92,25 @@ RS485_DE_RE            PC12 output, initial low
 
 Missing labels cause a compile error only in the custom build. The development
 build continues to use its existing `SAFETY_INPUT`, `OUTPUT_ENABLE`, and `LD2`
-labels.
+symbols.
+
+## Direct HAL Configuration Ownership
+
+| Resource | Single-tree owner | Custom-board responsibility |
+|---|---|---|
+| Pin macros | `Core/Inc/main.h` | exact VET6 labels and ports |
+| Safe discrete GPIO | `Core/Src/gpio.c` | input modes, output-first levels, unused analog pins |
+| ADC1 and DMA link | `Core/Src/adc.c`, `Core/Src/dma.c` | PA0/PA1 ranks and DMA2 Stream0 Channel0 |
+| PWM timers | `Core/Src/tim.c` | TIM8 PC6-PC9 and TIM1 PA8-PA11 |
+| CAN1 | `Core/Src/can.c` | normal mode, 500 kbit/s, recovery policy |
+| UARTs and IRQ | `Core/Src/usart.c` | USART2 console and USART3 Modbus priority |
+| SPI2 and IWDG | `Core/Src/spi.c`, `Core/Src/iwdg.c` | frozen storage bus and watchdog settings |
+| IRQ vectors | `Core/Src/stm32f4xx_it.c` | bounded ADC DMA and USART3 HAL handoff |
+| Clock/NVIC base | shared `main.c`, `stm32f4xx_hal_msp.c`, HAL config | HSI/LSI 84 MHz and reviewed priorities |
+
+The detailed constants and all 100 package-pin dispositions are frozen in
+`docs/io/stm32f446ve-cubemx-checklist.md`; despite the compatibility filename,
+that document is now the direct HAL configuration specification.
 
 ## Digital Inputs
 
@@ -187,7 +206,7 @@ authorization-window state machine remains the only authority owner.
 
 ## CAN and Communication
 
-The custom generated CAN1 mode is NORMAL at 500 kbit/s:
+The custom static CAN1 mode is NORMAL at 500 kbit/s:
 
 ```text
 PCLK1 42 MHz, prescaler 6, BS1 11 TQ, BS2 2 TQ, SJW 1 TQ
@@ -217,7 +236,7 @@ SafetyInput initialization
 indicators, PWM, maintenance, storage, runtime config, analog, buses
 ```
 
-The bootloader uses the same generated safe GPIO levels but does not start PWM,
+The bootloader uses the same shared safe GPIO levels but does not start PWM,
 ADC acquisition, CAN application control, or outputs.
 
 ## Main-Loop Order and Concurrency
@@ -245,8 +264,10 @@ Factory tooling records the final MCU/profile but does not open a programmer.
 
 ## Rejected Alternatives
 
-- Editing generated GPIO/ADC/timer source manually: violates CubeMX ownership
-  and would be overwritten on regeneration.
+- A second CubeMX custom project: duplicates the complete generated tree and
+  creates two sources of truth for shared startup and peripheral code.
+- Regenerating the shared tree after direct configuration: could overwrite the
+  audited board conditionals and is prohibited without reopening this design.
 - Replacing the development profile: removes the only currently available HIL
   platform and weakens regression coverage.
 - FreeRTOS: the bounded cooperative workload does not justify scheduler,

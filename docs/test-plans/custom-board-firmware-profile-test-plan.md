@@ -5,7 +5,7 @@
 | Test ID | Requirement | Precondition | Stimulus | Expected Result | Execution Type | Safety Notes |
 |---|---|---|---|---|---|---|
 | CBF-T001 | FR-001-003, SR-006-007 | Default configure | Build without custom option | Development profile compiles and retains 1 DI/1 DO/1 ADC/4 PWM behavior | Build/host | No target |
-| CBF-T002 | FR-001-002, SR-006 | Custom fake generated symbols | Compile every custom profile source | 4 DI/2 DO/2 ADC/8 PWM code paths compile with warnings as errors | Host build | Fake HAL only |
+| CBF-T002 | FR-001-002,019-021, SR-006 | Custom fake board symbols | Compile every custom profile source | 4 DI/2 DO/2 ADC/8 PWM code paths compile with warnings as errors | Host build | Fake HAL only |
 | CBF-T003 | FR-004, SR-005 | Fake GPIO levels/tick | Exercise all four inputs, debounce, invalid sample | PC0 low is fail-safe trip; PC1-PC3 active high; channels independent | Host unit | No field voltage |
 | CBF-T004 | FR-005-007, SR-002-003 | Fake output GPIO/driver fault | Request channels independently; change state/fault/fault-read result | Correct PB6/PB7, active-low enable, synchronous safe-off, fault-clear gate | Host unit | No load |
 | CBF-T005 | FR-006, SR-004-007 | Custom output adapter | Enter RUNNING without requests | Both requested/applied outputs remain false and driver disabled | Host unit | Proves no automatic actuation |
@@ -15,9 +15,9 @@
 | CBF-T009 | FR-014 | Fake PC13 | Press/release through maintenance state machine | Custom input available, asserted-low, existing authorization/safe-stop policy unchanged | Host integration | No update writes |
 | CBF-T010 | FR-015 | Fake status/fault states and ticks | Exercise all state transitions | PA5 pattern unchanged; PC5 on only in FAULT | Host unit | LEDs only |
 | CBF-T011 | FR-016-017 | Factory package fixtures | Create both profile packages | Programming plans identify correct MCU; artifacts inspect and remain deterministic | Host integration | No programmer access |
-| CBF-T012 | SR-006 | Intentionally wrong generated fake shape | Validate profile | Missing labels fail compilation; wrong ADC/timer/CAN settings fail startup validation | Host negative | No target |
+| CBF-T012 | SR-006 | Intentionally wrong fake HAL shape | Validate profile | Missing labels fail compilation; wrong ADC/timer/CAN settings fail startup validation | Host negative | No target |
 | CBF-T013 | all software | Implementation complete | `git diff --check`, clean Python/CTest, direct/relocated/boot builds and ELF gates | All runnable regression passes | Build/host | No target write |
-| CBF-T014 | FR-001-018 | User-generated VET6 `.ioc` | Review generated diff and build custom direct/relocated/boot targets | Exact MCU/package/pins/peripherals, clean builds, layout gates PASS | Build/review | No flash yet |
+| CBF-T014 | FR-001-021, SR-001,006,010-013 | Direct HAL VET6 configuration | Review shared Core conditionals and build custom direct/relocated/boot targets | Exact pins/peripherals/safe levels, clean builds, layout gates PASS | Build/static review | No flash yet |
 | CBF-T015 | SR-001-003,005-006 | Assembled unpowered board; continuity checks complete | Current-limited first power/reset and read-only startup | Rails/reset/current valid; outputs/PWM safe; profile READY or fail closed | HIL REQUIRED | Loads disconnected |
 | CBF-T016 | FR-004,014-015 | Logic-level board test | Toggle isolated DI/service and observe LEDs | Four input semantics, interlock, service, and both indicators exact | HIL REQUIRED | No 24 V until staged plan |
 | CBF-T017 | FR-008-011 | Calibrated sources/meters | Sweep 0-10 V and 4-20 mA including faults/stale | Sampling/order/scaling/calibration/range behavior measured | HIL REQUIRED | Protected inputs only |
@@ -35,8 +35,9 @@
   tests or source review.
 - Internal CAN loopback evidence applies only to the NUCLEO profile. The custom
   profile requires a physical transceiver and a second external node.
-- CubeMX generation is performed by the user. Codex reviews the complete
-  generated diff and does not hand-write the missing GPIO/peripheral setup.
+- The latest user authorization selects checked-in direct HAL configuration.
+  No second CubeMX project is created and CubeMX regeneration of the shared
+  initialization files is prohibited unless the design is reopened.
 - Existing test records remain historical evidence and are not rewritten as
   custom-board results.
 
@@ -49,7 +50,7 @@ Execution date: 2026-07-26
 | CBF-T001–T011 | PASS | Custom and development code paths compiled with warnings as errors where host-testable; 47/47 CTest and 19/19 focused factory tests passed. |
 | CBF-T012 | PASS | Missing generated custom profile stops CMake with an English error; fake wrong ADC/timer/CAN mode/timing values fail startup validation; required labels are compile gates. |
 | CBF-T013 | PASS | `git diff --check`, clean host tests, default direct/relocated/bootloader builds, and all three exact ELF layout gates passed. |
-| CBF-T014 | BLOCKED — USER CUBEMX REQUIRED | `board/stm32f446ve_custom/Core` and the VET6 `.ioc` do not exist yet, so no custom ARM ELF was built. |
+| CBF-T014 | IN PROGRESS — DIRECT HAL AUTHORIZED | The earlier CubeMX blocker was removed by user authorization; custom direct/relocated/boot builds must be rerun after single-tree implementation. |
 | CBF-T015–T021 | HIL REQUIRED | No final board or serial device was connected; no flash, field I/O, external CAN, storage, update, or power-cut test ran. |
 
 Detailed command output and image sizes are recorded in
