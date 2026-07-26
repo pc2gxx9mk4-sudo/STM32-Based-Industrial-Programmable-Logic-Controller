@@ -7,6 +7,12 @@ set(CMAKE_PROJECT_NAME Industrial_Controller_Bootloader)
 
 project(${CMAKE_PROJECT_NAME} C ASM)
 
+set(
+    FIRMWARE_TRUST_CONFIG_DIR ""
+    CACHE PATH
+    "Absolute directory containing firmware_trust_store_config.h"
+)
+
 set(FIRMWARE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 set(HAL_ROOT "${FIRMWARE_ROOT}/Drivers/STM32F4xx_HAL_Driver")
 
@@ -72,6 +78,24 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     ${FIRMWARE_ROOT}/security/include
     ${FIRMWARE_ROOT}/security/third_party/monocypher-4.0.3
 )
+
+if(FIRMWARE_TRUST_CONFIG_DIR)
+    if(NOT IS_ABSOLUTE "${FIRMWARE_TRUST_CONFIG_DIR}")
+        message(FATAL_ERROR
+            "FIRMWARE_TRUST_CONFIG_DIR must be an absolute path")
+    endif()
+    if(NOT EXISTS
+       "${FIRMWARE_TRUST_CONFIG_DIR}/firmware_trust_store_config.h")
+        message(FATAL_ERROR
+            "FIRMWARE_TRUST_CONFIG_DIR does not contain "
+            "firmware_trust_store_config.h")
+    endif()
+    target_include_directories(
+        ${CMAKE_PROJECT_NAME}
+        BEFORE PRIVATE
+        "${FIRMWARE_TRUST_CONFIG_DIR}"
+    )
+endif()
 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     USE_HAL_DRIVER

@@ -38,10 +38,11 @@
 - FPR-T020 and FPR-T021 cannot be marked PASS without real hardware and release
   evidence.
 
-## Execution Status — 2026-07-18
+## Latest Execution Status — 2026-07-26
 
 Detailed commands and immutable artifact hashes are recorded in
-`docs/test-results/factory-provisioning-2026-07-18.md`.
+`docs/test-results/factory-provisioning-2026-07-26.md`. The original
+2026-07-18 execution record remains preserved as historical evidence.
 
 | Test ID | Status | Evidence summary |
 |---|---|---|

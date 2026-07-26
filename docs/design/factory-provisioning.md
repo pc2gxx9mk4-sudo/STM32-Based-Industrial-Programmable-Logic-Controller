@@ -118,7 +118,7 @@ destination or deliberately remove/archive an old package outside this tool.
 | `bootloader.bin` | Byte-identical validated 64 KiB-partition image; program at `0x08000000`. |
 | `application.bin` | Byte-identical signed relocated image; program at `0x08010000`. |
 | `descriptor.bin` | Exact 114-byte signed application descriptor used by recovery and inspection. |
-| `fram.bin` | Full 32 KiB CY15B256Q image. |
+| `fram.bin` | Full 32 KiB approved F-RAM programmer image. |
 | `nor.bin` | Full 16 MiB W25Q128JV image. |
 | `firmware_trust_store_config.h` | Exact header that must have been used for both MCU builds. |
 | `manifest.json` | Deterministic artifact identity and package semantics. |

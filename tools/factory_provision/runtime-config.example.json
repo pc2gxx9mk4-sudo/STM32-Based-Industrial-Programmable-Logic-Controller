@@ -1,0 +1,21 @@
+{
+  "analog_channels": [
+    {
+      "adc_max_raw": 4095,
+      "confirmation_ms": 100,
+      "gain_denominator": 4095,
+      "gain_numerator": 3300,
+      "normal_max": 2800,
+      "normal_min": 500,
+      "offset": 0,
+      "stale_timeout_ms": 100,
+      "unit": "millivolts"
+    }
+  ],
+  "analog_telemetry_period_ms": 500,
+  "can_node_id": 1,
+  "diagnostic_telemetry_period_ms": 1000,
+  "modbus_unit_address": 1,
+  "profile": "stm32f446re-lqfp64-v1",
+  "status_telemetry_period_ms": 100
+}
