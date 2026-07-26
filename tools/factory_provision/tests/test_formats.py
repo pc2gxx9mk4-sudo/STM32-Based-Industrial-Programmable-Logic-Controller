@@ -25,7 +25,7 @@ from industrial_factory.formats import (
     validate_vectors,
 )
 
-from .helpers import TARGET_ID, image, runtime_values
+from .helpers import TARGET_ID, custom_runtime_values, image, runtime_values
 
 
 def encoded_runtime(value: dict[str, object]) -> bytes:
@@ -54,6 +54,63 @@ class FactoryFormatTest(unittest.TestCase):
         self.assertEqual(slot[108:252], bytes([0xFF]) * 144)
         self.assertEqual(slot[252:].hex(), "3cc35aa5")
         self.assertEqual(decode_configuration_slot(slot), payload)
+
+    def test_custom_runtime_payload_exact_offsets(self) -> None:
+        normalized = parse_runtime_json(
+            encoded_runtime(custom_runtime_values())
+        )
+        payload = encode_runtime_payload(normalized)
+        self.assertEqual(len(payload), CONFIG_PAYLOAD_LENGTH)
+        self.assertEqual(payload[10], 2)
+        self.assertEqual(payload[20], 0)
+        self.assertEqual(payload[52], 1)
+        self.assertEqual(struct.unpack_from("<H", payload, 22)[0], 4095)
+        self.assertEqual(struct.unpack_from("<I", payload, 24)[0], 13200)
+        self.assertEqual(struct.unpack_from("<i", payload, 36)[0], 0)
+        self.assertEqual(struct.unpack_from("<i", payload, 40)[0], 10500)
+        self.assertEqual(struct.unpack_from("<H", payload, 54)[0], 4095)
+        self.assertEqual(struct.unpack_from("<I", payload, 56)[0], 27500)
+        self.assertEqual(struct.unpack_from("<i", payload, 68)[0], 3600)
+        self.assertEqual(struct.unpack_from("<i", payload, 72)[0], 21000)
+
+    def test_custom_runtime_channel_rules_and_count(self) -> None:
+        base = custom_runtime_values()
+        parse_runtime_json(encoded_runtime(base))
+        cases = [
+            (0, "gain_numerator", 10560, 15840),
+            (0, "offset", -1320, 1320),
+            (0, "normal_min", 0, 1000),
+            (0, "normal_max", 9000, 12000),
+            (1, "gain_numerator", 22000, 33000),
+            (1, "offset", -2750, 2750),
+            (1, "normal_min", 0, 6000),
+            (1, "normal_max", 18000, 25000),
+        ]
+        for channel, field, minimum, maximum in cases:
+            for value, accepted in (
+                (minimum - 1, False),
+                (minimum, True),
+                (maximum, True),
+                (maximum + 1, False),
+            ):
+                with self.subTest(channel=channel, field=field, value=value):
+                    candidate = copy.deepcopy(base)
+                    candidate["analog_channels"][channel][field] = value
+                    if accepted:
+                        parse_runtime_json(encoded_runtime(candidate))
+                    else:
+                        with self.assertRaises(FactoryFormatError):
+                            parse_runtime_json(encoded_runtime(candidate))
+
+        wrong_count = copy.deepcopy(base)
+        wrong_count["analog_channels"] = wrong_count["analog_channels"][:1]
+        with self.assertRaises(FactoryFormatError):
+            parse_runtime_json(encoded_runtime(wrong_count))
+
+        wrong_unit = copy.deepcopy(base)
+        wrong_unit["analog_channels"][1]["unit"] = "millivolts"
+        with self.assertRaises(FactoryFormatError):
+            parse_runtime_json(encoded_runtime(wrong_unit))
 
     def test_boot_and_recovery_golden_round_trip(self) -> None:
         descriptor = bytes((index * 7 + 1) & 0xFF for index in range(114))

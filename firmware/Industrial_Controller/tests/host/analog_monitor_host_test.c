@@ -5,6 +5,7 @@
 
 #include "adc.h"
 #include "analog_monitor.h"
+#include "controller_hardware_profile.h"
 #include "fault_manager.h"
 
 #include <stdbool.h>
@@ -12,7 +13,7 @@
 #include <stdio.h>
 
 ADC_TypeDef host_adc1_instance;
-ADC_HandleTypeDef hadc1 = {&host_adc1_instance};
+ADC_HandleTypeDef hadc1 = {.Instance = &host_adc1_instance};
 static ADC_TypeDef host_other_adc_instance;
 
 static uint32_t host_tick_ms;
@@ -91,6 +92,36 @@ bool FaultManager_Activate(FaultId fault)
     host_fault_active = true;
     host_last_fault = fault;
     host_fault_activation_count++;
+    return true;
+}
+
+bool ControllerHardwareProfile_GetAnalogInputConfiguration(
+    AnalogInputBankConfiguration *configuration
+)
+{
+    if (configuration == NULL)
+    {
+        return false;
+    }
+
+    *configuration = (AnalogInputBankConfiguration)
+    {
+        .channel_count = 1U,
+        .channels =
+        {
+            {
+                .unit = ANALOG_INPUT_UNIT_MILLIVOLTS,
+                .adc_max_raw = 4095U,
+                .gain_numerator = 3300U,
+                .gain_denominator = 4095U,
+                .offset = 0,
+                .normal_min = 500,
+                .normal_max = 2800,
+                .confirmation_ms = 100U,
+                .stale_timeout_ms = 100U
+            }
+        }
+    };
     return true;
 }
 
@@ -185,7 +216,7 @@ static void TestStartFailureIsPeriodic(void)
 
 static void TestCallbackBoundaryAndCompatibility(void)
 {
-    ADC_HandleTypeDef other = {&host_other_adc_instance};
+    ADC_HandleTypeDef other = {.Instance = &host_other_adc_instance};
     AnalogMonitorSnapshot snapshot;
 
     HostReset(0U);
@@ -283,7 +314,7 @@ static void TestErrorsOverrunAndCounterSaturation(void)
     AnalogMonitor_Process();
     HAL_ADC_ErrorCallback(NULL);
     {
-        ADC_HandleTypeDef other = {&host_other_adc_instance};
+        ADC_HandleTypeDef other = {.Instance = &host_other_adc_instance};
         HAL_ADC_ErrorCallback(&other);
     }
     HAL_ADC_ErrorCallback(&hadc1);

@@ -5,6 +5,7 @@
 
 #include "safety_input.h"
 
+#include "controller_hardware_profile.h"
 #include "digital_input_bank.h"
 #include "fault_manager.h"
 #include "main.h"
@@ -75,6 +76,52 @@ bool FaultManager_Activate(FaultId fault)
     }
 
     host_active_fault = fault;
+    return true;
+}
+
+static bool HostReadDigitalInput(
+    void *context,
+    uint8_t channel,
+    bool *level_high
+)
+{
+    (void)context;
+
+    if ((channel != 0U) || (level_high == NULL))
+    {
+        return false;
+    }
+
+    *level_high =
+        HAL_GPIO_ReadPin(
+            SAFETY_INPUT_GPIO_Port,
+            SAFETY_INPUT_Pin
+        ) == GPIO_PIN_SET;
+    return true;
+}
+
+bool ControllerHardwareProfile_GetDigitalInputConfiguration(
+    DigitalInputBankConfiguration *configuration
+)
+{
+    if (configuration == NULL)
+    {
+        return false;
+    }
+
+    *configuration = (DigitalInputBankConfiguration)
+    {
+        .channel_count = 1U,
+        .read = HostReadDigitalInput,
+        .channels =
+        {
+            {
+                .polarity = DIGITAL_INPUT_ACTIVE_LOW,
+                .activation_debounce_ms = 30U,
+                .deactivation_debounce_ms = 30U
+            }
+        }
+    };
     return true;
 }
 

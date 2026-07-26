@@ -5,6 +5,7 @@
 
 #include "output_control.h"
 
+#include "controller_hardware_profile.h"
 #include "digital_output_bank.h"
 #include "fault_manager.h"
 #include "main.h"
@@ -56,6 +57,49 @@ void HAL_GPIO_WritePin(
     HOST_EXPECT(pin == OUTPUT_ENABLE_Pin);
     host_output_level = state;
     host_gpio_write_calls++;
+}
+
+static bool HostWriteOutput(
+    void *context,
+    uint8_t channel,
+    bool active
+)
+{
+    (void)context;
+
+    if (channel != 0U)
+    {
+        return false;
+    }
+
+    HAL_GPIO_WritePin(
+        OUTPUT_ENABLE_GPIO_Port,
+        OUTPUT_ENABLE_Pin,
+        active ? GPIO_PIN_SET : GPIO_PIN_RESET
+    );
+    return true;
+}
+
+bool ControllerHardwareProfile_GetDigitalOutputConfiguration(
+    DigitalOutputBankConfiguration *configuration
+)
+{
+    if (configuration == NULL)
+    {
+        return false;
+    }
+
+    *configuration = (DigitalOutputBankConfiguration)
+    {
+        .channel_count = 1U,
+        .write_channel = HostWriteOutput
+    };
+    return true;
+}
+
+bool ControllerHardwareProfile_UsesAutomaticOutputRequest(void)
+{
+    return true;
 }
 
 bool FaultManager_IsActive(void)

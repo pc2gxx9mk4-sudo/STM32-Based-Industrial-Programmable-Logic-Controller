@@ -24,7 +24,7 @@ from industrial_factory.formats import (
     RECOVERY_MANIFEST_OFFSET,
 )
 
-from .helpers import TARGET_ID, ReleaseFixture
+from .helpers import TARGET_ID, ReleaseFixture, custom_runtime_values
 
 
 class FactoryPackageTest(unittest.TestCase):
@@ -79,6 +79,28 @@ class FactoryPackageTest(unittest.TestCase):
         self.assertEqual(
             plan["safety_state"]["fixture"],
             "RESET_HELD_OUTPUTS_HARDWARE_DISABLED",
+        )
+        self.assertEqual(
+            plan["ordered_steps"][1]["expected_mcu"],
+            "STM32F446RET6",
+        )
+
+    def test_custom_profile_programming_plan_targets_vet6(self) -> None:
+        self.fixture.runtime.write_text(
+            json.dumps(custom_runtime_values(), indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        self.create()
+        plan = json.loads(
+            (self.package / "programming-plan.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            plan["ordered_steps"][1]["expected_mcu"],
+            "STM32F446VET6",
+        )
+        self.assertEqual(
+            self.inspect()["runtime_configuration"]["profile"],
+            "stm32f446ve-lqfp100-v1",
         )
 
     def test_repeated_generation_is_byte_identical(self) -> None:

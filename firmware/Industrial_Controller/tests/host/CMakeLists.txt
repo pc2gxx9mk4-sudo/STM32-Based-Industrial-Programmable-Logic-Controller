@@ -31,6 +31,62 @@ target_compile_options(pwm_control_host_test PRIVATE
 enable_testing()
 add_test(NAME pwm_control_host_test COMMAND pwm_control_host_test)
 
+add_executable(pwm_control_custom_host_test
+    pwm_control_custom_host_test.c
+    ${FIRMWARE_ROOT}/app/src/pwm_control.c
+    ${FIRMWARE_ROOT}/app/src/system_state_machine.c
+)
+
+target_include_directories(pwm_control_custom_host_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fakes
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_definitions(pwm_control_custom_host_test PRIVATE
+    INDUSTRIAL_CUSTOM_BOARD=1
+)
+
+target_compile_options(pwm_control_custom_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME pwm_control_custom_host_test
+    COMMAND pwm_control_custom_host_test
+)
+
+add_executable(controller_hardware_profile_custom_host_test
+    controller_hardware_profile_custom_host_test.c
+    ${FIRMWARE_ROOT}/app/src/controller_hardware_profile.c
+)
+
+target_include_directories(
+    controller_hardware_profile_custom_host_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fakes
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_definitions(
+    controller_hardware_profile_custom_host_test PRIVATE
+    INDUSTRIAL_CUSTOM_BOARD=1
+)
+
+target_compile_options(
+    controller_hardware_profile_custom_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME controller_hardware_profile_custom_host_test
+    COMMAND controller_hardware_profile_custom_host_test
+)
+
 add_executable(maintenance_authorization_host_test
     maintenance_authorization_host_test.c
     ${FIRMWARE_ROOT}/app/src/maintenance_authorization.c
@@ -150,6 +206,34 @@ target_compile_definitions(analog_monitor_host_test PRIVATE
 
 add_test(NAME analog_monitor_host_test COMMAND analog_monitor_host_test)
 
+add_executable(analog_monitor_custom_host_test
+    analog_monitor_custom_host_test.c
+    ${FIRMWARE_ROOT}/app/src/analog_input_bank.c
+    ${FIRMWARE_ROOT}/app/src/analog_monitor.c
+)
+
+target_include_directories(analog_monitor_custom_host_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fakes
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_definitions(analog_monitor_custom_host_test PRIVATE
+    ANALOG_MONITOR_TEST_COUNTER_MAX=2U
+    INDUSTRIAL_CUSTOM_BOARD=1
+)
+
+target_compile_options(analog_monitor_custom_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME analog_monitor_custom_host_test
+    COMMAND analog_monitor_custom_host_test
+)
+
 add_executable(runtime_configuration_host_test
     runtime_configuration_host_test.c
     ${FIRMWARE_ROOT}/app/src/can_addressing.c
@@ -221,6 +305,56 @@ target_compile_options(output_control_host_test PRIVATE
 )
 
 add_test(NAME output_control_host_test COMMAND output_control_host_test)
+
+add_executable(output_control_custom_host_test
+    output_control_custom_host_test.c
+    ${FIRMWARE_ROOT}/app/src/digital_output_bank.c
+    ${FIRMWARE_ROOT}/app/src/output_control.c
+)
+
+target_include_directories(output_control_custom_host_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fakes
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_definitions(output_control_custom_host_test PRIVATE
+    INDUSTRIAL_CUSTOM_BOARD=1
+)
+
+target_compile_options(output_control_custom_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(
+    NAME output_control_custom_host_test
+    COMMAND output_control_custom_host_test
+)
+
+add_executable(status_indicator_host_test
+    status_indicator_host_test.c
+    ${FIRMWARE_ROOT}/app/src/status_indicator.c
+)
+
+target_include_directories(status_indicator_host_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/fakes
+    ${FIRMWARE_ROOT}/app/include
+)
+
+target_compile_definitions(status_indicator_host_test PRIVATE
+    INDUSTRIAL_CUSTOM_BOARD=1
+)
+
+target_compile_options(status_indicator_host_test PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+)
+
+add_test(NAME status_indicator_host_test COMMAND status_indicator_host_test)
 
 add_executable(fault_manager_output_host_test
     fault_manager_output_host_test.c
