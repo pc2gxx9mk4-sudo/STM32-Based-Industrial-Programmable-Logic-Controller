@@ -1,26 +1,22 @@
 /**
  * @file analog_monitor.c
- * @brief Implements the current PA0 acquisition adapter and analog fault policy.
+ * @brief Implements profile ADC1 acquisition and channel-zero fault policy.
  */
 
 #include "analog_monitor.h"
 
 #include "adc.h"
+#include "controller_hardware_profile.h"
 #include "fault_manager.h"
 #include "stm32f4xx_hal.h"
 
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
-#define ANALOG_MONITOR_CHANNEL             0U
-#define ANALOG_SAMPLE_PERIOD_MS            10U
-#define ANALOG_ADC_MAX_RAW                 4095U
-#define ANALOG_ADC_REFERENCE_MV            3300U
-#define ANALOG_VALID_MIN_MV                500
-#define ANALOG_VALID_MAX_MV                2800
-#define ANALOG_RANGE_CONFIRMATION_MS       100U
-#define ANALOG_SAMPLE_STALE_TIMEOUT_MS     100U
+#define ANALOG_MONITOR_COMPATIBILITY_CHANNEL  0U
+#define ANALOG_SAMPLE_PERIOD_MS               10U
 
 #ifdef ANALOG_MONITOR_TEST_COUNTER_MAX
 #define ANALOG_MONITOR_COUNTER_MAX \
@@ -30,14 +26,25 @@
 #endif
 
 static bool analog_monitor_initialized;
+static uint8_t analog_channel_count;
 static uint32_t last_conversion_request_ms;
 
 static volatile bool conversion_in_progress;
-static volatile bool completed_sample_available;
-static volatile uint16_t completed_sample_raw;
+static volatile bool completed_sequence_available;
+static volatile uint16_t
+    completed_sequence[ANALOG_INPUT_BANK_MAX_CHANNELS];
 static volatile uint32_t conversion_start_failure_count;
 static volatile uint32_t adc_error_count;
 static volatile uint32_t sample_overrun_count;
+
+#if INDUSTRIAL_CUSTOM_BOARD
+static uint16_t adc_dma_sequence[ANALOG_INPUT_BANK_MAX_CHANNELS];
+#endif
+
+_Static_assert(
+    ANALOG_INPUT_BANK_MAX_CHANNELS <= UINT8_MAX,
+    "Analog monitor channel count must fit in uint8_t"
+);
 
 static void AnalogMonitor_IncrementCounter(
     volatile uint32_t *counter
@@ -74,14 +81,15 @@ static AnalogRangeStatus AnalogMonitor_MapState(
     }
 }
 
-static bool AnalogMonitor_TryTakeCompletedSample(
-    uint16_t *raw_value
+static bool AnalogMonitor_TryTakeCompletedSequence(
+    uint16_t raw_values[ANALOG_INPUT_BANK_MAX_CHANNELS]
 )
 {
+    uint8_t channel;
     bool available = false;
     uint32_t previous_primask;
 
-    if (raw_value == NULL)
+    if (raw_values == NULL)
     {
         return false;
     }
@@ -89,10 +97,16 @@ static bool AnalogMonitor_TryTakeCompletedSample(
     previous_primask = __get_PRIMASK();
     __disable_irq();
 
-    if (completed_sample_available)
+    if (completed_sequence_available)
     {
-        *raw_value = completed_sample_raw;
-        completed_sample_available = false;
+        for (channel = 0U;
+             channel < analog_channel_count;
+             channel++)
+        {
+            raw_values[channel] = completed_sequence[channel];
+        }
+
+        completed_sequence_available = false;
         available = true;
     }
 
@@ -139,28 +153,80 @@ static void AnalogMonitor_ApplyFaultPolicy(
     }
 }
 
+static HAL_StatusTypeDef AnalogMonitor_StartAcquisition(void)
+{
+#if INDUSTRIAL_CUSTOM_BOARD
+    return HAL_ADC_Start_DMA(
+        &hadc1,
+        (uint32_t *)(void *)adc_dma_sequence,
+        analog_channel_count
+    );
+#else
+    return HAL_ADC_Start_IT(&hadc1);
+#endif
+}
+
+bool AnalogMonitor_GetDefaultBankConfiguration(
+    AnalogInputBankConfiguration *configuration
+)
+{
+    return
+        ControllerHardwareProfile_GetAnalogInputConfiguration(
+            configuration
+        );
+}
+
 bool AnalogMonitor_GetDefaultConfiguration(
     AnalogInputChannelConfiguration *configuration
 )
 {
-    if (configuration == NULL)
+    AnalogInputBankConfiguration bank_configuration;
+
+    if ((configuration == NULL) ||
+        !AnalogMonitor_GetDefaultBankConfiguration(
+            &bank_configuration) ||
+        (bank_configuration.channel_count == 0U))
     {
         return false;
     }
 
-    *configuration = (AnalogInputChannelConfiguration)
-    {
-        .unit = ANALOG_INPUT_UNIT_MILLIVOLTS,
-        .adc_max_raw = ANALOG_ADC_MAX_RAW,
-        .gain_numerator = ANALOG_ADC_REFERENCE_MV,
-        .gain_denominator = ANALOG_ADC_MAX_RAW,
-        .offset = 0,
-        .normal_min = ANALOG_VALID_MIN_MV,
-        .normal_max = ANALOG_VALID_MAX_MV,
-        .confirmation_ms = ANALOG_RANGE_CONFIRMATION_MS,
-        .stale_timeout_ms = ANALOG_SAMPLE_STALE_TIMEOUT_MS
-    };
+    *configuration = bank_configuration.channels[0];
+    return true;
+}
 
+bool AnalogMonitor_InitWithBankConfiguration(
+    const AnalogInputBankConfiguration *configuration
+)
+{
+    const uint32_t now_ms = HAL_GetTick();
+
+    analog_monitor_initialized = false;
+    analog_channel_count = 0U;
+    last_conversion_request_ms = now_ms;
+    conversion_in_progress = false;
+    completed_sequence_available = false;
+    (void)memset(
+        (void *)completed_sequence,
+        0,
+        sizeof(completed_sequence)
+    );
+#if INDUSTRIAL_CUSTOM_BOARD
+    (void)memset(adc_dma_sequence, 0, sizeof(adc_dma_sequence));
+#endif
+    conversion_start_failure_count = 0U;
+    adc_error_count = 0U;
+    sample_overrun_count = 0U;
+
+    if ((configuration == NULL) ||
+        (configuration->channel_count !=
+         CONTROLLER_HARDWARE_ANALOG_INPUT_COUNT) ||
+        !AnalogInputBank_Init(configuration, now_ms))
+    {
+        return false;
+    }
+
+    analog_channel_count = configuration->channel_count;
+    analog_monitor_initialized = true;
     return true;
 }
 
@@ -168,10 +234,10 @@ bool AnalogMonitor_InitWithConfiguration(
     const AnalogInputChannelConfiguration *configuration
 )
 {
-    const uint32_t now_ms = HAL_GetTick();
     AnalogInputBankConfiguration bank_configuration = {0};
 
-    if (configuration == NULL)
+    if ((configuration == NULL) ||
+        (CONTROLLER_HARDWARE_ANALOG_INPUT_COUNT != 1U))
     {
         analog_monitor_initialized = false;
         return false;
@@ -179,40 +245,27 @@ bool AnalogMonitor_InitWithConfiguration(
 
     bank_configuration.channel_count = 1U;
     bank_configuration.channels[0] = *configuration;
-
-    analog_monitor_initialized = false;
-    last_conversion_request_ms = now_ms;
-    conversion_in_progress = false;
-    completed_sample_available = false;
-    completed_sample_raw = 0U;
-    conversion_start_failure_count = 0U;
-    adc_error_count = 0U;
-    sample_overrun_count = 0U;
-
-    if (!AnalogInputBank_Init(&bank_configuration, now_ms))
-    {
-        return false;
-    }
-
-    analog_monitor_initialized = true;
-    return true;
+    return AnalogMonitor_InitWithBankConfiguration(
+        &bank_configuration
+    );
 }
 
 bool AnalogMonitor_Init(void)
 {
-    AnalogInputChannelConfiguration configuration;
+    AnalogInputBankConfiguration configuration;
 
-    if (!AnalogMonitor_GetDefaultConfiguration(&configuration))
+    if (!AnalogMonitor_GetDefaultBankConfiguration(&configuration))
     {
         return false;
     }
 
-    return AnalogMonitor_InitWithConfiguration(&configuration);
+    return AnalogMonitor_InitWithBankConfiguration(&configuration);
 }
 
 void AnalogMonitor_Process(void)
 {
-    uint16_t completed_raw;
+    uint8_t channel;
+    uint16_t raw_values[ANALOG_INPUT_BANK_MAX_CHANNELS] = {0};
     AnalogInputChannelSnapshot channel_snapshot;
     const uint32_t now_ms = HAL_GetTick();
 
@@ -221,19 +274,24 @@ void AnalogMonitor_Process(void)
         return;
     }
 
-    if (AnalogMonitor_TryTakeCompletedSample(&completed_raw))
+    if (AnalogMonitor_TryTakeCompletedSequence(raw_values))
     {
-        (void)AnalogInputBank_SubmitSample(
-            ANALOG_MONITOR_CHANNEL,
-            completed_raw,
-            now_ms
-        );
+        for (channel = 0U;
+             channel < analog_channel_count;
+             channel++)
+        {
+            (void)AnalogInputBank_SubmitSample(
+                channel,
+                raw_values[channel],
+                now_ms
+            );
+        }
     }
 
     AnalogInputBank_Process(now_ms);
 
     if (AnalogInputBank_GetChannelSnapshot(
-            ANALOG_MONITOR_CHANNEL,
+            ANALOG_MONITOR_COMPATIBILITY_CHANNEL,
             &channel_snapshot))
     {
         AnalogMonitor_ApplyFaultPolicy(&channel_snapshot);
@@ -249,7 +307,7 @@ void AnalogMonitor_Process(void)
     last_conversion_request_ms = now_ms;
     conversion_in_progress = true;
 
-    if (HAL_ADC_Start_IT(&hadc1) != HAL_OK)
+    if (AnalogMonitor_StartAcquisition() != HAL_OK)
     {
         conversion_in_progress = false;
         AnalogMonitor_IncrementCounter(
@@ -258,30 +316,61 @@ void AnalogMonitor_Process(void)
     }
 }
 
-void AnalogMonitor_HandleConversionComplete(uint16_t raw_value)
+void AnalogMonitor_HandleSequenceComplete(
+    const uint16_t *raw_values,
+    uint8_t sample_count
+)
 {
-    if (completed_sample_available)
+    uint8_t channel;
+
+    if ((raw_values == NULL) ||
+        !analog_monitor_initialized ||
+        (sample_count != analog_channel_count))
+    {
+        conversion_in_progress = false;
+        AnalogMonitor_IncrementCounter(&adc_error_count);
+        return;
+    }
+
+    if (completed_sequence_available)
     {
         AnalogMonitor_IncrementCounter(&sample_overrun_count);
     }
 
-    completed_sample_raw = raw_value;
-    completed_sample_available = true;
+    for (channel = 0U; channel < sample_count; channel++)
+    {
+        completed_sequence[channel] = raw_values[channel];
+    }
+
+    completed_sequence_available = true;
     conversion_in_progress = false;
+}
+
+void AnalogMonitor_HandleConversionComplete(uint16_t raw_value)
+{
+    AnalogMonitor_HandleSequenceComplete(&raw_value, 1U);
 }
 
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)
 {
-    uint16_t raw_value;
-
     if ((hadc == NULL) ||
         (hadc->Instance != ADC1))
     {
         return;
     }
 
-    raw_value = (uint16_t)HAL_ADC_GetValue(hadc);
-    AnalogMonitor_HandleConversionComplete(raw_value);
+#if INDUSTRIAL_CUSTOM_BOARD
+    AnalogMonitor_HandleSequenceComplete(
+        adc_dma_sequence,
+        CONTROLLER_HARDWARE_ANALOG_INPUT_COUNT
+    );
+#else
+    {
+        const uint16_t raw_value =
+            (uint16_t)HAL_ADC_GetValue(hadc);
+        AnalogMonitor_HandleConversionComplete(raw_value);
+    }
+#endif
 }
 
 void HAL_ADC_ErrorCallback(ADC_HandleTypeDef *hadc)
@@ -303,7 +392,7 @@ bool AnalogMonitor_GetSnapshot(AnalogMonitorSnapshot *snapshot)
     if ((snapshot == NULL) ||
         !analog_monitor_initialized ||
         !AnalogInputBank_GetChannelSnapshot(
-            ANALOG_MONITOR_CHANNEL,
+            ANALOG_MONITOR_COMPATIBILITY_CHANNEL,
             &channel_snapshot))
     {
         return false;
@@ -354,7 +443,9 @@ bool AnalogMonitor_IsInputNormal(void)
 {
     return
         analog_monitor_initialized &&
-        AnalogInputBank_IsChannelNormal(ANALOG_MONITOR_CHANNEL);
+        AnalogInputBank_IsChannelNormal(
+            ANALOG_MONITOR_COMPATIBILITY_CHANNEL
+        );
 }
 
 const char *AnalogMonitor_RangeStatusToString(

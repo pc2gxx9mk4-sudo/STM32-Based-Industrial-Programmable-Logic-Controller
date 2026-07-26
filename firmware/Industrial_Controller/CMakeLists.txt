@@ -29,6 +29,12 @@ option(
     OFF
 )
 
+option(
+    INDUSTRIAL_CUSTOM_BOARD
+    "Build against the user-generated STM32F446VET6 custom-PCB profile"
+    OFF
+)
+
 set(
     FIRMWARE_TRUST_CONFIG_DIR ""
     CACHE PATH
@@ -52,6 +58,7 @@ add_subdirectory(cmake/stm32cubemx)
 # Add user-defined source files.
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/system_monitor.c
+    app/src/controller_hardware_profile.c
     app/src/command_handler.c
     app/src/system_state_machine.c
     app/src/status_indicator.c
@@ -142,6 +149,7 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add project-wide compile definitions.
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     INDUSTRIAL_RELOCATED_APPLICATION=$<BOOL:${INDUSTRIAL_RELOCATED_APPLICATION}>
+    INDUSTRIAL_CUSTOM_BOARD=$<BOOL:${INDUSTRIAL_CUSTOM_BOARD}>
 )
 
 if(INDUSTRIAL_RELOCATED_APPLICATION)

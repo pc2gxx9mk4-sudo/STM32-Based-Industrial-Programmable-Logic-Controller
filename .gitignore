@@ -33,6 +33,9 @@ __pycache__/
 /node_modules/
 /tmp/
 
+# CubeMX custom profile reuses the reviewed repository HAL/CMSIS drivers.
+/firmware/Industrial_Controller/board/stm32f446ve_custom/Drivers/
+
 # clangd index cache
 .cache/
 **/.cache/

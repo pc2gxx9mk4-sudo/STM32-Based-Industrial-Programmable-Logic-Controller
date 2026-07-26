@@ -22,7 +22,39 @@ BOOTLOADER_MAX_LENGTH = 0x00010000
 SRAM_ORIGIN = 0x20000000
 SRAM_END = 0x20020000
 
-RUNTIME_PROFILE = "stm32f446re-lqfp64-v1"
+RUNTIME_PROFILE_DEVELOPMENT = "stm32f446re-lqfp64-v1"
+RUNTIME_PROFILE_CUSTOM = "stm32f446ve-lqfp100-v1"
+RUNTIME_PROFILE_RULES: dict[str, tuple[dict[str, object], ...]] = {
+    RUNTIME_PROFILE_DEVELOPMENT: (
+        {
+            "unit": "millivolts",
+            "gain_numerator": (2640, 3960),
+            "offset": (-330, 330),
+            "normal_min": (0, 1000),
+            "normal_max": (2500, 3300),
+        },
+    ),
+    RUNTIME_PROFILE_CUSTOM: (
+        {
+            "unit": "millivolts",
+            "gain_numerator": (10560, 15840),
+            "offset": (-1320, 1320),
+            "normal_min": (0, 1000),
+            "normal_max": (9000, 12000),
+        },
+        {
+            "unit": "microamps",
+            "gain_numerator": (22000, 33000),
+            "offset": (-2750, 2750),
+            "normal_min": (0, 6000),
+            "normal_max": (18000, 25000),
+        },
+    ),
+}
+RUNTIME_PROFILE_MCUS = {
+    RUNTIME_PROFILE_DEVELOPMENT: "STM32F446RET6",
+    RUNTIME_PROFILE_CUSTOM: "STM32F446VET6",
+}
 RUNTIME_KEYS = {
     "profile",
     "can_node_id",
@@ -82,7 +114,7 @@ def _bounded(value: int, minimum: int, maximum: int, label: str) -> int:
 
 
 def parse_runtime_json(raw: bytes) -> dict[str, object]:
-    """Parse and normalize the exact current runtime hardware profile."""
+    """Parse and normalize one exact reviewed runtime hardware profile."""
 
     if len(raw) > 16_384:
         raise FactoryFormatError("runtime JSON exceeds 16384 bytes")
@@ -92,60 +124,88 @@ def parse_runtime_json(raw: bytes) -> dict[str, object]:
         raise FactoryFormatError(f"runtime JSON is invalid: {error}") from error
     if type(value) is not dict or set(value) != RUNTIME_KEYS:
         raise FactoryFormatError("runtime JSON top-level keys are not exact")
-    if value["profile"] != RUNTIME_PROFILE:
-        raise FactoryFormatError(f"runtime profile must be {RUNTIME_PROFILE}")
+    profile = value["profile"]
+    if type(profile) is not str or profile not in RUNTIME_PROFILE_RULES:
+        raise FactoryFormatError("runtime profile is not supported")
+    rules = RUNTIME_PROFILE_RULES[profile]
 
     channels = value["analog_channels"]
-    if type(channels) is not list or len(channels) != 1:
-        raise FactoryFormatError("runtime profile requires exactly one analog channel")
-    channel = channels[0]
-    if type(channel) is not dict or set(channel) != CHANNEL_KEYS:
-        raise FactoryFormatError("analog channel keys are not exact")
-    if channel["unit"] != "millivolts":
-        raise FactoryFormatError("analog unit must be millivolts")
-
-    normalized_channel: dict[str, object] = {
-        "unit": "millivolts",
-        "adc_max_raw": _bounded(
-            _integer(channel, "adc_max_raw"), 4095, 4095, "adc_max_raw"
-        ),
-        "gain_numerator": _bounded(
-            _integer(channel, "gain_numerator"),
-            2640,
-            3960,
-            "gain_numerator",
-        ),
-        "gain_denominator": _bounded(
-            _integer(channel, "gain_denominator"),
-            4095,
-            4095,
-            "gain_denominator",
-        ),
-        "offset": _bounded(_integer(channel, "offset"), -330, 330, "offset"),
-        "normal_min": _bounded(
-            _integer(channel, "normal_min"), 0, 1000, "normal_min"
-        ),
-        "normal_max": _bounded(
-            _integer(channel, "normal_max"), 2500, 3300, "normal_max"
-        ),
-        "confirmation_ms": _bounded(
-            _integer(channel, "confirmation_ms"),
-            50,
-            1000,
-            "confirmation_ms",
-        ),
-        "stale_timeout_ms": _bounded(
-            _integer(channel, "stale_timeout_ms"),
-            50,
-            1000,
-            "stale_timeout_ms",
-        ),
-    }
-    if normalized_channel["normal_min"] >= normalized_channel["normal_max"]:
-        raise FactoryFormatError("normal_min must be less than normal_max")
+    if type(channels) is not list or len(channels) != len(rules):
+        raise FactoryFormatError(
+            f"runtime profile requires exactly {len(rules)} analog channels"
+        )
+    normalized_channels: list[dict[str, object]] = []
+    for index, (channel, rule) in enumerate(zip(channels, rules, strict=True)):
+        label = f"analog_channels[{index}]"
+        if type(channel) is not dict or set(channel) != CHANNEL_KEYS:
+            raise FactoryFormatError(f"{label} keys are not exact")
+        if channel["unit"] != rule["unit"]:
+            raise FactoryFormatError(
+                f"{label} unit must be {rule['unit']}"
+            )
+        gain_minimum, gain_maximum = rule["gain_numerator"]
+        offset_minimum, offset_maximum = rule["offset"]
+        normal_minimum_min, normal_minimum_max = rule["normal_min"]
+        normal_maximum_min, normal_maximum_max = rule["normal_max"]
+        normalized_channel: dict[str, object] = {
+            "unit": rule["unit"],
+            "adc_max_raw": _bounded(
+                _integer(channel, "adc_max_raw"),
+                4095,
+                4095,
+                f"{label}.adc_max_raw",
+            ),
+            "gain_numerator": _bounded(
+                _integer(channel, "gain_numerator"),
+                gain_minimum,
+                gain_maximum,
+                f"{label}.gain_numerator",
+            ),
+            "gain_denominator": _bounded(
+                _integer(channel, "gain_denominator"),
+                4095,
+                4095,
+                f"{label}.gain_denominator",
+            ),
+            "offset": _bounded(
+                _integer(channel, "offset"),
+                offset_minimum,
+                offset_maximum,
+                f"{label}.offset",
+            ),
+            "normal_min": _bounded(
+                _integer(channel, "normal_min"),
+                normal_minimum_min,
+                normal_minimum_max,
+                f"{label}.normal_min",
+            ),
+            "normal_max": _bounded(
+                _integer(channel, "normal_max"),
+                normal_maximum_min,
+                normal_maximum_max,
+                f"{label}.normal_max",
+            ),
+            "confirmation_ms": _bounded(
+                _integer(channel, "confirmation_ms"),
+                50,
+                1000,
+                f"{label}.confirmation_ms",
+            ),
+            "stale_timeout_ms": _bounded(
+                _integer(channel, "stale_timeout_ms"),
+                50,
+                1000,
+                f"{label}.stale_timeout_ms",
+            ),
+        }
+        if normalized_channel["normal_min"] >= normalized_channel["normal_max"]:
+            raise FactoryFormatError(
+                f"{label}.normal_min must be less than normal_max"
+            )
+        normalized_channels.append(normalized_channel)
 
     return {
-        "profile": RUNTIME_PROFILE,
+        "profile": profile,
         "can_node_id": _bounded(
             _integer(value, "can_node_id"), 1, 31, "can_node_id"
         ),
@@ -173,7 +233,7 @@ def parse_runtime_json(raw: bytes) -> dict[str, object]:
             10000,
             "diagnostic_telemetry_period_ms",
         ),
-        "analog_channels": [normalized_channel],
+        "analog_channels": normalized_channels,
     }
 
 
@@ -181,16 +241,13 @@ def encode_runtime_payload(configuration: dict[str, object]) -> bytes:
     """Encode runtime-configuration payload schema 1."""
 
     channels = configuration["analog_channels"]
-    if type(channels) is not list or len(channels) != 1:
+    if type(channels) is not list or not 1 <= len(channels) <= 2:
         raise FactoryFormatError("normalized analog channels are invalid")
-    channel = channels[0]
-    if type(channel) is not dict:
-        raise FactoryFormatError("normalized analog channel is invalid")
     payload = bytearray(CONFIG_PAYLOAD_LENGTH)
     struct.pack_into("<4sHH", payload, 0, b"RCFG", 1, CONFIG_PAYLOAD_LENGTH)
     payload[8] = int(configuration["can_node_id"])
     payload[9] = int(configuration["modbus_unit_address"])
-    payload[10] = 1
+    payload[10] = len(channels)
     struct.pack_into(
         "<HHH",
         payload,
@@ -199,20 +256,24 @@ def encode_runtime_payload(configuration: dict[str, object]) -> bytes:
         int(configuration["analog_telemetry_period_ms"]),
         int(configuration["diagnostic_telemetry_period_ms"]),
     )
-    payload[20] = 0
-    struct.pack_into(
-        "<HIIiiiII",
-        payload,
-        22,
-        int(channel["adc_max_raw"]),
-        int(channel["gain_numerator"]),
-        int(channel["gain_denominator"]),
-        int(channel["offset"]),
-        int(channel["normal_min"]),
-        int(channel["normal_max"]),
-        int(channel["confirmation_ms"]),
-        int(channel["stale_timeout_ms"]),
-    )
+    for index, channel in enumerate(channels):
+        if type(channel) is not dict:
+            raise FactoryFormatError("normalized analog channel is invalid")
+        offset = 20 + (32 * index)
+        payload[offset] = 0 if channel["unit"] == "millivolts" else 1
+        struct.pack_into(
+            "<HIIiiiII",
+            payload,
+            offset + 2,
+            int(channel["adc_max_raw"]),
+            int(channel["gain_numerator"]),
+            int(channel["gain_denominator"]),
+            int(channel["offset"]),
+            int(channel["normal_min"]),
+            int(channel["normal_max"]),
+            int(channel["confirmation_ms"]),
+            int(channel["stale_timeout_ms"]),
+        )
     return bytes(payload)
 
 

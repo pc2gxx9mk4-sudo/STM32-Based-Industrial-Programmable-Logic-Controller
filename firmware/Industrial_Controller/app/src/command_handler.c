@@ -53,19 +53,9 @@
  */
 #define PWM_COMMAND_MAX_DIGITS  3U
 
-/**
- * @brief GPIO pin index used by the current-board output diagnostic.
- */
-#define OUTPUT_ENABLE_PIN_INDEX  5U
-
 _Static_assert(
-    PWM_CONTROL_CHANNEL_COUNT == 4U,
-    "UART PWM status format requires four configured channels"
-);
-
-_Static_assert(
-    OUTPUT_ENABLE_Pin == GPIO_PIN_5,
-    "UART output diagnostic requires OUTPUT_ENABLE on pin 5"
+    PWM_CONTROL_CHANNEL_COUNT <= 8U,
+    "UART PWM status format supports at most eight configured channels"
 );
 
 /**
@@ -1357,6 +1347,7 @@ static void CommandHandler_PrintPersistentOperatingCounters(void)
 static void CommandHandler_PrintAnalogMeasurement(void)
 {
     AnalogMonitorSnapshot snapshot;
+    AnalogInputBankSnapshot bank_snapshot;
     char output_line[240];
 
     if (!AnalogMonitor_GetSnapshot(&snapshot))
@@ -1424,6 +1415,50 @@ static void CommandHandler_PrintAnalogMeasurement(void)
     }
 
     (void)UartConsole_Write(output_line);
+
+    if (!AnalogMonitor_GetBankSnapshot(&bank_snapshot))
+    {
+        (void)UartConsole_Write(
+            "ANALOG_BANK: SNAPSHOT UNAVAILABLE\r\n"
+        );
+        return;
+    }
+
+    for (uint8_t channel = 0U;
+         channel < bank_snapshot.channel_count;
+         channel++)
+    {
+        const AnalogInputChannelSnapshot *channel_snapshot =
+            &bank_snapshot.channels[channel];
+        const int channel_length = snprintf(
+            output_line,
+            sizeof(output_line),
+            "AI%u: raw=%u filtered=%u value=%ld unit=%s state=%s "
+            "valid=%u accepted=%lu rejected=%lu stale=%lu recoveries=%lu\r\n",
+            (unsigned int)channel,
+            (unsigned int)channel_snapshot->latest_raw,
+            (unsigned int)channel_snapshot->filtered_raw,
+            (long)channel_snapshot->engineering_value,
+            AnalogInputBank_UnitToString(channel_snapshot->unit),
+            AnalogInputBank_StateToString(channel_snapshot->state),
+            channel_snapshot->measurement_valid ? 1U : 0U,
+            (unsigned long)channel_snapshot->accepted_sample_count,
+            (unsigned long)channel_snapshot->rejected_sample_count,
+            (unsigned long)channel_snapshot->stale_count,
+            (unsigned long)channel_snapshot->recovery_count
+        );
+
+        if ((channel_length <= 0) ||
+            ((size_t)channel_length >= sizeof(output_line)))
+        {
+            (void)UartConsole_Write(
+                "ANALOG_BANK: FORMAT ERROR\r\n"
+            );
+            return;
+        }
+
+        (void)UartConsole_Write(output_line);
+    }
 }
 
 /**
@@ -2086,11 +2121,12 @@ static void CommandHandler_ReportCanProtocolDiagnosticResult(void)
 }
 
 /**
- * @brief Prints all PWM software state and TIM8 hardware diagnostics.
+ * @brief Prints all PWM software state and timer hardware diagnostics.
  */
 static void CommandHandler_PrintPwmStatus(void)
 {
     PwmControlDiagnosticSnapshot snapshot;
+    DigitalOutputBankSnapshot output_snapshot;
     char output_line[256];
 
     const bool counter_enabled =
@@ -2122,22 +2158,12 @@ static void CommandHandler_PrintPwmStatus(void)
     int output_length = snprintf(
         output_line,
         sizeof(output_line),
-        "PWM: ready=%s selected=%u channels=%u "
-        "requested=[%u,%u,%u,%u]%% "
-        "applied=[%u,%u,%u,%u]%%\r\n",
+        "PWM: ready=%s selected=%u channels=%u\r\n",
         snapshot.ready ?
             "YES" :
             "NO",
         (unsigned int)selected_pwm_channel,
-        (unsigned int)snapshot.channel_count,
-        (unsigned int)snapshot.requested_percent[0],
-        (unsigned int)snapshot.requested_percent[1],
-        (unsigned int)snapshot.requested_percent[2],
-        (unsigned int)snapshot.requested_percent[3],
-        (unsigned int)snapshot.applied_percent[0],
-        (unsigned int)snapshot.applied_percent[1],
-        (unsigned int)snapshot.applied_percent[2],
-        (unsigned int)snapshot.applied_percent[3]
+        (unsigned int)snapshot.channel_count
     );
 
     if ((output_length <= 0) ||
@@ -2152,6 +2178,31 @@ static void CommandHandler_PrintPwmStatus(void)
     }
 
     (void)UartConsole_Write(output_line);
+
+    for (uint8_t channel = 0U;
+         channel < snapshot.channel_count;
+         channel++)
+    {
+        output_length = snprintf(
+            output_line,
+            sizeof(output_line),
+            "PWM%u: requested=%u%% applied=%u%%\r\n",
+            (unsigned int)channel,
+            (unsigned int)snapshot.requested_percent[channel],
+            (unsigned int)snapshot.applied_percent[channel]
+        );
+
+        if ((output_length <= 0) ||
+            ((size_t)output_length >= sizeof(output_line)))
+        {
+            (void)UartConsole_Write(
+                "ERROR: PWM channel formatting failed\r\n"
+            );
+            return;
+        }
+
+        (void)UartConsole_Write(output_line);
+    }
 
     output_length = snprintf(
         output_line,
@@ -2186,6 +2237,38 @@ static void CommandHandler_PrintPwmStatus(void)
 
     (void)UartConsole_Write(output_line);
 
+#if INDUSTRIAL_CUSTOM_BOARD
+    output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "TIM1: CNT=%lu ARR=%lu CCR=[%lu,%lu,%lu,%lu] "
+        "CEN=%u CCE=[%u,%u,%u,%u] MOE=%u\r\n",
+        (unsigned long)TIM1->CNT,
+        (unsigned long)TIM1->ARR,
+        (unsigned long)TIM1->CCR1,
+        (unsigned long)TIM1->CCR2,
+        (unsigned long)TIM1->CCR3,
+        (unsigned long)TIM1->CCR4,
+        ((TIM1->CR1 & TIM_CR1_CEN) != 0U) ? 1U : 0U,
+        ((TIM1->CCER & TIM_CCER_CC1E) != 0U) ? 1U : 0U,
+        ((TIM1->CCER & TIM_CCER_CC2E) != 0U) ? 1U : 0U,
+        ((TIM1->CCER & TIM_CCER_CC3E) != 0U) ? 1U : 0U,
+        ((TIM1->CCER & TIM_CCER_CC4E) != 0U) ? 1U : 0U,
+        ((TIM1->BDTR & TIM_BDTR_MOE) != 0U) ? 1U : 0U
+    );
+
+    if ((output_length <= 0) ||
+        ((size_t)output_length >= sizeof(output_line)))
+    {
+        (void)UartConsole_Write(
+            "ERROR: TIM1 formatting failed\r\n"
+        );
+        return;
+    }
+
+    (void)UartConsole_Write(output_line);
+#endif
+
     output_length = snprintf(
         output_line,
         sizeof(output_line),
@@ -2208,18 +2291,24 @@ static void CommandHandler_PrintPwmStatus(void)
 
     (void)UartConsole_Write(output_line);
 
+    if (!OutputControl_GetSnapshot(&output_snapshot))
+    {
+        (void)UartConsole_Write(
+            "DIGITAL_OUTPUTS: SNAPSHOT UNAVAILABLE\r\n"
+        );
+        return;
+    }
+
     output_length = snprintf(
         output_line,
         sizeof(output_line),
-        "OUTPUT_ENABLE: mode=%lu odr=%u software=%u\r\n",
-        (unsigned long)(
-            (OUTPUT_ENABLE_GPIO_Port->MODER >>
-             (OUTPUT_ENABLE_PIN_INDEX * 2U)) &
-            0x3U
-        ),
-        ((OUTPUT_ENABLE_GPIO_Port->ODR &
-          OUTPUT_ENABLE_Pin) != 0U) ? 1U : 0U,
-        OutputControl_IsEnabled() ? 1U : 0U
+        "DIGITAL_OUTPUTS: channels=%u ready=%u driver=%u "
+        "fault_valid=%u fault=%u\r\n",
+        (unsigned int)output_snapshot.channel_count,
+        output_snapshot.ready ? 1U : 0U,
+        output_snapshot.driver_enabled ? 1U : 0U,
+        output_snapshot.fault_sample_valid ? 1U : 0U,
+        output_snapshot.driver_fault_active ? 1U : 0U
     );
 
     if ((output_length <= 0) ||
@@ -2227,13 +2316,38 @@ static void CommandHandler_PrintPwmStatus(void)
          sizeof(output_line)))
     {
         (void)UartConsole_Write(
-            "ERROR: output-enable formatting failed\r\n"
+            "ERROR: digital-output formatting failed\r\n"
         );
 
         return;
     }
 
     (void)UartConsole_Write(output_line);
+
+    for (uint8_t channel = 0U;
+         channel < output_snapshot.channel_count;
+         channel++)
+    {
+        output_length = snprintf(
+            output_line,
+            sizeof(output_line),
+            "DO%u: requested=%u applied=%u\r\n",
+            (unsigned int)channel,
+            output_snapshot.requested[channel] ? 1U : 0U,
+            output_snapshot.applied[channel] ? 1U : 0U
+        );
+
+        if ((output_length <= 0) ||
+            ((size_t)output_length >= sizeof(output_line)))
+        {
+            (void)UartConsole_Write(
+                "ERROR: digital-output channel formatting failed\r\n"
+            );
+            return;
+        }
+
+        (void)UartConsole_Write(output_line);
+    }
 }
 
 /**

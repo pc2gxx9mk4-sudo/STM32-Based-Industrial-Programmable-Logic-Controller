@@ -1,6 +1,6 @@
 /**
  * @file pwm_control.c
- * @brief Implements fail-safe indexed TIM8 PWM control with duty ramping.
+ * @brief Implements fail-safe indexed profile PWM control with duty ramping.
  */
 
 #include "pwm_control.h"
@@ -49,7 +49,7 @@ typedef struct
 } PwmControlChannelState;
 
 /**
- * @brief Current-board TIM8 channel allocation.
+ * @brief Selected-board timer channel allocation.
  */
 static const PwmControlChannelDescriptor channel_descriptors[
     PWM_CONTROL_CHANNEL_COUNT
@@ -59,6 +59,12 @@ static const PwmControlChannelDescriptor channel_descriptors[
     {&htim8, TIM_CHANNEL_2},
     {&htim8, TIM_CHANNEL_3},
     {&htim8, TIM_CHANNEL_4}
+#if INDUSTRIAL_CUSTOM_BOARD
+    ,{&htim1, TIM_CHANNEL_1}
+    ,{&htim1, TIM_CHANNEL_2}
+    ,{&htim1, TIM_CHANNEL_3}
+    ,{&htim1, TIM_CHANNEL_4}
+#endif
 };
 
 /**
