@@ -5,18 +5,36 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-26 |
-| Active branch | `feature/custom-board-profile` |
-| Parent integration branch | `integration/io-platform` |
+| Active branch | `feature/application-runtime` |
+| Parent feature branch | `feature/custom-board-profile` |
 | Latest integrated feature | Factory provisioning at merge `e630a1f` |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration tip | `e630a1f merge: integrate factory provisioning` |
-| Current milestone | Custom-board direct HAL software complete; final-board HIL remains |
+| Current milestone | CubeMX-shaped main ownership refactor complete; final-board HIL remains |
 | Development target | NUCLEO-F446RE / STM32F446RET6 |
 | Frozen custom target | STM32F446VET6 LQFP100 PCB and purchased BOM |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
 | Procurement status | User reports PCB and complete material order placed; footprint/net choices are frozen |
+
+## Application Runtime Ownership
+
+The generated-style application entry file was reduced from 1,383 to 221
+lines. `Core/Src/main.c` now exposes reset capture, HAL/clock startup, the exact
+GPIO/DMA/UART/CAN/ADC/TIM/SPI initialization order, one application init call,
+and one bounded loop call. Application policy, dependency readiness, startup
+diagnostics, safety callbacks, storage/communication composition, and the
+cooperative scheduler are owned by `app/application_runtime`.
+
+A new structural CTest locks the line limit, USER CODE region pairing, MCU and
+application call order, pre-init/idempotent guards, build membership, and
+single CAN receive owner. The complete regression passed 48/48 CTest and 19/19
+factory tests. Both board profiles passed direct and relocated application
+builds; both bootloaders rebuilt unchanged; all six ELF partition gates passed.
+No peripheral configuration, protocol layout, pin assignment, or bootloader
+source changed. Evidence is in
+`docs/test-results/application-runtime-2026-07-26.md`.
 
 ## Final Custom-Board Integration Gate
 

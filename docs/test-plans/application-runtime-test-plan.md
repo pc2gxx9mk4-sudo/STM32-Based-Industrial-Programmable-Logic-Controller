@@ -27,5 +27,19 @@
 
 ## Completion Record
 
-Execution status is updated only after actual commands run. Evidence will be
+Execution date: 2026-07-26
+
+| Test ID | Status | Evidence boundary |
+|---|---|---|
+| ART-T001 | PASS | Structural test measured 221 lines and found only the application-runtime include and API calls. |
+| ART-T002 | PASS | Structural ordering check confirmed reset-before-HAL and application init after every visible MX init. |
+| ART-T003 | PASS | Structural ordering check confirmed the frozen input/communication/output/persistence/watchdog process order. |
+| ART-T004 | PASS | Production search and structural test found the only service call in `can_dispatcher.c`. |
+| ART-T005 | PASS — STATIC | Pre-init no-op, reset-capture prerequisite, and duplicate-init return guards are present; no separate fake integration runtime was required. |
+| ART-T006 | PASS | Clean host regression passed 48/48 CTest; focused factory regression passed 19/19. |
+| ART-T007 | PASS | Six ARM builds and six exact ELF layout/vector gates passed. |
+| ART-T008 | PASS | Branch scope contains only runtime docs, main/runtime composition, CMake membership, and the structural test; no peripheral/protocol source changed. |
+| ART-T009 | NOT RUN — HARDWARE UNAVAILABLE | No matching serial device was detected, so no flash or UART/HIL claim was made. |
+
+Actual commands, section usage, artifact hashes, and the hardware boundary are
 stored in `docs/test-results/application-runtime-2026-07-26.md`.
