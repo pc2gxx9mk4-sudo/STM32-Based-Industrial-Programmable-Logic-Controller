@@ -2,7 +2,7 @@
 
 ## Design Status
 
-Status: FROZEN BEFORE IMPLEMENTATION
+Status: IMPLEMENTED; FUTURE PROTECTED OUTPUT HIL OPEN
 
 ## Architecture Position
 

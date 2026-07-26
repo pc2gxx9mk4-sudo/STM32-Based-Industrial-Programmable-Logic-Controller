@@ -4,19 +4,34 @@
 
 | Item | Value |
 |---|---|
-| Date | 2026-07-18 |
+| Date | 2026-07-26 |
 | Active branch | `feature/factory-provisioning` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/factory-provisioning` (software verified; Git layering pending repository-write approval) |
+| Completed feature branch | `feature/factory-provisioning` (software verified and committed; integration pending) |
 | Phase 2 feature branch | `feature/can-control-lease` |
 | Integration tip | `5db7843 docs: record runtime configuration integration` |
-| Current milestone | Firmware software architecture complete through offline factory packaging; final integration evidence and hardware design documentation in progress |
-| Target board | NUCLEO-F446RE |
-| Target MCU | STM32F446RET6 |
+| Current milestone | Runtime architecture and factory packaging complete; final STM32F446VET6 CubeMX/application adapter remains |
+| Development target | NUCLEO-F446RE / STM32F446RET6 |
+| Frozen custom target | STM32F446VET6 LQFP100 PCB and purchased BOM |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
 | Protocol version | 1.0 (`0x10`) |
 | Product status | Learning-oriented prototype; not production-certified |
-| Cost target | CAD 150–200 for controller electronics; current DigiKey BOM and schematic review still required |
+| Procurement status | User reports PCB and complete material order placed; footprint/net choices are frozen |
+
+## Final Custom-Board Integration Gate
+
+The ordered PCB uses `STM32F446VET6` in LQFP100. The repository still contains
+the CubeMX-generated NUCLEO-F446RE/LQFP64 profile and therefore does not yet
+configure PA1, PC0–PC5, PB4/PB6/PB7, or TIM1 PA8–PA11 for the final board.
+The package-independent banks already support two analog inputs, four digital
+inputs, two digital outputs, and the required state/fault safety rules, but the
+target adapters and PWM bank must be integrated after the user generates the
+frozen VET6 CubeMX profile. No hand-written GPIO initialization will be used.
+
+Until that generated diff is supplied and reviewed, the current ELF is a
+verified development-profile build, not a directly validated custom-PCB
+release image. Factory media generation must also be updated from the current
+one-channel NUCLEO runtime profile to the final two-channel VET6 profile.
 
 ## Factory Provisioning and Release Packaging
 
@@ -396,10 +411,9 @@ and all 23 host executables. `main` remains unchanged.
 ## Completed F-RAM Persistence Software Module
 
 The feature establishes the external nonvolatile-memory foundation
-without mixing in SPI NOR or bootloader work. The selected baseline is the
-active/preferred Infineon `CY15B256Q-SXE`, a 32 KiB, -40 to +125 degrees
-Celsius SPI F-RAM. Mouser Canada showed 1,595 units at approximately CAD 17.48
-on 2026-07-17; availability and price require recheck before procurement.
+without mixing in SPI NOR or bootloader work. The original software baseline
+at completion was the Infineon `CY15B256Q-SXE`, a 32 KiB SPI F-RAM. The later
+procurement-compatible update is recorded below.
 
 The implemented software scope is one shared SPI2 owner, exact F-RAM identity and
 status gating, explicit little-endian media serialization, two 256-byte
@@ -426,6 +440,14 @@ PA0 entered a real `ANALOG_UNDERVOLTAGE` fault. The firmware did not clear the
 fault or bypass its STANDBY precondition; digital and PWM outputs remained
 zero and Modbus remained read-only/RX-safe. Full protocol target regression
 therefore remains blocked until the analog input has a valid test stimulus.
+
+Procurement was rechecked on 2026-07-18. Because the original
+`CY15B256Q-SXE` was not a stocked DigiKey Canada line, the in-stock
+`FM25V02A-G` became the procurement baseline. It preserves the 32 KiB SOIC-8
+electrical interface and media map but has a different exact RDID. The driver
+now supports both reviewed identities and reports the detected model; all
+other identities remain fail-closed. Physical validation of either device is
+still HIL REQUIRED.
 
 No physical F-RAM exists on the current NUCLEO board, so exact-device electrical
 read/write, power-loss, retention, and signal-integrity evidence remain HIL

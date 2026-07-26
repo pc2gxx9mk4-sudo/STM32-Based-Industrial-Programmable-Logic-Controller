@@ -2,7 +2,7 @@
 
 ## Document Status
 
-Status: FROZEN BEFORE IMPLEMENTATION
+Status: IMPLEMENTED; SOFTWARE AND CURRENT PA0 PROFILE VERIFIED
 
 Target software: STM32F446RET6 cooperative main loop
 

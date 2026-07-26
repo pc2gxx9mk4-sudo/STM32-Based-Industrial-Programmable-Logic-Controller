@@ -2,7 +2,7 @@
 
 ## Design Status
 
-Status: IMPLEMENTED; VERIFICATION IN PROGRESS
+Status: IMPLEMENTED; FOUR-CHANNEL WAVEFORM HIL PASSED; FINAL HARDWARE HIL OPEN
 
 This design defines the application boundary and pin allocation. The user has
 generated the current TIM8_CH1–CH4/PC6–PC9 configuration through STM32CubeMX;
