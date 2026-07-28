@@ -6,6 +6,7 @@
 |---|---|
 | Snapshot date | 2026-07-28 |
 | Release intent | Freeze and publish the bare-metal implementation before FreeRTOS development |
+| Release tag | `baremetal-v1.0.0` |
 | Freeze branch | `feature/baremetal-freeze` |
 | Integration branch | `integration/io-platform` at freeze merge `bc7e2a3` |
 | Stable branch | `main` after the approved no-fast-forward milestone merge |

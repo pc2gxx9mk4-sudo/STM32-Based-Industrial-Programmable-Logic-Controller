@@ -13,11 +13,12 @@ testable factory-provisioning workflow.
 
 ## Project status
 
-**Bare-metal software freeze candidate — 2026-07-28**
+**Bare-metal software freeze — 2026-07-28 (`baremetal-v1.0.0`)**
 
 The current application uses a bounded cooperative main loop; it does not use
 an RTOS. The software architecture, custom-board HAL profile, host tests,
-bootloader, and build-time memory gates are implemented. The NUCLEO-F446RE was
+bootloader, and build-time memory gates are frozen and verified. The
+NUCLEO-F446RE was
 used throughout development for safe UART, ADC, PWM, watchdog, and internal
 CAN-loopback evidence. The final STM32F446VET6 PCB profile compiles and passes
 static and host validation, but the assembled custom PCB has not yet completed
