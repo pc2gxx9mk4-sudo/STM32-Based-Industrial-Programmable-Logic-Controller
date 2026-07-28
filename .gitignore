@@ -33,6 +33,11 @@ __pycache__/
 /node_modules/
 /tmp/
 
+# Local AI-agent context
+/AGENTS.md
+/.agents/
+/.codex/
+
 # CubeMX custom profile reuses the reviewed repository HAL/CMSIS drivers.
 
 # clangd index cache
