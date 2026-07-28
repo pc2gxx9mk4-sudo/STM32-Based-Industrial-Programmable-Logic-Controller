@@ -57,6 +57,7 @@ add_subdirectory(cmake/stm32cubemx)
 
 # Add user-defined source files.
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
+    app/src/application_runtime.c
     app/src/system_monitor.c
     app/src/controller_hardware_profile.c
     app/src/command_handler.c
