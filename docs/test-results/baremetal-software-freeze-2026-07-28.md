@@ -123,6 +123,22 @@ cannot energize hardware. The verified software paths retain zero-output boot,
 immediate safe-off, maintenance inhibit, CAN lease ownership, bounded queues,
 fail-closed storage/authentication behavior, and watchdog-last loop ordering.
 
+## Integration Regression
+
+The feature histories were merged with `--no-ff` in dependency order:
+
+| Merge | Commit |
+|---|---|
+| `feature/custom-board-profile` into `integration/io-platform` | `83192fe` |
+| `feature/application-runtime` into `integration/io-platform` | `2fdfc84` |
+| `feature/baremetal-freeze` into `integration/io-platform` | `bc7e2a3` |
+
+`git diff feature/baremetal-freeze..integration/io-platform` produced no
+output after these merges. The integration commit was nevertheless tested
+again: 48/48 CTest passed in 11.13 s, 19/19 factory tests passed in 1.528 s,
+all six images clean-built with the same Flash/RAM sizes, and all six exact ELF
+layout gates passed. No physical target was present or accessed.
+
 ## Remaining Validation
 
 Custom-board first power, external CAN/RS-485, protected field I/O, fitted

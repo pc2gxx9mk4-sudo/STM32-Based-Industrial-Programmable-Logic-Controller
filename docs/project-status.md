@@ -7,7 +7,7 @@
 | Snapshot date | 2026-07-28 |
 | Release intent | Freeze and publish the bare-metal implementation before FreeRTOS development |
 | Freeze branch | `feature/baremetal-freeze` |
-| Integration branch | `integration/io-platform` |
+| Integration branch | `integration/io-platform` at freeze merge `bc7e2a3` |
 | Stable branch | `main` after the approved no-fast-forward milestone merge |
 | Development target | NUCLEO-F446RE / STM32F446RET6 |
 | Custom target | Ordered STM32F446VET6 LQFP100 four-layer PCB |
@@ -51,6 +51,12 @@ The freeze regression on 2026-07-28 passed:
 
 The exact commands, sizes, hashes, and hardware-discovery boundary are recorded
 in `docs/test-results/baremetal-software-freeze-2026-07-28.md`.
+
+The preserved custom-board, application-runtime, and freeze feature histories
+were merged into integration at `83192fe`, `2fdfc84`, and `bc7e2a3`. The
+resulting integration tree matched the tested freeze feature exactly. A second
+integration run passed 48/48 CTest, 19/19 factory tests, all six clean ARM
+builds, and all six ELF gates before the stable-branch merge.
 
 ## Hardware Evidence
 

@@ -280,6 +280,7 @@ in the graph. Major integrated milestones include:
 | Update and trust | coordinator, CAN transport/client, signed-image and boot-policy branches | `a95ca8f`, `2353ec5`, `045d56f`, `0dfe753`, `64f7974` |
 | Recovery and operations | `feature/bootloader-recovery`, `feature/maintenance-authorization`, `feature/runtime-configuration` | `89e1d10`, `44e9529`, `2634294` |
 | Manufacturing | `feature/factory-provisioning` | `e630a1f` |
+| Platform finalization | `feature/custom-board-profile`, `feature/application-runtime`, `feature/baremetal-freeze` | `83192fe`, `2fdfc84`, `bc7e2a3` |
 
 Use the following command to inspect the complete portfolio history:
 
