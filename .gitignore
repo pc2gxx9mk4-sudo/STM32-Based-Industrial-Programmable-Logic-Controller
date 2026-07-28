@@ -1,6 +1,7 @@
 # Build output
 build/
 **/build/
+**/build-*/
 cmake-build-*/
 
 # Compiled firmware
@@ -27,6 +28,17 @@ compile_commands.json
 # Python
 .venv/
 __pycache__/
+
+# Local analysis and document-tool scratch data
+/node_modules/
+/tmp/
+
+# Local AI-agent context
+/AGENTS.md
+/.agents/
+/.codex/
+
+# CubeMX custom profile reuses the reviewed repository HAL/CMSIS drivers.
 
 # clangd index cache
 .cache/

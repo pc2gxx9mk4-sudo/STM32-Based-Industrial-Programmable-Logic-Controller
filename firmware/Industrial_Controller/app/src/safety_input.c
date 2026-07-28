@@ -1,92 +1,50 @@
 /**
  * @file safety_input.c
- * @brief Implements debounced monitoring of the active-low safety input.
+ * @brief Adapts the selected board interlock to DigitalInputBank.
  */
 
 #include "safety_input.h"
 
+#include "controller_hardware_profile.h"
+#include "digital_input_bank.h"
 #include "fault_manager.h"
-#include "main.h"
+#include "stm32f4xx_hal.h"
 
 #include <stdint.h>
 
-#define SAFETY_INPUT_DEBOUNCE_MS 30U
+#define SAFETY_INPUT_CHANNEL       0U
 
-/*
- * candidate_active tracks the latest raw GPIO interpretation.
- * The candidate must remain unchanged for the complete debounce
- * interval before it becomes the confirmed debounced state.
- */
-static bool candidate_active = false;
-static bool debounced_active = false;
-static uint32_t candidate_since_ms = 0U;
-static bool initialized = false;
+static bool safety_input_initialized = false;
 
-/**
- * @brief Reads and interprets the physical safety-input level.
- *
- * The NUCLEO-F446RE user button on PC13 is active-low:
- * released = GPIO_PIN_SET, pressed = GPIO_PIN_RESET.
- */
-static bool SafetyInput_ReadRawActive(void)
+bool SafetyInput_Init(void)
 {
-    return HAL_GPIO_ReadPin(
-               SAFETY_INPUT_GPIO_Port,
-               SAFETY_INPUT_Pin
-           ) == GPIO_PIN_RESET;
-}
+    DigitalInputBankConfiguration configuration;
 
-void SafetyInput_Init(void)
-{
-    candidate_active = SafetyInput_ReadRawActive();
+    safety_input_initialized = false;
 
-    /*
-     * Even if the button is pressed during startup, require the full
-     * debounce interval before confirming the safety condition.
-     */
-    debounced_active = false;
-    candidate_since_ms = HAL_GetTick();
-    initialized = true;
+    if (!ControllerHardwareProfile_GetDigitalInputConfiguration(
+            &configuration) ||
+        !DigitalInputBank_Init(
+            &configuration,
+            HAL_GetTick()))
+    {
+        return false;
+    }
+
+    safety_input_initialized = true;
+    return true;
 }
 
 void SafetyInput_Process(void)
 {
-    if (!initialized)
+    if (!safety_input_initialized)
     {
         return;
     }
 
-    const uint32_t now_ms = HAL_GetTick();
-    const bool raw_active = SafetyInput_ReadRawActive();
+    (void)DigitalInputBank_Process(HAL_GetTick());
 
-    /*
-     * Any raw-level change restarts the debounce interval.
-     */
-    if (raw_active != candidate_active)
-    {
-        candidate_active = raw_active;
-        candidate_since_ms = now_ms;
-        return;
-    }
-
-    /*
-     * Unsigned subtraction remains correct when HAL_GetTick()
-     * eventually wraps around.
-     */
-    if ((now_ms - candidate_since_ms) <
-        SAFETY_INPUT_DEBOUNCE_MS)
-    {
-        return;
-    }
-
-    debounced_active = candidate_active;
-
-    /*
-     * Reassert the safety fault whenever the input remains active and
-     * no other fault is currently recorded. Releasing the button does
-     * not clear the fault because safety faults are latched.
-     */
-    if (debounced_active &&
+    if (SafetyInput_IsActive() &&
         !FaultManager_IsActive())
     {
         (void)FaultManager_Activate(
@@ -97,5 +55,17 @@ void SafetyInput_Process(void)
 
 bool SafetyInput_IsActive(void)
 {
-    return debounced_active;
+    DigitalInputChannelSnapshot snapshot;
+
+    if (!safety_input_initialized ||
+        !DigitalInputBank_GetChannelSnapshot(
+            SAFETY_INPUT_CHANNEL,
+            &snapshot))
+    {
+        return true;
+    }
+
+    return
+        !snapshot.sample_valid ||
+        snapshot.debounced_active;
 }

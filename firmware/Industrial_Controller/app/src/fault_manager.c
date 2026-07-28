@@ -7,6 +7,8 @@
 
 #include "analog_monitor.h"
 #include "fault_history.h"
+#include "output_control.h"
+#include "safety_input.h"
 #include "system_state_machine.h"
 
 /*
@@ -34,10 +36,16 @@ static bool FaultManager_IsClearConditionSatisfied(
     {
         case FAULT_ANALOG_UNDERVOLTAGE:
         case FAULT_ANALOG_OVERVOLTAGE:
+        case FAULT_ANALOG_MEASUREMENT_INVALID:
             return AnalogMonitor_IsInputNormal();
 
-        case FAULT_DIAGNOSTIC_TEST:
         case FAULT_SAFETY_INPUT:
+            return !SafetyInput_IsActive();
+
+        case FAULT_OUTPUT_CONTROL:
+            return OutputControl_CanClearFault();
+
+        case FAULT_DIAGNOSTIC_TEST:
             return true;
 
         case FAULT_NONE:
@@ -174,6 +182,12 @@ const char *FaultManager_FaultToString(FaultId fault)
 
         case FAULT_ANALOG_OVERVOLTAGE:
             return "ANALOG_OVERVOLTAGE";
+
+        case FAULT_OUTPUT_CONTROL:
+            return "OUTPUT_CONTROL";
+
+        case FAULT_ANALOG_MEASUREMENT_INVALID:
+            return "ANALOG_MEASUREMENT_INVALID";
 
         default:
             return "UNKNOWN";

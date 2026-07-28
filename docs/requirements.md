@@ -141,6 +141,20 @@ The controller shall never report a cleared or normal condition while a critical
 | STANDBY       | Clear fault          | Request rejected |
 | FAULT         | Inject another fault | Request rejected |
 
+## Digital Output Bank
+
+The complete two-channel protected digital-output requirements, immediate
+safe-off behavior, future DRV8803 interface, and verification matrix are
+controlled by:
+
+- `docs/requirements/digital-output-bank.md`
+- `docs/design/digital-output-bank.md`
+- `docs/test-plans/digital-output-bank-test-plan.md`
+
+The legacy state and fault requirements in this file remain applicable. In a
+conflict, the newer module document provides the detailed output-bank behavior
+without weakening the system-level fail-safe requirements.
+
 ## Watchdog and Reset Diagnostics Requirements
 
 ### SYS-WDG-001 — Hardware watchdog
@@ -165,8 +179,9 @@ without using blocking delays.
 The initial implementation shall treat successful execution of the main
 application loop as the system-health indication.
 
-Future versions may require individual FreeRTOS tasks to report health before
-the watchdog is refreshed.
+If a future execution-architecture review approves FreeRTOS, every critical
+task shall report health before watchdog refresh. FreeRTOS is not part of the
+currently approved roadmap.
 
 ### SYS-WDG-004 — Timeout behavior
 
@@ -226,6 +241,11 @@ identified, the system shall report a conservative diagnostic result rather
 than silently reporting a normal power-on reset.
 
 ## Safety Input Requirements
+
+The requirements in this legacy section describe the current PC13 development
+adapter. The reusable one-to-four-channel bank, future PC0–PC3 profile, sampling
+validity, and isolated 24 V front-end requirements are defined in
+`docs/requirements/digital-input-bank.md`.
 
 ### SYS-SAFE-001 — Hardware safety input
 
@@ -398,6 +418,11 @@ A future PCB version may persist the same logical records through a separate
 The initial implementation shall not require external storage hardware.
 
 ## Analog Monitoring Requirements
+
+The detailed two-channel platform, stale behavior, current PA0 adapter, future
+PA1 boundary, calibration model and test matrix are controlled by
+`docs/requirements/analog-input-platform.md`. The legacy requirements below
+remain the channel-zero compatibility baseline.
 
 ### SYS-ADC-001 — Monitored analog channel
 

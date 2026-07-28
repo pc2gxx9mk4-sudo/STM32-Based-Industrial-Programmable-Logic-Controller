@@ -5,6 +5,8 @@
 
 #include "fault_history.h"
 
+#include "persistent_fault_history.h"
+
 #include "stm32f4xx_hal.h"
 
 /*
@@ -71,6 +73,12 @@ bool FaultHistory_RecordEvent(
     {
         record_count++;
     }
+
+    /*
+     * Persistence is best-effort and deferred. A queue failure must never
+     * change the accepted RAM record or fault-transition result.
+     */
+    (void)PersistentFaultHistory_QueueRecord(record);
 
     return true;
 }

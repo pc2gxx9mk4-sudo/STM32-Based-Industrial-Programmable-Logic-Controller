@@ -1,0 +1,30 @@
+BOOT: Industrial Controller initialized
+DIGITAL_INPUTS: READY profile=DEV_PC13 channels=1
+DIGITAL_OUTPUTS: READY profile=DEV_PB5 channels=1
+PWM: READY channels=4 frequency=20kHz
+ANALOG_INPUTS: READY profile=DEV_PA0 channels=1
+RUNTIME_CONFIG: ready=YES required=NO source=DEFAULT result=DEFAULT_NOT_READY CAN_node=1 Modbus_unit=1 telemetry=100/500/1000ms
+STORAGE_SPI: READY bus=SPI2 frequency=5.25MHz mode=0 FRAM_CS=PA4 NOR_CS=PC4
+FRAM: NOT READY configuration=DISABLED fault_journal=DISABLED operating_counters=RAM_ONLY diagnostic=e
+MODBUS: READY profile=38400-8E1 access=READ_ONLY
+CAN: READY mode=LOOPBACK bitrate=500k
+CAN_PROTOCOL: READY
+CAN_TELEMETRY: READY configured_periods=YES
+CAN_UPDATE: READY protocol=1.0 mode=STOP_AND_WAIT authorization=LOCKED diagnostic=e
+CAN_DISPATCHER: READY
+RESET_CAUSE: SOFTWARE_RESET
+STATE: STANDBY
+FAULT: NONE
+STORAGE_SPI: ready=YES active=NONE transaction=IDLE begin=2 complete=2 transfers=4 bytes=14 invalid=0 nested=0 hal_fail=0 aborted=0
+RUNTIME_CONFIG: initialized=YES ready=YES required=NO degraded=YES source=DEFAULT result=DEFAULT_NOT_READY load=3 node=1 unit=1 periods=100/500/1000 analog_channels=1 loads=0/1 recovered=0 defaults=1 validation=0 required_fail=0 policy_fail=0
+PERSISTENT_CONFIG: ready=NO slot_a=INVALID slot_b=INVALID active=NONE generation=0 schema=0 length=0 loads=0/1 stores=0/0 recovery=0 format_fail=0 crc_fail=0 io_fail=0 verify_fail=0
+DIGITAL_OUTPUTS: ready=YES count=1 enabled=0 requested_mask=0x00 applied_mask=0x00
+DIGITAL_OUTPUT_FAULT: supported=NO valid=0 active=0 safe_offs=1 reason=INITIALIZATION
+DO0: requested=0 applied=0 on=0 off=0 failures=0
+CAN_PROTOCOL_TEST: STARTED tests=25
+CAN_PROTOCOL_TEST: PASS tests=25/25 duration=169 ms
+STATE: STANDBY
+PWM: ready=YES selected=0 channels=4 requested=[0,0,0,0]% applied=[0,0,0,0]%
+TIM8: CNT=1088 ARR=4199 CCR=[0,0,0,0] CEN=1 CCE=[1,1,1,1] MOE=1
+PA8: mode=0 af=0 TIM1_clock=0
+OUTPUT_ENABLE: mode=1 odr=0 software=0

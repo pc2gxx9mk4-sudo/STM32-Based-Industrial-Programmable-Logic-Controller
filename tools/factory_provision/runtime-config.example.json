@@ -1,0 +1,32 @@
+{
+  "analog_channels": [
+    {
+      "adc_max_raw": 4095,
+      "confirmation_ms": 100,
+      "gain_denominator": 4095,
+      "gain_numerator": 13200,
+      "normal_max": 10500,
+      "normal_min": 0,
+      "offset": 0,
+      "stale_timeout_ms": 100,
+      "unit": "millivolts"
+    },
+    {
+      "adc_max_raw": 4095,
+      "confirmation_ms": 100,
+      "gain_denominator": 4095,
+      "gain_numerator": 27500,
+      "normal_max": 21000,
+      "normal_min": 3600,
+      "offset": 0,
+      "stale_timeout_ms": 100,
+      "unit": "microamps"
+    }
+  ],
+  "analog_telemetry_period_ms": 500,
+  "can_node_id": 1,
+  "diagnostic_telemetry_period_ms": 1000,
+  "modbus_unit_address": 1,
+  "profile": "stm32f446ve-lqfp100-v1",
+  "status_telemetry_period_ms": 100
+}
