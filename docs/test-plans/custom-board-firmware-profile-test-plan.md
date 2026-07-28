@@ -54,6 +54,6 @@ Execution date: 2026-07-26
 | CBF-T015–T021 | HIL REQUIRED | No final board or serial device was connected; no flash, field I/O, external CAN, storage, update, or power-cut test ran. |
 
 Detailed command output and image sizes are recorded in
-`docs/test-results/custom-board-direct-hal-2026-07-26.md`. The earlier
-`custom-board-firmware-profile-2026-07-26.md` record remains the historical
-pre-authorization baseline.
+`docs/test-results/custom-board-direct-hal-2026-07-26.md`. This record is the
+authoritative software verification result for the frozen direct-HAL custom
+board profile.
