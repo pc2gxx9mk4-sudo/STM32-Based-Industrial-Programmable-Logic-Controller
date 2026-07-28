@@ -1,6 +1,6 @@
 /**
  * @file main.c
- * @brief Immutable STM32F446RE bootloader entry point.
+ * @brief Immutable STM32F446 bootloader entry point.
  */
 
 #include "bootloader_target.h"

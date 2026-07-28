@@ -18,7 +18,7 @@
 #define HOST_TEST_NO_FAILURE    UINT32_MAX
 
 static TIM_TypeDef host_timer_registers;
-TIM_HandleTypeDef htim8 = {&host_timer_registers};
+TIM_HandleTypeDef htim8 = {.Instance = &host_timer_registers};
 
 static uint32_t host_tick_ms;
 static uint32_t host_start_failure_channel =

@@ -29,6 +29,12 @@ option(
     OFF
 )
 
+option(
+    INDUSTRIAL_CUSTOM_BOARD
+    "Build the shared direct-HAL STM32F446VET6 custom-PCB profile"
+    OFF
+)
+
 set(
     FIRMWARE_TRUST_CONFIG_DIR ""
     CACHE PATH
@@ -52,6 +58,7 @@ add_subdirectory(cmake/stm32cubemx)
 # Add user-defined source files.
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/src/system_monitor.c
+    app/src/controller_hardware_profile.c
     app/src/command_handler.c
     app/src/system_state_machine.c
     app/src/status_indicator.c

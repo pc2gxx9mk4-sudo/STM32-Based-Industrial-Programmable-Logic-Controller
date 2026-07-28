@@ -33,6 +33,8 @@ __pycache__/
 /node_modules/
 /tmp/
 
+# CubeMX custom profile reuses the reviewed repository HAL/CMSIS drivers.
+
 # clangd index cache
 .cache/
 **/.cache/

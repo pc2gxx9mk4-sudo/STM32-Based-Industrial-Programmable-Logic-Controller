@@ -148,7 +148,11 @@
   * @brief This is the HAL system configuration section
   */
 #define  VDD_VALUE		      3300U /*!< Value of VDD in mv */
-#define  TICK_INT_PRIORITY            0U   /*!< tick interrupt priority */
+#if INDUSTRIAL_CUSTOM_BOARD
+#define  TICK_INT_PRIORITY           15U  /*!< custom-board tick priority */
+#else
+#define  TICK_INT_PRIORITY            0U  /*!< development-board tick priority */
+#endif
 #define  USE_RTOS                     0U
 #define  PREFETCH_ENABLE              1U
 #define  INSTRUCTION_CACHE_ENABLE     1U

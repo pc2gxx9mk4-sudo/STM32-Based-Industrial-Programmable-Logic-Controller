@@ -48,7 +48,7 @@ Out of scope:
 | FPR-006 | The descriptor signature shall verify with the configured key ID before any output directory is published. Bundle CRC32, image CRC32, SHA-256, target ID, release counter, and exact length shall agree. |
 | FPR-007 | The application binary shall be 8–458,752 bytes, have an 8-byte-aligned MSP in `0x20000000–0x20020000`, and a Thumb reset handler inside `0x08010000 + image_length`. |
 | FPR-008 | The bootloader binary shall be 8–65,536 bytes, have an 8-byte-aligned MSP in SRAM, and a Thumb reset handler inside `0x08000000 + image_length`. |
-| FPR-009 | Runtime JSON shall map exactly to runtime schema 1 and the current reviewed one-channel STM32F446RE profile. Unknown keys, non-integers, booleans-as-integers, and out-of-range values shall be rejected. |
+| FPR-009 | Runtime JSON shall map exactly to runtime schema 1 and either the reviewed one-channel STM32F446RE development profile or the ordered two-channel STM32F446VE custom-PCB profile. Unknown keys, non-integers, booleans-as-integers, wrong channel order/count/unit, and out-of-range values shall be rejected. |
 | FPR-010 | `fram.bin` shall be exactly 32,768 bytes, erased to `0xFF` except configuration slot A generation 1 and boot-metadata record 0 generation 1. |
 | FPR-011 | Configuration slot A shall contain schema 1, the exact 84-byte runtime payload, both ISO-HDLC CRC32 values, and the commit marker. Slot B and all unrelated/reserved areas shall remain erased. |
 | FPR-012 | Initial boot metadata shall be CONFIRMED, have zero trial attempts, no candidate, no recovery flag, and an identity exactly matching the signed application descriptor. |
@@ -85,7 +85,7 @@ The runtime JSON top level is exactly:
 
 ```json
 {
-  "profile": "stm32f446re-lqfp64-v1",
+  "profile": "stm32f446ve-lqfp100-v1",
   "can_node_id": 1,
   "modbus_unit_address": 1,
   "status_telemetry_period_ms": 100,
@@ -95,11 +95,22 @@ The runtime JSON top level is exactly:
     {
       "unit": "millivolts",
       "adc_max_raw": 4095,
-      "gain_numerator": 3300,
+      "gain_numerator": 13200,
       "gain_denominator": 4095,
       "offset": 0,
-      "normal_min": 500,
-      "normal_max": 2800,
+      "normal_min": 0,
+      "normal_max": 10500,
+      "confirmation_ms": 100,
+      "stale_timeout_ms": 100
+    },
+    {
+      "unit": "microamps",
+      "adc_max_raw": 4095,
+      "gain_numerator": 27500,
+      "gain_denominator": 4095,
+      "offset": 0,
+      "normal_min": 3600,
+      "normal_max": 21000,
       "confirmation_ms": 100,
       "stale_timeout_ms": 100
     }
@@ -130,3 +141,6 @@ The runtime JSON top level is exactly:
   temporary host-test directories.
 - Per-unit serials/certificates are deliberately excluded until identity and
   backend requirements exist.
+- The legacy `stm32f446re-lqfp64-v1` profile remains accepted for development
+  packages; production packages for the purchased PCB use
+  `stm32f446ve-lqfp100-v1` and identify `STM32F446VET6` in the programming plan.

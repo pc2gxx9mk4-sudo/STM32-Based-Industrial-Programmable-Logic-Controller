@@ -17,7 +17,7 @@ static bool refresh_enabled = false;
 void WatchdogManager_Init(void)
 {
     /*
-     * CubeMX-generated initialization configures and starts the IWDG.
+     * Static HAL initialization configures and starts the IWDG.
      * Once started, the independent watchdog normally cannot be stopped
      * until the MCU resets.
      */

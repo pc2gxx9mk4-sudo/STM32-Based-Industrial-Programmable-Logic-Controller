@@ -1,6 +1,6 @@
 /**
  * @file bootloader_target.c
- * @brief STM32F446RE storage, Flash, authentication, and jump adapters.
+ * @brief STM32F446 storage, Flash, authentication, and jump adapters.
  */
 
 #include "bootloader_target.h"
@@ -25,15 +25,30 @@ static BootloaderImageSource active_source;
 
 void BootloaderTarget_ForceSafeOutputs(void)
 {
+#if INDUSTRIAL_CUSTOM_BOARD
+    HAL_GPIO_WritePin(OUTPUT_DRIVER_NENBL_GPIO_Port,
+                      OUTPUT_DRIVER_NENBL_Pin,
+                      GPIO_PIN_SET);
+    HAL_GPIO_WritePin(LOW_SIDE_OUTPUT_1_GPIO_Port,
+                      LOW_SIDE_OUTPUT_1_Pin | LOW_SIDE_OUTPUT_2_Pin,
+                      GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(STATUS_LED_GPIO_Port,
+                      STATUS_LED_Pin,
+                      GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(FAULT_LED_GPIO_Port,
+                      FAULT_LED_Pin,
+                      GPIO_PIN_RESET);
+#else
     HAL_GPIO_WritePin(OUTPUT_ENABLE_GPIO_Port,
                       OUTPUT_ENABLE_Pin,
                       GPIO_PIN_RESET);
+    HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);
+#endif
     HAL_GPIO_WritePin(RS485_DE_RE_GPIO_Port,
                       RS485_DE_RE_Pin,
                       GPIO_PIN_RESET);
     HAL_GPIO_WritePin(FRAM_CS_GPIO_Port, FRAM_CS_Pin, GPIO_PIN_SET);
     HAL_GPIO_WritePin(NOR_CS_GPIO_Port, NOR_CS_Pin, GPIO_PIN_SET);
-    HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);
 }
 
 static bool BootloaderTarget_LoadMetadata(

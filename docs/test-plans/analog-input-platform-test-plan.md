@@ -4,8 +4,9 @@
 
 Status: EXECUTED FOR SOFTWARE/CURRENT-PA0 SCOPE
 
-The generic bank and current PA0 adapter are host-testable. PA1 acquisition,
-field accuracy, isolation, calibration, surge, and EMC remain HIL REQUIRED.
+The generic bank, development PA0 adapter, and custom two-rank DMA software path
+are host-testable. User-generated PA1 hardware configuration, field accuracy,
+isolation, calibration, surge, and EMC remain HIL REQUIRED.
 
 ## Build and Static Matrix
 
@@ -92,3 +93,13 @@ field accuracy, isolation, calibration, surge, and EMC remain HIL REQUIRED.
 - PA1/scan/DMA are not hand-written outside CubeMX.
 - Host math does not prove electrical accuracy.
 - Real analog faults are preserved, not cleared for diagnostics.
+
+## 2026-07-26 Custom-Profile Addendum
+
+The custom profile added a warnings-as-errors host adapter test covering two
+ordered DMA samples, exact millivolt/microamp scaling, channel independence,
+channel-zero compatibility, pending overwrite, invalid sequence length, ADC
+error, and scheduled start failure. This path passed as part of the 47/47 CTest
+regression. `AIN-HIL-001` remains HIL REQUIRED because the VET6 CubeMX output
+has not yet been generated or reviewed; host fakes do not prove PA1 routing or
+DMA/NVIC configuration.

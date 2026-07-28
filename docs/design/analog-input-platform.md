@@ -2,11 +2,14 @@
 
 ## Status and Scope
 
-Status: IMPLEMENTED; CURRENT PA0 PROFILE VERIFIED; INDUSTRIAL FRONTEND HIL OPEN
+Status: IMPLEMENTED; DEVELOPMENT PA0 PROFILE VERIFIED; CUSTOM TWO-CHANNEL
+SOFTWARE VERIFIED; CUSTOM CUBEMX/HIL OPEN
 
-This design introduces a HAL-independent two-channel `AnalogInputBank` and
-turns `AnalogMonitor` into the current ADC1_IN0 adapter. It does not configure
-PA1 or claim two physical channels.
+This design introduces a HAL-independent two-channel `AnalogInputBank` and a
+profile-selected `AnalogMonitor` adapter. The development profile retains the
+interrupt-driven ADC1_IN0 path. The custom profile implements the bounded
+two-rank ADC1 DMA path for ADC1_IN0/IN1, but it does not configure PA1 itself or
+claim physical accuracy before the user-generated CubeMX profile and HIL.
 
 ## Architecture Position
 
@@ -14,8 +17,8 @@ PA1 or claim two physical channels.
 ADC1 IRQ / HAL callback
         |
         v
-AnalogMonitor current-board adapter
-  - pending raw sample
+AnalogMonitor selected-profile adapter
+  - pending raw sample or ordered DMA pair
   - acquisition scheduler/counters
   - channel-zero fault policy
         |
@@ -141,7 +144,7 @@ On the first timeout it publishes stale/invalid, resets ring and candidate state
 increments the stale counter once, and preserves `ever_valid` and diagnostics.
 Repeated calls while stale are idempotent.
 
-## Current AnalogMonitor Adapter
+## Development AnalogMonitor Adapter
 
 The current adapter uses channel zero and maps the bank back into the legacy
 snapshot. `ANALOG_RANGE_STALE` is added; existing CAN helpers encode both stale
@@ -173,15 +176,20 @@ stale, the adapter requests `FAULT_ANALOG_MEASUREMENT_INVALID`. Startup
 invalidity alone does not request that fault. All three faults clear only after
 channel zero is valid and normal.
 
-## Future Two-Channel Adapter
+## Custom Two-Channel Adapter
 
-PA1 is not enabled here. The preferred future adapter is one software-triggered
-two-rank ADC1 sequence every 10 ms using a user-generated CubeMX DMA buffer.
-DMA completion publishes the PA0/PA1 pair; main submits both with one timestamp.
+When `INDUSTRIAL_CUSTOM_BOARD=1`, one software-triggered two-rank ADC1 sequence
+runs every 10 ms using a fixed two-halfword normal-mode DMA buffer. DMA
+completion copies the PA0/PA1 pair into one bounded pending record; main takes
+that record in a short interrupt-disabled section and submits both samples with
+one timestamp. A pending overwrite, HAL start rejection, wrong sequence length,
+or ADC error is counted without filtering or fault work in the ISR.
 
-The future review shall cover ADC ranks, scan/EOC/DMA settings, DMA mapping and
-width, interrupt priorities, channel ordering, and ADC/DMA recovery. No part is
-hand-written now.
+PA1, ADC scan/ranks, DMA stream/width/mode, and NVIC remain CubeMX-owned. The
+application validates the generated handle shape but does not hand-write those
+settings. The final review still must inspect the generated `.ioc`, `adc.c`,
+`dma.c`, MSP/IRQ code, rank order, and priorities before a custom ARM image is
+accepted.
 
 ## CAN Compatibility
 

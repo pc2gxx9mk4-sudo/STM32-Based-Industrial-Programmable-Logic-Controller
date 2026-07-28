@@ -7,6 +7,12 @@ set(CMAKE_PROJECT_NAME Industrial_Controller_Bootloader)
 
 project(${CMAKE_PROJECT_NAME} C ASM)
 
+option(
+    INDUSTRIAL_CUSTOM_BOARD
+    "Build the shared direct-HAL STM32F446VET6 custom-PCB profile"
+    OFF
+)
+
 set(
     FIRMWARE_TRUST_CONFIG_DIR ""
     CACHE PATH
@@ -15,6 +21,8 @@ set(
 
 set(FIRMWARE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
 set(HAL_ROOT "${FIRMWARE_ROOT}/Drivers/STM32F4xx_HAL_Driver")
+
+set(CORE_ROOT "${FIRMWARE_ROOT}/Core")
 
 if(NOT STM32_FLASH_ORIGIN STREQUAL "0x08000000" OR
    NOT STM32_FLASH_LENGTH STREQUAL "0x00010000")
@@ -31,9 +39,9 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 
     ${FIRMWARE_ROOT}/startup_stm32f446xx.s
     ${FIRMWARE_ROOT}/Core/Src/system_stm32f4xx.c
-    ${FIRMWARE_ROOT}/Core/Src/gpio.c
-    ${FIRMWARE_ROOT}/Core/Src/spi.c
-    ${FIRMWARE_ROOT}/Core/Src/stm32f4xx_hal_msp.c
+    ${CORE_ROOT}/Src/gpio.c
+    ${CORE_ROOT}/Src/spi.c
+    ${CORE_ROOT}/Src/stm32f4xx_hal_msp.c
 
     ${HAL_ROOT}/Src/stm32f4xx_hal.c
     ${HAL_ROOT}/Src/stm32f4xx_hal_cortex.c
@@ -68,7 +76,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     include
-    ${FIRMWARE_ROOT}/Core/Inc
+    ${CORE_ROOT}/Inc
     ${HAL_ROOT}/Inc
     ${HAL_ROOT}/Inc/Legacy
     ${FIRMWARE_ROOT}/Drivers/CMSIS/Device/ST/STM32F4xx/Include
@@ -101,6 +109,7 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     USE_HAL_DRIVER
     STM32F446xx
     BOOTLOADER_BUILD=1
+    INDUSTRIAL_CUSTOM_BOARD=$<BOOL:${INDUSTRIAL_CUSTOM_BOARD}>
 )
 
 target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE

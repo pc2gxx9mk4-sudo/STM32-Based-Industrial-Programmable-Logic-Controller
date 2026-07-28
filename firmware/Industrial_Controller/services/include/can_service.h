@@ -32,7 +32,7 @@ typedef enum
 } CanIdType;
 
 /**
- * @brief CAN operating profiles accepted from CubeMX-generated configuration.
+ * @brief CAN operating profiles accepted from static HAL configuration.
  */
 typedef enum
 {

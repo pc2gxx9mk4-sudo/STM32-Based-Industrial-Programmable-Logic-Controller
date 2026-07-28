@@ -1,16 +1,15 @@
 /**
  * @file output_control.c
- * @brief Implements the current PB5 adapter and system output policy.
+ * @brief Implements profile-selected output adaptation and system policy.
  */
 
 #include "output_control.h"
 
+#include "controller_hardware_profile.h"
 #include "digital_output_bank.h"
 #include "fault_manager.h"
-#include "main.h"
 #include "system_state_machine.h"
 
-#include <stddef.h>
 #include <stdint.h>
 
 /*
@@ -19,45 +18,7 @@
  */
 #define OUTPUT_CONTROL_ACTIVE_STATE SYSTEM_STATE_RUNNING
 
-#ifndef OUTPUT_ENABLE_Pin
-#error "OUTPUT_ENABLE_Pin is not defined. Configure OUTPUT_ENABLE in STM32CubeMX."
-#endif
-
-#ifndef OUTPUT_ENABLE_GPIO_Port
-#error "OUTPUT_ENABLE_GPIO_Port is not defined. Configure OUTPUT_ENABLE in STM32CubeMX."
-#endif
-
 static bool output_control_initialized = false;
-
-/**
- * @brief Writes one fail-safe state to the physical GPIO.
- *
- * @param context Unused board callback context.
- * @param channel Zero-based channel; only channel zero is supported.
- * @param enabled true to drive the active-high output high; false to drive it
- *                low.
- * @return true for channel zero; otherwise false.
- */
-static bool OutputControl_WriteChannel(
-    void *context,
-    uint8_t channel,
-    bool enabled
-)
-{
-    (void)context;
-
-    if (channel != 0U)
-    {
-        return false;
-    }
-
-    HAL_GPIO_WritePin(
-        OUTPUT_ENABLE_GPIO_Port,
-        OUTPUT_ENABLE_Pin,
-        enabled ? GPIO_PIN_SET : GPIO_PIN_RESET
-    );
-    return true;
-}
 
 /**
  * @brief Determines whether all conditions permit output activation.
@@ -78,24 +39,42 @@ static bool OutputControl_ShouldEnable(void)
 
 bool OutputControl_Init(void)
 {
-    const DigitalOutputBankConfiguration configuration =
-    {
-        .channel_count = 1U,
-        .write_channel = OutputControl_WriteChannel,
-        .set_driver_enabled = NULL,
-        .read_driver_fault = NULL,
-        .context = NULL
-    };
+    DigitalOutputBankConfiguration configuration;
 
     output_control_initialized = false;
 
-    if (!DigitalOutputBank_Init(&configuration))
+    if (!ControllerHardwareProfile_GetDigitalOutputConfiguration(
+            &configuration) ||
+        !DigitalOutputBank_Init(&configuration))
     {
         return false;
     }
 
     output_control_initialized = true;
     return true;
+}
+
+bool OutputControl_SetChannelRequested(
+    uint8_t channel,
+    bool active
+)
+{
+    return
+        output_control_initialized &&
+        DigitalOutputBank_SetRequested(channel, active);
+}
+
+uint8_t OutputControl_GetChannelCount(void)
+{
+    DigitalOutputBankSnapshot snapshot;
+
+    if (!output_control_initialized ||
+        !DigitalOutputBank_GetSnapshot(&snapshot))
+    {
+        return 0U;
+    }
+
+    return snapshot.channel_count;
 }
 
 void OutputControl_Process(void)
@@ -109,6 +88,7 @@ void OutputControl_Process(void)
     }
 
     if (outputs_permitted &&
+        ControllerHardwareProfile_UsesAutomaticOutputRequest() &&
         !DigitalOutputBank_SetRequested(0U, true))
     {
         if (!FaultManager_IsActive())
@@ -182,6 +162,15 @@ bool OutputControl_IsEnabled(void)
     }
 
     return snapshot.applied[0];
+}
+
+bool OutputControl_GetSnapshot(
+    DigitalOutputBankSnapshot *snapshot
+)
+{
+    return
+        output_control_initialized &&
+        DigitalOutputBank_GetSnapshot(snapshot);
 }
 
 bool OutputControl_CanClearFault(void)

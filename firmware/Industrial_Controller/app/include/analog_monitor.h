@@ -1,6 +1,6 @@
 /**
  * @file analog_monitor.h
- * @brief Adapts current ADC1 acquisition to the analog input bank.
+ * @brief Adapts profile-selected ADC1 acquisition to the analog input bank.
  */
 
 #ifndef ANALOG_MONITOR_H
@@ -58,9 +58,19 @@ bool AnalogMonitor_InitWithConfiguration(
     const AnalogInputChannelConfiguration *configuration
 );
 
+/** @brief Initializes the adapter with the complete selected-profile policy. */
+bool AnalogMonitor_InitWithBankConfiguration(
+    const AnalogInputBankConfiguration *configuration
+);
+
 /** @brief Copies the reviewed current-profile default channel policy. */
 bool AnalogMonitor_GetDefaultConfiguration(
     AnalogInputChannelConfiguration *configuration
+);
+
+/** @brief Copies the reviewed selected-profile analog policy. */
+bool AnalogMonitor_GetDefaultBankConfiguration(
+    AnalogInputBankConfiguration *configuration
 );
 
 /**
@@ -74,6 +84,17 @@ void AnalogMonitor_Process(void);
  * @param raw_value Completed 12-bit ADC result.
  */
 void AnalogMonitor_HandleConversionComplete(uint16_t raw_value);
+
+/**
+ * @brief Publishes one complete selected-profile ADC sequence from an ISR.
+ *
+ * @param raw_values Ordered rank samples.
+ * @param sample_count Number of samples; must equal the active profile count.
+ */
+void AnalogMonitor_HandleSequenceComplete(
+    const uint16_t *raw_values,
+    uint8_t sample_count
+);
 
 /**
  * @brief Copies the channel-zero compatibility snapshot.

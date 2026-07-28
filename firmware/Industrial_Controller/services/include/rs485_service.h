@@ -120,7 +120,7 @@ void Rs485Service_HandleUartError(void);
 void Rs485Service_Shutdown(void);
 
 /**
- * @brief Reports whether the generated profile initialized successfully.
+ * @brief Reports whether the static HAL profile initialized successfully.
  */
 bool Rs485Service_IsReady(void);
 

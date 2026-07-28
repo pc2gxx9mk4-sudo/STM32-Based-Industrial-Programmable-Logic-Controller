@@ -20,6 +20,9 @@
 #include "main.h"
 #include "adc.h"
 #include "can.h"
+#if INDUSTRIAL_CUSTOM_BOARD
+#include "dma.h"
+#endif
 #include "iwdg.h"
 #include "spi.h"
 #include "tim.h"
@@ -43,6 +46,7 @@
 #include "can_telemetry.h"
 #include "can_update_transport.h"
 #include "command_handler.h"
+#include "controller_hardware_profile.h"
 #include "digital_output_bank.h"
 #include "fault_history.h"
 #include "fault_manager.h"
@@ -110,13 +114,91 @@ void SystemClock_Config(void);
 /**
  * @brief Reports current physical maintenance authority to the coordinator.
  *
- * The current NUCLEO profile initializes the authority manager with no input,
- * so this remains false until a reviewed custom-PCB adapter is generated.
+ * The NUCLEO profile has no maintenance input. The custom static board profile
+ * supplies the reviewed PC13 adapter.
  */
 static bool Main_FirmwareUpdateIsAuthorized(void *context)
 {
   (void)context;
   return MaintenanceAuthorization_IsAuthorized();
+}
+
+static bool Main_ConfigureRuntimeAnalogPolicy(
+    RuntimeConfigurationPolicy *policy
+)
+{
+  if ((policy == NULL) ||
+      !ControllerHardwareProfile_GetAnalogInputConfiguration(
+          &policy->defaults.analog_inputs))
+  {
+    return false;
+  }
+
+#if INDUSTRIAL_CUSTOM_BOARD
+  policy->analog_limits[0] =
+      (RuntimeConfigurationAnalogLimits)
+      {
+        .expected_unit = ANALOG_INPUT_UNIT_MILLIVOLTS,
+        .expected_adc_max_raw = 4095U,
+        .gain_numerator_min = 10560U,
+        .gain_numerator_max = 15840U,
+        .gain_denominator_min = 4095U,
+        .gain_denominator_max = 4095U,
+        .offset_min = -1320,
+        .offset_max = 1320,
+        .normal_min_min = 0,
+        .normal_min_max = 1000,
+        .normal_max_min = 9000,
+        .normal_max_max = 12000,
+        .confirmation_ms_min = 50U,
+        .confirmation_ms_max = 1000U,
+        .stale_timeout_ms_min = 50U,
+        .stale_timeout_ms_max = 1000U
+      };
+  policy->analog_limits[1] =
+      (RuntimeConfigurationAnalogLimits)
+      {
+        .expected_unit = ANALOG_INPUT_UNIT_MICROAMPS,
+        .expected_adc_max_raw = 4095U,
+        .gain_numerator_min = 22000U,
+        .gain_numerator_max = 33000U,
+        .gain_denominator_min = 4095U,
+        .gain_denominator_max = 4095U,
+        .offset_min = -2750,
+        .offset_max = 2750,
+        .normal_min_min = 0,
+        .normal_min_max = 6000,
+        .normal_max_min = 18000,
+        .normal_max_max = 25000,
+        .confirmation_ms_min = 50U,
+        .confirmation_ms_max = 1000U,
+        .stale_timeout_ms_min = 50U,
+        .stale_timeout_ms_max = 1000U
+      };
+#else
+  policy->analog_limits[0] =
+      (RuntimeConfigurationAnalogLimits)
+      {
+        .expected_unit = ANALOG_INPUT_UNIT_MILLIVOLTS,
+        .expected_adc_max_raw = 4095U,
+        .gain_numerator_min = 2640U,
+        .gain_numerator_max = 3960U,
+        .gain_denominator_min = 4095U,
+        .gain_denominator_max = 4095U,
+        .offset_min = -330,
+        .offset_max = 330,
+        .normal_min_min = 0,
+        .normal_min_max = 1000,
+        .normal_max_min = 2500,
+        .normal_max_max = 3300,
+        .confirmation_ms_min = 50U,
+        .confirmation_ms_max = 1000U,
+        .stale_timeout_ms_min = 50U,
+        .stale_timeout_ms_max = 1000U
+      };
+#endif
+
+  return true;
 }
 
 static bool Main_ArePwmOutputsSafe(void)
@@ -198,15 +280,14 @@ static void Main_ProcessMaintenanceAuthorization(
 )
 {
   MaintenanceAuthorizationSample sample = {0};
+  bool raw_service_request = false;
   CanControlLeaseSnapshot lease_snapshot;
   FirmwareUpdateCoordinatorSnapshot update_snapshot;
 
-  /*
-   * The current NUCLEO profile deliberately has no service-button adapter.
-   * Keep this raw request inactive until the reviewed custom-PCB CubeMX
-   * profile provides the PC13 input symbol and generated GPIO ownership.
-   */
-  sample.raw_service_request = false;
+  sample.raw_service_request =
+      ControllerHardwareProfile_ReadServiceRequest(
+          &raw_service_request) &&
+      raw_service_request;
   sample.standby =
       SystemStateMachine_GetState() == SYSTEM_STATE_STANDBY;
   sample.no_active_fault = !FaultManager_IsActive();
@@ -317,6 +398,8 @@ int main(void)
   bool maintenance_authorization_initialized = false;
   bool trial_monitor_initialized = false;
   bool trial_required_modules_ready = false;
+  bool hardware_profile_ready = false;
+  bool runtime_analog_policy_ready = false;
   BootMetadata startup_boot_metadata;
   bool persistent_configuration_ready;
   bool runtime_configuration_ready = false;
@@ -335,7 +418,7 @@ int main(void)
     .authorization_context = NULL,
     .inactivity_timeout_ms = FIRMWARE_UPDATE_DEFAULT_TIMEOUT_MS
   };
-  const MaintenanceAuthorizationConfiguration
+  MaintenanceAuthorizationConfiguration
       maintenance_authorization_configuration =
   {
     .input_available = false,
@@ -375,13 +458,45 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+#if INDUSTRIAL_CUSTOM_BOARD
+  MX_DMA_Init();
+#endif
   MX_USART2_UART_Init();
   MX_CAN1_Init();
   MX_ADC1_Init();
   MX_TIM8_Init();
+#if INDUSTRIAL_CUSTOM_BOARD
+  MX_TIM1_Init();
+#endif
   MX_USART3_UART_Init();
   MX_TIM2_Init();
   MX_SPI2_Init();
+
+  hardware_profile_ready =
+      ControllerHardwareProfile_ValidateGeneratedConfiguration();
+  maintenance_authorization_configuration.input_available =
+      ControllerHardwareProfile_HasServiceInput();
+
+  {
+    char profile_line[160];
+    const int profile_length = snprintf(
+        profile_line,
+        sizeof(profile_line),
+        "HARDWARE_PROFILE: name=%s validation=%s DI=%u DO=%u ADC=%u PWM=%u\r\n",
+        ControllerHardwareProfile_GetName(),
+        hardware_profile_ready ? "PASS" : "FAIL",
+        (unsigned int)CONTROLLER_HARDWARE_DIGITAL_INPUT_COUNT,
+        (unsigned int)CONTROLLER_HARDWARE_DIGITAL_OUTPUT_COUNT,
+        (unsigned int)CONTROLLER_HARDWARE_ANALOG_INPUT_COUNT,
+        (unsigned int)CONTROLLER_HARDWARE_PWM_CHANNEL_COUNT
+    );
+
+    if ((profile_length > 0) &&
+        ((size_t)profile_length < sizeof(profile_line)))
+    {
+      (void)UartConsole_Write(profile_line);
+    }
+  }
 
   /*
    * MX_IWDG_Init() is intentionally not called here.
@@ -425,9 +540,19 @@ int main(void)
 
   if (safety_input_ready)
   {
-    (void)UartConsole_Write(
-        "DIGITAL_INPUTS: READY profile=DEV_PC13 channels=1\r\n"
+    char input_line[120];
+    const int input_length = snprintf(
+        input_line,
+        sizeof(input_line),
+        "DIGITAL_INPUTS: READY profile=%s channels=%u\r\n",
+        ControllerHardwareProfile_GetName(),
+        (unsigned int)CONTROLLER_HARDWARE_DIGITAL_INPUT_COUNT
     );
+    if ((input_length > 0) &&
+        ((size_t)input_length < sizeof(input_line)))
+    {
+      (void)UartConsole_Write(input_line);
+    }
   }
   else
   {
@@ -438,9 +563,19 @@ int main(void)
 
   if (output_control_ready)
   {
-    (void)UartConsole_Write(
-        "DIGITAL_OUTPUTS: READY profile=DEV_PB5 channels=1\r\n"
+    char output_line[120];
+    const int output_length = snprintf(
+        output_line,
+        sizeof(output_line),
+        "DIGITAL_OUTPUTS: READY profile=%s channels=%u\r\n",
+        ControllerHardwareProfile_GetName(),
+        (unsigned int)OutputControl_GetChannelCount()
     );
+    if ((output_length > 0) &&
+        ((size_t)output_length < sizeof(output_line)))
+    {
+      (void)UartConsole_Write(output_line);
+    }
   }
   else
   {
@@ -461,9 +596,18 @@ int main(void)
   }
   else
   {
-    (void)UartConsole_Write(
-      "PWM: READY channels=4 frequency=20kHz\r\n"
+    char pwm_line[80];
+    const int pwm_length = snprintf(
+        pwm_line,
+        sizeof(pwm_line),
+        "PWM: READY channels=%u frequency=20kHz\r\n",
+        (unsigned int)PwmControl_GetChannelCount()
     );
+    if ((pwm_length > 0) &&
+        ((size_t)pwm_length < sizeof(pwm_line)))
+    {
+      (void)UartConsole_Write(pwm_line);
+    }
   }
 
   maintenance_authorization_initialized =
@@ -508,32 +652,10 @@ int main(void)
       CAN_PROTOCOL_ANALOG_PERIOD_MS;
   runtime_configuration_policy.defaults.diagnostic_telemetry_period_ms =
       CAN_PROTOCOL_DIAGNOSTIC_PERIOD_MS;
-  runtime_configuration_policy.defaults.analog_inputs.channel_count = 1U;
-
-  (void)AnalogMonitor_GetDefaultConfiguration(
-      &runtime_configuration_policy.defaults.analog_inputs.channels[0]
-  );
-
-  runtime_configuration_policy.analog_limits[0] =
-      (RuntimeConfigurationAnalogLimits)
-  {
-    .expected_unit = ANALOG_INPUT_UNIT_MILLIVOLTS,
-    .expected_adc_max_raw = 4095U,
-    .gain_numerator_min = 2640U,
-    .gain_numerator_max = 3960U,
-    .gain_denominator_min = 4095U,
-    .gain_denominator_max = 4095U,
-    .offset_min = -330,
-    .offset_max = 330,
-    .normal_min_min = 0,
-    .normal_min_max = 1000,
-    .normal_max_min = 2500,
-    .normal_max_max = 3300,
-    .confirmation_ms_min = 50U,
-    .confirmation_ms_max = 1000U,
-    .stale_timeout_ms_min = 50U,
-    .stale_timeout_ms_max = 1000U
-  };
+  runtime_analog_policy_ready =
+      Main_ConfigureRuntimeAnalogPolicy(
+          &runtime_configuration_policy
+      );
 
 #if INDUSTRIAL_RELOCATED_APPLICATION
   runtime_configuration_policy.persistent_required = true;
@@ -541,9 +663,11 @@ int main(void)
   runtime_configuration_policy.persistent_required = false;
 #endif
 
-  runtime_configuration_ready = RuntimeConfiguration_Init(
-      &runtime_configuration_policy
-  );
+  runtime_configuration_ready =
+      runtime_analog_policy_ready &&
+      RuntimeConfiguration_Init(
+          &runtime_configuration_policy
+      );
 
   if (!RuntimeConfiguration_GetValues(&runtime_configuration_values))
   {
@@ -556,8 +680,8 @@ int main(void)
     runtime_configuration_ready = false;
   }
 
-  analog_monitor_ready = AnalogMonitor_InitWithConfiguration(
-      &runtime_configuration_values.analog_inputs.channels[0]
+  analog_monitor_ready = AnalogMonitor_InitWithBankConfiguration(
+      &runtime_configuration_values.analog_inputs
   );
 
   if (!analog_monitor_ready)
@@ -585,9 +709,19 @@ int main(void)
 
   if (analog_monitor_ready)
   {
-    (void)UartConsole_Write(
-        "ANALOG_INPUTS: READY profile=DEV_PA0 channels=1\r\n"
+    char analog_line[120];
+    const int analog_length = snprintf(
+        analog_line,
+        sizeof(analog_line),
+        "ANALOG_INPUTS: READY profile=%s channels=%u\r\n",
+        ControllerHardwareProfile_GetName(),
+        (unsigned int)AnalogInputBank_GetChannelCount()
     );
+    if ((analog_length > 0) &&
+        ((size_t)analog_length < sizeof(analog_line)))
+    {
+      (void)UartConsole_Write(analog_line);
+    }
   }
   else
   {
@@ -718,8 +852,9 @@ int main(void)
   if (maintenance_authorization_initialized)
   {
     (void)UartConsole_Write(
-        "MAINTENANCE: READY input=UNAVAILABLE authorization=LOCKED "
-        "diagnostic=e\r\n"
+        ControllerHardwareProfile_HasServiceInput() ?
+        "MAINTENANCE: READY input=AVAILABLE authorization=LOCKED diagnostic=e\r\n" :
+        "MAINTENANCE: READY input=UNAVAILABLE authorization=LOCKED diagnostic=e\r\n"
     );
   }
   else
@@ -858,7 +993,7 @@ int main(void)
   }
 
   /*
-   * Start the CAN transport service after CubeMX peripheral initialization.
+   * Start the CAN transport service after static HAL peripheral initialization.
    * CanService validates the generated mode and mode-specific safety policy.
    */
   can_service_ready =
@@ -973,7 +1108,12 @@ int main(void)
   /*
    * Complete application startup and enter the normal standby state.
    */
-  if (runtime_configuration_ready)
+  if (runtime_configuration_ready &&
+      hardware_profile_ready &&
+      safety_input_ready &&
+      output_control_ready &&
+      PwmControl_IsReady() &&
+      analog_monitor_ready)
   {
     (void)SystemStateMachine_HandleEvent(
         SYSTEM_EVENT_INITIALIZATION_COMPLETE
@@ -982,7 +1122,7 @@ int main(void)
   else
   {
     (void)UartConsole_Write(
-        "STARTUP: HELD state=INITIALIZING reason=RUNTIME_CONFIG\r\n"
+        "STARTUP: HELD state=INITIALIZING reason=REQUIRED_MODULE\r\n"
     );
   }
 
@@ -1024,6 +1164,7 @@ int main(void)
   };
 
   trial_required_modules_ready =
+      hardware_profile_ready &&
       safety_input_ready && output_control_ready &&
       PwmControl_IsReady() && analog_monitor_ready &&
       boot_metadata_ready && runtime_configuration_ready;

@@ -42,7 +42,7 @@ typedef struct
 } StorageSpiBusSnapshot;
 
 /**
- * @brief Initializes SPI2 ownership and verifies the frozen generated profile.
+ * @brief Initializes SPI2 ownership and verifies the frozen static profile.
  *
  * Both chip selects are commanded High before profile validation.
  *

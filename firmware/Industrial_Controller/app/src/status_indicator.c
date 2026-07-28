@@ -5,7 +5,8 @@
 
 #include "status_indicator.h"
 
-#include "main.h"
+#include "controller_hardware_profile.h"
+#include "stm32f4xx_hal.h"
 #include "system_state_machine.h"
 
 #include <stdbool.h>
@@ -18,6 +19,7 @@
 static uint32_t last_toggle_ms = 0U;
 static SystemState previous_state = SYSTEM_STATE_INITIALIZING;
 static bool state_initialized = false;
+static bool status_indicator_active = false;
 
 /**
  * @brief Returns the LED toggle period for a blinking state.
@@ -63,11 +65,8 @@ static void StatusIndicator_EnterState(
 
     if (state == SYSTEM_STATE_RUNNING)
     {
-        HAL_GPIO_WritePin(
-            LD2_GPIO_Port,
-            LD2_Pin,
-            GPIO_PIN_SET
-        );
+        status_indicator_active = true;
+        ControllerHardwareProfile_WriteStatusIndicator(true);
     }
     else
     {
@@ -75,11 +74,8 @@ static void StatusIndicator_EnterState(
          * Blinking states begin with the LED off so their timing is
          * deterministic after every state transition.
          */
-        HAL_GPIO_WritePin(
-            LD2_GPIO_Port,
-            LD2_Pin,
-            GPIO_PIN_RESET
-        );
+        status_indicator_active = false;
+        ControllerHardwareProfile_WriteStatusIndicator(false);
     }
 }
 
@@ -89,14 +85,12 @@ void StatusIndicator_Init(void)
      * Start from a known output condition. The first Process() call
      * will apply the pattern for the current system state.
      */
-    HAL_GPIO_WritePin(
-        LD2_GPIO_Port,
-        LD2_Pin,
-        GPIO_PIN_RESET
-    );
+    ControllerHardwareProfile_WriteStatusIndicator(false);
+    ControllerHardwareProfile_WriteFaultIndicator(false);
 
     last_toggle_ms = HAL_GetTick();
     state_initialized = false;
+    status_indicator_active = false;
 }
 
 void StatusIndicator_Process(void)
@@ -104,6 +98,10 @@ void StatusIndicator_Process(void)
     const uint32_t current_time_ms = HAL_GetTick();
     const SystemState current_state =
         SystemStateMachine_GetState();
+
+    ControllerHardwareProfile_WriteFaultIndicator(
+        current_state == SYSTEM_STATE_FAULT
+    );
 
     if ((!state_initialized) ||
         (current_state != previous_state))
@@ -136,9 +134,9 @@ void StatusIndicator_Process(void)
     {
         last_toggle_ms = current_time_ms;
 
-        HAL_GPIO_TogglePin(
-            LD2_GPIO_Port,
-            LD2_Pin
+        status_indicator_active = !status_indicator_active;
+        ControllerHardwareProfile_WriteStatusIndicator(
+            status_indicator_active
         );
     }
 }

@@ -29,6 +29,7 @@ from .formats import (
     NOR_SIZE,
     RECOVERY_IMAGE_OFFSET,
     RECOVERY_MANIFEST_OFFSET,
+    RUNTIME_PROFILE_MCUS,
     FactoryFormatError,
     ImageIdentity,
     build_fram_image,
@@ -159,6 +160,11 @@ def _manifest(
 
 def _programming_plan(manifest: dict[str, object]) -> dict[str, object]:
     artifacts = manifest["artifacts"]
+    runtime = manifest["runtime_configuration"]
+    profile = runtime["profile"]
+    expected_mcu = RUNTIME_PROFILE_MCUS.get(profile)
+    if expected_mcu is None:
+        raise FactoryFormatError("manifest runtime profile is not supported")
     return {
         "plan_format": 1,
         "package_format": 1,
@@ -177,7 +183,7 @@ def _programming_plan(manifest: dict[str, object]) -> dict[str, object]:
             {
                 "step": 2,
                 "action": "IDENTIFY_EMPTY_TARGET_AND_READ_EXISTING_OPTION_BYTES",
-                "expected_mcu": "STM32F446RET6",
+                "expected_mcu": expected_mcu,
                 "expected_flash_bytes": 524288,
             },
             {

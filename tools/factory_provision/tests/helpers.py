@@ -54,6 +54,41 @@ def runtime_values() -> dict[str, object]:
     }
 
 
+def custom_runtime_values() -> dict[str, object]:
+    return {
+        "profile": "stm32f446ve-lqfp100-v1",
+        "can_node_id": 1,
+        "modbus_unit_address": 1,
+        "status_telemetry_period_ms": 100,
+        "analog_telemetry_period_ms": 500,
+        "diagnostic_telemetry_period_ms": 1000,
+        "analog_channels": [
+            {
+                "unit": "millivolts",
+                "adc_max_raw": 4095,
+                "gain_numerator": 13200,
+                "gain_denominator": 4095,
+                "offset": 0,
+                "normal_min": 0,
+                "normal_max": 10500,
+                "confirmation_ms": 100,
+                "stale_timeout_ms": 100,
+            },
+            {
+                "unit": "microamps",
+                "adc_max_raw": 4095,
+                "gain_numerator": 27500,
+                "gain_denominator": 4095,
+                "offset": 0,
+                "normal_min": 3600,
+                "normal_max": 21000,
+                "confirmation_ms": 100,
+                "stale_timeout_ms": 100,
+            },
+        ],
+    }
+
+
 def image(origin: int, length: int, salt: int) -> bytes:
     content = bytearray((index * 29 + salt) & 0xFF for index in range(length))
     struct.pack_into("<II", content, 0, 0x20020000, origin + 9)

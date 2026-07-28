@@ -6,13 +6,16 @@
 #ifndef PWM_CONTROL_H
 #define PWM_CONTROL_H
 
+#include "controller_hardware_profile.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 
 /**
  * @brief Number of PWM channels configured for the current hardware profile.
  */
-#define PWM_CONTROL_CHANNEL_COUNT  4U
+#define PWM_CONTROL_CHANNEL_COUNT \
+    CONTROLLER_HARDWARE_PWM_CHANNEL_COUNT
 
 /**
  * @brief Logical PWM channel identifier.
@@ -33,7 +36,7 @@ typedef struct
 } PwmControlDiagnosticSnapshot;
 
 /**
- * @brief Initializes all TIM8 PWM channels in the safe zero-duty state.
+ * @brief Initializes all profile PWM channels in the safe zero-duty state.
  *
  * MX_TIM8_Init() must already have completed before this function is called.
  * Every configured compare register is cleared before any channel is started.

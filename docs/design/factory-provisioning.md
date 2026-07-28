@@ -71,6 +71,12 @@ not accepted through an automatic fallback.
 4. recovery 256-byte manifest;
 5. Cortex-M vector policy.
 
+The schema-1 payload supports both frozen hardware profiles. The legacy
+development profile encodes one millivolt channel and identifies
+`STM32F446RET6`; the ordered custom-board profile encodes ordered millivolt and
+microamp channels and identifies `STM32F446VET6`. Profile-specific count, unit,
+calibration bounds, and programming-plan MCU identity are validated together.
+
 CRC uses `zlib.crc32`, which matches CRC-32/ISO-HDLC. Every record starts from
 zero for its defined fields; full media starts erased (`0xFF`). Encoders assign
 each frozen offset explicitly and decoders validate fixed, reserved, semantic,

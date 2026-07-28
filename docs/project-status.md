@@ -5,12 +5,12 @@
 | Item | Value |
 |---|---|
 | Date | 2026-07-26 |
-| Active branch | `feature/factory-provisioning` |
+| Active branch | `feature/custom-board-profile` |
 | Parent integration branch | `integration/io-platform` |
-| Completed feature branch | `feature/factory-provisioning` (software verified and committed; integration pending) |
+| Latest integrated feature | Factory provisioning at merge `e630a1f` |
 | Phase 2 feature branch | `feature/can-control-lease` |
-| Integration tip | `5db7843 docs: record runtime configuration integration` |
-| Current milestone | Runtime architecture and factory packaging complete; final STM32F446VET6 CubeMX/application adapter remains |
+| Integration tip | `e630a1f merge: integrate factory provisioning` |
+| Current milestone | Custom-board direct HAL software complete; final-board HIL remains |
 | Development target | NUCLEO-F446RE / STM32F446RET6 |
 | Frozen custom target | STM32F446VET6 LQFP100 PCB and purchased BOM |
 | CAN mode | CAN1 internal loopback, 500 kbit/s; NORMAL profile host-tested only |
@@ -20,18 +20,28 @@
 
 ## Final Custom-Board Integration Gate
 
-The ordered PCB uses `STM32F446VET6` in LQFP100. The repository still contains
-the CubeMX-generated NUCLEO-F446RE/LQFP64 profile and therefore does not yet
-configure PA1, PC0–PC5, PB4/PB6/PB7, or TIM1 PA8–PA11 for the final board.
-The package-independent banks already support two analog inputs, four digital
-inputs, two digital outputs, and the required state/fault safety rules, but the
-target adapters and PWM bank must be integrated after the user generates the
-frozen VET6 CubeMX profile. No hand-written GPIO initialization will be used.
+The ordered PCB uses `STM32F446VET6` in LQFP100. Application-level custom-board
+adapters now cover four digital inputs, two protected output commands plus
+driver enable/fault, two ADC channels, eight PWM channels, service input,
+status/fault indicators, and normal-mode CAN. The final factory runtime profile
+now encodes the ordered millivolt/microamp records and identifies the VET6.
 
-Until that generated diff is supplied and reviewed, the current ELF is a
-verified development-profile build, not a directly validated custom-PCB
-release image. Factory media generation must also be updated from the current
-one-channel NUCLEO runtime profile to the final two-channel VET6 profile.
+The user's 2026-07-26 authorization replaced the earlier second-CubeMX-project
+plan. Both targets now use one checked-in `Core` tree with
+`INDUSTRIAL_CUSTOM_BOARD` selecting board-specific HAL pin and peripheral
+values. This avoids a duplicate `.ioc`, `Core`, and `Drivers` hierarchy while
+preserving the default NUCLEO build. The detailed LQFP100 configuration remains
+frozen in `docs/io/stm32f446ve-cubemx-checklist.md` as the static HAL source
+specification.
+
+The direct, relocated, and bootloader custom ELFs now pass clean ARM builds and
+exact partition/vector gates. The default NUCLEO versions also pass, 47/47 host
+CTest and 19/19 factory tests pass, and negative host tests reject altered
+ADC/DMA, PWM-timer, and CAN configuration. No serial device or final assembled
+board was connected, so flash, startup UART, field I/O, external CAN/RS-485,
+memory, update/recovery, and electrical safe-state evidence remain HIL or
+factory required. Evidence is in
+`docs/test-results/custom-board-direct-hal-2026-07-26.md`.
 
 ## Factory Provisioning and Release Packaging
 
@@ -49,13 +59,14 @@ rejected. The checked-in build remains fail closed with zero keys. An absolute
 relocated application and immutable bootloader without editing firmware
 source.
 
-Sixteen focused Python tests and the complete 42/42 CTest suite passed. Five
-clean ARM builds covered default direct/relocated/bootloader and provisioned
+Nineteen focused Python tests and the complete 47/47 CTest suite passed during
+the custom-profile regression. The earlier factory milestone also passed five
+clean ARM builds covering default direct/relocated/bootloader and provisioned
 relocated/bootloader profiles; every exact ELF partition gate passed. The real
 provisioned ELFs were converted to binaries, signed with an ephemeral test key,
 packaged, self-inspected, and independently inspected. No target, programmer,
 CubeMX, CAN, or serial operation occurred. Evidence is in
-`docs/test-results/factory-provisioning-2026-07-18.md`.
+`docs/test-results/factory-provisioning-2026-07-26.md`.
 
 Real external-memory programming, power interruption, option-byte policy,
 production HSM/key ceremony, per-unit traceability, and release approval remain
@@ -546,6 +557,12 @@ The cooperative bare-metal execution model remains approved. FreeRTOS is not
 planned unless a formal review meets the triggers in
 `docs/decisions/execution-architecture.md`.
 
+The 2026-07-26 custom-board profile now supplies the previously deferred
+two-rank normal-mode ADC1 DMA software adapter and two-channel runtime/factory
+configuration. It passed host tests with fake DMA. PA1 routing, generated DMA
+and NVIC code, calibration accuracy, and field behavior remain unverified until
+the VET6 CubeMX tree and assembled-board HIL are available.
+
 ## Completed External CAN Interface Module
 
 The external CAN feature was merged with `--no-ff` into
@@ -634,8 +651,9 @@ controlled HIL work.
 The `.ioc` peripheral and pin records correctly select TIM8 and omit TIM1, but
 CubeMX 6.16.1 retained an obsolete `MX_TIM1_Init` entry in its
 `ProjectManager.functionlistsort` metadata. Generated declarations and startup
-code correctly call `MX_TIM8_Init`; the metadata is recorded for review on the
-next user-driven CubeMX generation and was not hand-edited.
+code correctly call `MX_TIM8_Init`; the historical metadata was not hand-edited.
+The shared Core is now direct-HAL owned, so no further CubeMX regeneration is
+planned unless the board design is explicitly reopened.
 
 ## Repository Audit
 
