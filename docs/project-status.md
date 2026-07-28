@@ -38,7 +38,7 @@ The bare-metal architecture is implemented across the following domains:
 
 ## Validation Boundary
 
-The latest pre-freeze regression on 2026-07-26 passed:
+The freeze regression on 2026-07-28 passed:
 
 - 48 of 48 native CTest tests;
 - 19 of 19 factory-provisioning Python tests;
@@ -49,8 +49,8 @@ The latest pre-freeze regression on 2026-07-26 passed:
   of `CanService_TryReceive()`;
 - structural enforcement of the CubeMX-shaped `main.c` ownership boundary.
 
-The freeze branch will repeat these gates and record the actual output in
-`docs/test-results/baremetal-software-freeze-2026-07-28.md` before integration.
+The exact commands, sizes, hashes, and hardware-discovery boundary are recorded
+in `docs/test-results/baremetal-software-freeze-2026-07-28.md`.
 
 ## Hardware Evidence
 
